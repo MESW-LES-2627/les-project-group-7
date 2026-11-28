@@ -7,7 +7,14 @@
  * OpenStreetMap for the places of the visible map area, which are shown as discovered.
  */
 
-import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import {
+  useState,
+  useCallback,
+  useRef,
+  useEffect,
+  useMemo,
+  type ReactNode,
+} from "react";
 import { LayoutList, LayoutGrid, Trophy } from "lucide-react";
 import type { BoundingBox } from "./MapComponent";
 import { Button } from "@/components/ui/button";
@@ -42,10 +49,13 @@ export default function PlaceExplorer({
   initialPlaces,
   initialCities = [],
   currentUsername,
+  planTrip,
 }: {
   initialPlaces: PlaceItem[];
   initialCities?: CityOption[];
   currentUsername: string | null;
+  /** "Plan a trip", shown in the title row of the map (#187). */
+  planTrip?: ReactNode;
 }) {
   // ── 1. Catalog & OSM integration ───────────────────────────────────────────
   const [places, setPlaces] = useState<PlaceItem[]>(initialPlaces);
@@ -380,6 +390,7 @@ export default function PlaceExplorer({
           onFocusPlace={handleFocusPlace}
           onSelectDiscoveredPlace={handleSelectDiscoveredPlace}
           onMapMove={handleMapMove}
+          action={planTrip}
         />
 
         {/* ── 3. Ranking & Spots Catalog ───────────────────────────────────── */}

@@ -5,6 +5,7 @@
  * map. It only shows what it is given and reports changes; the state belongs to PlaceExplorer.
  */
 
+import type { ReactNode } from "react";
 import { MapPin, Loader2 } from "lucide-react";
 import MapWrapper from "./MapWrapper";
 import type { BoundingBox, MapPlace } from "./MapComponent";
@@ -21,7 +22,11 @@ import {
   formatPriceLevel,
   isPriceLevel,
 } from "@/domain/reviews/rating";
-import { NO_PLACE_FILTERS, type PlaceFilters } from "@/domain/catalog/filters";
+import {
+  NO_PLACE_FILTERS,
+  hasPlaceFilters,
+  type PlaceFilters,
+} from "@/domain/catalog/filters";
 import type { PlaceCategory } from "@prisma/client";
 import { EXPLORE_MAP_ID } from "@/lib/show-map";
 
@@ -66,6 +71,8 @@ interface MapExplorerCardProps {
   center: [number, number];
   zoom: number;
   onViewChange: (center: [number, number], zoom: number) => void;
+  /** On the right of the title: the home page puts "Plan a trip" there (#187). */
+  action?: ReactNode;
 }
 
 export default function MapExplorerCard({
@@ -91,61 +98,48 @@ export default function MapExplorerCard({
   center,
   zoom,
   onViewChange,
+  action,
 }: MapExplorerCardProps) {
   const activeCategory = filters.category ?? "ALL";
   return (
     <Card id={EXPLORE_MAP_ID}>
+      {/* Three rows of controls so the map gets the height (#187): the title with "Plan a trip", the
+          cities with the search, the categories with the filters */}
       <CardHeader className="pb-4">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <MapPin className="h-5 w-5 text-rose-500" />
-              Explore on the map
-            </CardTitle>
-            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              Click any pin to review. Pan and zoom to discover new places from
-              OpenStreetMap.
-            </p>
-          </div>
-
-          {isFetchingOsm && (
-            <div className="flex items-center gap-2 self-start sm:self-auto">
-              <Badge
-                variant="secondary"
-                className="animate-pulse gap-1.5 border-indigo-200 bg-indigo-50 text-xs font-normal text-indigo-700"
-              >
-                <Loader2 className="h-3 w-3 animate-spin text-indigo-600" />
-                Loading OpenStreetMap…
-              </Badge>
-            </div>
-          )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <MapPin className="h-5 w-5 text-rose-500" />
+            Explore on the map
+          </CardTitle>
+          {action && <div className="shrink-0">{action}</div>}
         </div>
 
-        {/* 1. European Cities Selector */}
-        {cities && cities.length > 0 && onSelectCity && (
-          <div className="mt-3.5">
-            <CitySelector
-              cities={cities}
-              selectedCityId={selectedCityId ?? null}
-              onSelectCity={onSelectCity}
-            />
+        <div className="flex flex-col items-stretch gap-2.5 pt-4">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
+            {cities && cities.length > 0 && onSelectCity && (
+              <div className="min-w-0 lg:max-w-[60%] lg:shrink-0">
+                <CitySelector
+                  cities={cities}
+                  selectedCityId={selectedCityId ?? null}
+                  onSelectCity={onSelectCity}
+                />
+              </div>
+            )}
+            <div className="min-w-0 lg:flex-1">
+              <PlaceSearchAutocomplete
+                searchQuery={searchQuery}
+                onSearchChange={onSearchChange}
+                localPlaces={allPlaces}
+                cityName={activeCityName}
+                onSelectLocalPlace={onFocusPlace}
+                onSelectOsmPlace={(osm) => {
+                  if (onSelectDiscoveredPlace) {
+                    onSelectDiscoveredPlace(osm);
+                  }
+                }}
+              />
+            </div>
           </div>
-        )}
-
-        {/* 2. Search & Category Filters */}
-        <div className="mt-3.5 flex flex-col items-stretch gap-2.5">
-          <PlaceSearchAutocomplete
-            searchQuery={searchQuery}
-            onSearchChange={onSearchChange}
-            localPlaces={allPlaces}
-            cityName={activeCityName}
-            onSelectLocalPlace={onFocusPlace}
-            onSelectOsmPlace={(osm) => {
-              if (onSelectDiscoveredPlace) {
-                onSelectDiscoveredPlace(osm);
-              }
-            }}
-          />
 
           <div className="flex flex-wrap items-center gap-1.5">
             {categories.map((category) => (
@@ -171,91 +165,109 @@ export default function MapExplorerCard({
               </Button>
             ))}
 
-            <div className="flex items-center gap-1.5">
-              <Label
-                htmlFor="price-level-filter"
-                className="mb-0 text-xs font-medium text-slate-600"
-              >
-                Price
-              </Label>
-              <select
-                id="price-level-filter"
-                aria-label="Price level"
-                value={filters.priceLevel ?? ""}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  onFiltersChange({
-                    ...filters,
-                    priceLevel: isPriceLevel(val) ? val : null,
-                  });
-                }}
-                className="shadow-xs h-7 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              >
-                <option value="">Any</option>
-                {PRICE_LEVELS.map((level) => (
-                  <option key={level} value={level}>
-                    {formatPriceLevel(level)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* Price, rating and Clear stay together, on the right of the categories (#187) */}
+            <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <div className="flex items-center gap-1.5">
+                <Label
+                  htmlFor="price-level-filter"
+                  className="mb-0 text-xs font-medium text-slate-600"
+                >
+                  Price
+                </Label>
+                <select
+                  id="price-level-filter"
+                  aria-label="Price level"
+                  value={filters.priceLevel ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onFiltersChange({
+                      ...filters,
+                      priceLevel: isPriceLevel(val) ? val : null,
+                    });
+                  }}
+                  className="shadow-xs h-7 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                >
+                  <option value="">Any</option>
+                  {PRICE_LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {formatPriceLevel(level)}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-            <div className="flex items-center gap-1.5">
-              <Label
-                htmlFor="min-rating-filter"
-                className="mb-0 text-xs font-medium text-slate-600"
-              >
-                Rating
-              </Label>
-              <select
-                id="min-rating-filter"
-                aria-label="Minimum rating"
-                value={filters.minRating ?? ""}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  onFiltersChange({
-                    ...filters,
-                    minRating: val ? Number(val) : null,
-                  });
-                }}
-                className="shadow-xs h-7 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              >
-                <option value="">Any</option>
-                <option value="3">3+</option>
-                <option value="4">4+</option>
-                <option value="4.5">4.5+</option>
-              </select>
-            </div>
+              <div className="flex items-center gap-1.5">
+                <Label
+                  htmlFor="min-rating-filter"
+                  className="mb-0 text-xs font-medium text-slate-600"
+                >
+                  Rating
+                </Label>
+                <select
+                  id="min-rating-filter"
+                  aria-label="Minimum rating"
+                  value={filters.minRating ?? ""}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    onFiltersChange({
+                      ...filters,
+                      minRating: val ? Number(val) : null,
+                    });
+                  }}
+                  className="shadow-xs h-7 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                >
+                  <option value="">Any</option>
+                  <option value="3">3+</option>
+                  <option value="4">4+</option>
+                  <option value="4.5">4.5+</option>
+                </select>
+              </div>
 
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => onFiltersChange(NO_PLACE_FILTERS)}
-              className="h-7 rounded-full px-3 text-xs text-slate-600 hover:text-slate-900"
-              aria-label="Clear filters"
-            >
-              Clear filters
-            </Button>
+              {hasPlaceFilters(filters) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => onFiltersChange(NO_PLACE_FILTERS)}
+                  className="h-7 rounded-full px-3 text-xs text-slate-600 hover:text-slate-900"
+                  aria-label="Clear filters"
+                >
+                  Clear filters
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </CardHeader>
 
       <CardContent>
-        <MapWrapper
-          places={places}
-          center={center}
-          zoom={zoom}
-          onViewChange={onViewChange}
-          roomyPopups
-          selectedCenter={selectedCenter}
-          selectedCityCenter={selectedCityCenter}
-          fitPoints={fitPoints}
-          onSelectPlace={onSelectPlace}
-          onMapMove={onMapMove}
-          // 440 px up to a laptop; on a big screen the map keeps the shape it has on a laptop (about 2.8 to 1)
-          // instead of becoming a thin strip, up to three quarters of the window (#187)
-          heightClassName="h-[440px] 2xl:aspect-[17/6] 2xl:h-auto 2xl:max-h-[75vh]"
-        />
+        <div className="relative">
+          {/* On the map, so it takes no room above it (#187) */}
+          {isFetchingOsm && (
+            <Badge
+              variant="secondary"
+              role="status"
+              className="pointer-events-none absolute right-3 top-3 z-[1000] animate-pulse gap-1.5 border-indigo-200 bg-indigo-50 text-xs font-normal text-indigo-700 shadow-sm"
+            >
+              <Loader2 className="h-3 w-3 animate-spin text-indigo-600" />
+              Loading OpenStreetMap…
+            </Badge>
+          )}
+          <MapWrapper
+            places={places}
+            center={center}
+            zoom={zoom}
+            onViewChange={onViewChange}
+            roomyPopups
+            selectedCenter={selectedCenter}
+            selectedCityCenter={selectedCityCenter}
+            fitPoints={fitPoints}
+            onSelectPlace={onSelectPlace}
+            onMapMove={onMapMove}
+            // 440 px on a phone and a tablet; from 1024 px at least 576 px (a laptop sees the first place of
+            // the ranking under it), and on a taller window it grows until the first two places show (#187)
+            heightClassName="h-[440px] lg:h-[max(576px,calc(100dvh-35rem))]"
+          />
+        </div>
       </CardContent>
     </Card>
   );

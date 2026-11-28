@@ -86,21 +86,24 @@ export default async function Home() {
 
   // Full width, like the header and the other pages (#187)
   return (
-    <div className="px-4 py-10 sm:px-6 lg:px-8">
+    <div className="px-4 py-8 sm:px-6 lg:px-8">
       <main>
         {/* The heading of the page for screen readers; the page shows the map and the ranking (#187, AC5) */}
         <h1 className="sr-only">Explore places</h1>
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="max-w-prose text-slate-600">
-            Pick a city and your dates, then build your itinerary day by day.
-          </p>
-          <CreateTripDialog cities={cities} loggedIn={session !== null} />
-        </div>
 
+        {/* "Plan a trip" in the title row of the map, so the map starts higher (#187); its dialog says
+            what planning is */}
         <PlaceExplorer
           initialPlaces={places}
           initialCities={cities}
           currentUsername={currentUsername}
+          planTrip={
+            <CreateTripDialog
+              cities={cities}
+              loggedIn={session !== null}
+              size="default"
+            />
+          }
         />
       </main>
     </div>

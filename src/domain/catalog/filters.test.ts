@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { PlaceCategory } from "@prisma/client";
 import {
   filterPlaces,
+  hasPlaceFilters,
   sortPlacesByRating,
   NO_PLACE_FILTERS,
   type PlaceFilters,
@@ -137,5 +138,21 @@ describe("sortPlacesByRating", () => {
       "a",
       "z",
     ]);
+  });
+});
+
+describe("hasPlaceFilters (#187)", () => {
+  it("is false when no filter is set", () => {
+    expect(hasPlaceFilters(NO_PLACE_FILTERS)).toBe(false);
+  });
+
+  it("is true when any one filter is set", () => {
+    expect(hasPlaceFilters({ ...NO_PLACE_FILTERS, category: "MUSEUM" })).toBe(
+      true
+    );
+    expect(hasPlaceFilters({ ...NO_PLACE_FILTERS, priceLevel: "€€" })).toBe(
+      true
+    );
+    expect(hasPlaceFilters({ ...NO_PLACE_FILTERS, minRating: 4 })).toBe(true);
   });
 });
