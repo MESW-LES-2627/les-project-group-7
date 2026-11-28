@@ -109,6 +109,18 @@ describe("openingHoursRows: the edge cases of the real data (#187)", () => {
     ]);
   });
 
+  it("does not split a list of dates at its commas, like the place with many holiday dates", () => {
+    expect(
+      openingHoursRows(
+        "Apr 02-Jan 31: Mo-Su 10:00-22:30; Apr 01,Sep 30: Mo-Su 10:00-23:00; Jan 01,May 01,Dec 25: off"
+      )
+    ).toEqual([
+      { when: "Every day, 2 April to 31 January", hours: ["10:00–22:30"] },
+      { when: "1 April, 30 September", hours: ["10:00–23:00"] },
+      { when: "1 January, 1 May, 25 December", hours: ["Closed"] },
+    ]);
+  });
+
   it("does not split a list of days or of times at its commas", () => {
     expect(openingHoursRows("Mo,We 09:00-12:00, 14:00-18:00")).toEqual([
       { when: "Monday, Wednesday", hours: ["09:00–12:00", "14:00–18:00"] },
@@ -317,5 +329,185 @@ describe("openingHoursGroups: a season with several rows under its own heading (
         ],
       },
     ]);
+  });
+});
+
+describe("openingHoursRows: the last cases of the real data (#187)", () => {
+  it("reads a time past midnight like 26:00 as the night after, like Dos Pescados", () => {
+    expect(openingHoursRows("Mo-Th,Su 10:00-22:00; Fr-Sa 10:00-26:00")).toEqual(
+      [
+        { when: "Monday–Thursday, Sunday", hours: ["10:00–22:00"] },
+        { when: "Friday–Saturday", hours: ["10:00–02:00"] },
+      ]
+    );
+  });
+
+  it("keeps an empty time range as listed, a mistake in the data, like Im Wiesengrund", () => {
+    expect(openingHoursRows("We-Sa 13:00-13:00; Su 09:00-09:00")).toEqual([
+      { when: "", hours: ["We-Sa 13:00-13:00"] },
+      { when: "", hours: ["Su 09:00-09:00"] },
+    ]);
+  });
+
+  it("reads a part of the day that is closed, alone", () => {
+    expect(openingHoursRows("Oct-Mar Mo-Su 17:00-18:00 closed")).toEqual([
+      {
+        when: "Every day, October to March",
+        hours: ["Closed 17:00–18:00"],
+      },
+    ]);
+  });
+
+  it("reads a time with a space after the dash, like Albrecht-Eck", () => {
+    expect(
+      openingHoursRows("Mo-Th 10:00- 03:00, Fr,Sa 10:00+, Su off")
+    ).toEqual([
+      { when: "Monday–Thursday", hours: ["10:00–03:00"] },
+      { when: "Friday, Saturday", hours: ["From 10:00"] },
+      { when: "Sunday", hours: ["Closed"] },
+    ]);
+  });
+
+  it("reads a list of dates with spaces, like the Galeries de Paléontologie", () => {
+    expect(
+      openingHoursRows("We-Mo 10:00-18:00; Jan 01, May 01, Dec 25 : off")
+    ).toEqual([
+      { when: "Wednesday–Monday", hours: ["10:00–18:00"] },
+      { when: "1 January, 1 May, 25 December", hours: ["Closed"] },
+    ]);
+  });
+
+  it("reads a range of dates and a month together, like Jardin Atlantique", () => {
+    expect(
+      openingHoursRows(
+        "Mar Su[-1]-Apr 30,Sep 08:00-20:30; Sa,Su,PH 08:00-09:00 closed"
+      )
+    ).toEqual([
+      {
+        when: "Every day, the last Sunday of March to 30 April, September",
+        hours: ["08:00–20:30"],
+      },
+      {
+        when: "Saturday, Sunday, public holidays",
+        hours: ["Opens at 09:00"],
+      },
+    ]);
+  });
+});
+
+describe("openingHoursGroups: the parks of Paris, opening later at weekends (#187)", () => {
+  it("says a weekend opens later instead of closed for the first hour, like Jardin Atlantique", () => {
+    const groups = openingHoursGroups(
+      "Oct 01-Oct Su[-1] 08:00-19:30; May 1-Aug 31 08:00-21:30; Sa,Su,PH 08:00-09:00 closed"
+    );
+
+    expect(groups[0]).toEqual({
+      heading: "All year",
+      rows: [
+        {
+          when: "Saturday, Sunday, public holidays",
+          hours: ["Opens at 09:00"],
+        },
+      ],
+    });
+    expect(groups[1].rows).toEqual([
+      { when: "Every day", hours: ["08:00–19:30"] },
+    ]);
+  });
+
+  it("joins the extra time of each season to the day, like Parc Georges Brassens", () => {
+    expect(
+      openingHoursGroups(
+        "08:00-17:45, Sa,Su,PH 08:00-09:00 off, Mar 01-Mar Su[-1] 17:45-19:00, May 01-Aug 31 17:45-21:30"
+      )
+    ).toEqual([
+      {
+        heading: "All year",
+        rows: [
+          {
+            when: "Saturday, Sunday, public holidays",
+            hours: ["Opens at 09:00"],
+          },
+        ],
+      },
+      {
+        heading: "1 March to the last Sunday of March",
+        rows: [{ when: "Every day", hours: ["08:00–19:00"] }],
+      },
+      {
+        heading: "1 May to 31 August",
+        rows: [{ when: "Every day", hours: ["08:00–21:30"] }],
+      },
+      {
+        heading: "Rest of the year",
+        rows: [{ when: "Every day", hours: ["08:00–17:45"] }],
+      },
+    ]);
+  });
+
+  it("folds the closed last hour into the row of the same days, like Parque da Lavandeira", () => {
+    expect(
+      openingHoursGroups(
+        "Apr-Sep Mo-Su 07:00-20:00; Oct-Mar Mo-Su 07:00-18:00; Oct-Mar Mo-Su 17:00-18:00 closed"
+      )
+    ).toEqual([
+      {
+        heading: "April to September",
+        rows: [{ when: "Every day", hours: ["07:00–20:00"] }],
+      },
+      {
+        heading: "October to March",
+        rows: [{ when: "Every day", hours: ["07:00–17:00"] }],
+      },
+    ]);
+  });
+
+  it("puts all year first, then the seasons, the rest of the year and the holidays last", () => {
+    expect(
+      openingHoursGroups(
+        "08:00-17:45, Sa,Su 08:00-09:00 off, May 01-Aug 31 17:45-21:30; Dec 25 off"
+      ).map((group) => group.heading)
+    ).toEqual([
+      "All year",
+      "1 May to 31 August",
+      "Rest of the year",
+      "Holidays and exceptions",
+    ]);
+  });
+
+  it("keeps a closed hour that does not touch the opening or the closing time, like jardin Louise-Weber", () => {
+    const groups = openingHoursGroups(
+      "Oct 01-Oct Su[-1] 09:00-18:30; May-Aug 09:00-20:30, Mo-Fr 08:00-09:00; PH 08:00-09:00 closed"
+    );
+
+    expect(groups.flatMap((g) => g.rows)).toContainEqual({
+      when: "Public holidays",
+      hours: ["Closed 08:00–09:00"],
+    });
+  });
+
+  it("makes one block of the rows of all year, like Casa da Arquitetura", () => {
+    expect(
+      openingHoursGroups(
+        "Tu-Fr 10:00-19:00; Sa,Su 10:00-20:00, Oct 01-Apr 07: Tu-Fr 10:00-17:00; Sa,Su 10:00-18:00"
+      ).map((group) => [group.heading, group.rows.length])
+    ).toEqual([
+      ["All year", 3],
+      ["1 October to 7 April", 1],
+    ]);
+  });
+
+  it("puts a range of closed dates with the holidays, like Misericórdia do Porto Museum", () => {
+    expect(
+      openingHoursGroups(
+        "Mo-Su 10:00-17:30; Apr 01-Sep 30 10:00-17:30; Jan 01 off; Dec 24-25 off"
+      ).at(-1)
+    ).toEqual({
+      heading: "Holidays and exceptions",
+      rows: [
+        { when: "1 January", hours: ["Closed"] },
+        { when: "24 December to 25 December", hours: ["Closed"] },
+      ],
+    });
   });
 });

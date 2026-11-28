@@ -19,6 +19,8 @@ interface ReadRow extends OpeningHoursRow {
   days?: string;
   /** A day apart from the week: a date, Easter Sunday or the public holidays. */
   exception?: boolean;
+  /** The hours of the months no season covers, when the seasons only add time to them. */
+  restOfYear?: boolean;
 }
 
 /** The rows of one season under its heading, or rows with no heading (heading null). */
@@ -63,16 +65,18 @@ const SEASON = new RegExp(
 const WEEKDAY_CODE = "(?:Mo|Tu|We|Th|Fr|Sa|Su)";
 const DATE_POINT = `${MONTH_CODE}(?:\\s?\\d{1,2}(?!\\d|:\\d)|\\s${WEEKDAY_CODE}\\[(?:-1|[1-5])\\])`;
 // Dates and ranges of dates: "Dec 25", "Oct 28-Feb 28", "Mar 1-May15", "Oct 01-Oct Su[-1]", "Jan 01,May 01"
-const DATE_ITEM = `${DATE_POINT}(?:-(?:${DATE_POINT}|\\d{1,2}(?!\\d|:\\d)))?`;
+// A date, a range of dates, or a month alone next to them ("Mar Su[-1]-Apr 30,Sep")
+const DATE_ITEM = `(?:${DATE_POINT}(?:-(?:${DATE_POINT}|\\d{1,2}(?!\\d|:\\d)))?|${MONTH_CODE}(?![a-z]))`;
 const DATE_ITEM_PARTS = new RegExp(`^(${DATE_POINT})(?:-(.+))?$`);
 const DATES = new RegExp(
   `^(${DATE_ITEM}(?:,${DATE_ITEM})*)${SELECTOR_END}(.+)$`
 );
 // "18:00+" at the end: open until 18:00 or later
 const INTERVAL = /^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})(\+?)$/;
-// A comma that starts another rule ("Tu-Su 10:00-18:00, Mo off"), not one inside a list of days or times
+// A comma that starts another rule ("Tu-Su 10:00-18:00, Mo off"): after a time, off, closed, + or a comment,
+// not one inside a list of days, of times or of dates ("Apr 01,Sep 30")
 const NEXT_RULE = new RegExp(
-  `(?<=\\d|off|closed|\\+|")\\s*,\\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH|${MONTH_CODE.slice(3, -1)})\\b)`
+  `(?<=\\d:\\d\\d|off|closed|\\+|")\\s*,\\s*(?=(?:Mo|Tu|We|Th|Fr|Sa|Su|PH|${MONTH_CODE.slice(3, -1)})\\b)`
 );
 const ORDINALS: Record<string, string> = {
   "1": "first",
@@ -111,6 +115,12 @@ function formatDays(selector: string): string | null {
 /** "off", "24h" or "09:00-12:30,14:00-17:30" (one entry per time); null if not understood. */
 function formatSchedule(schedule: string): string[] | null {
   if (schedule === "off" || schedule === "closed") return ["Closed"];
+
+  // "08:00-09:00 off": closed for that part of the day (a park that opens later at weekends)
+  const closedPart = /^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\s+(?:off|closed)$/.exec(
+    schedule
+  );
+  if (closedPart) return [`Closed ${closedPart[1]}–${closedPart[2]}`];
   if (schedule === "24h" || schedule === "00:00-24:00")
     return ["Open 24 hours"];
 
@@ -120,11 +130,19 @@ function formatSchedule(schedule: string): string[] | null {
 
   const intervals = schedule.split(",").map((part) => {
     const match = INTERVAL.exec(part.trim());
-    if (!match) return null;
-    return `${match[1]}–${match[2]}${match[3] ? " or later" : ""}`;
+    // An empty range ("13:00-13:00") is a mistake in the data: kept as listed
+    if (!match || match[1] === match[2]) return null;
+    return `${match[1]}–${afterMidnight(match[2])}${match[3] ? " or later" : ""}`;
   });
 
   return intervals.every((interval) => interval !== null) ? intervals : null;
+}
+
+/** "26:00" is 02:00 of the night after, the way OpenStreetMap writes hours past midnight. */
+function afterMidnight(time: string): string {
+  const [hours, minutes] = time.split(":");
+  const hour = Number(hours);
+  return hour > 24 ? `${String(hour - 24).padStart(2, "0")}:${minutes}` : time;
 }
 
 /** "Nov-Mar" as "November to March", "Jul,Aug" as "July, August". */
@@ -156,6 +174,10 @@ function formatDates(selector: string): { label: string; singleDays: boolean } {
   const label = selector
     .split(",")
     .map((item) => {
+      if (/^[A-Z][a-z]{2}$/.test(item)) {
+        singleDays = false;
+        return monthName(item);
+      }
       const [, from, to] = DATE_ITEM_PARTS.exec(item)!;
       const start = formatDatePoint(from);
       if (to === undefined) return start;
@@ -205,8 +227,11 @@ function formatRule(rule: string): ReadRow | null {
   if (dates && datesWeek) {
     const { label, singleDays } = formatDates(dates[1]);
 
-    // "25 December: Closed"; a range of dates also says which days of the week
-    if (datesWeek.when === "Every day" && singleDays) {
+    // "25 December: Closed", and "24 December to 25 December: Closed", are holidays; a range of dates
+    // with hours also says which days of the week
+    const closedDays =
+      datesWeek.hours.length === 1 && datesWeek.hours[0] === "Closed";
+    if (datesWeek.when === "Every day" && (singleDays || closedDays)) {
       return {
         when: capitalized(label),
         hours: datesWeek.hours,
@@ -257,14 +282,19 @@ export function openingHoursGroups(
       continue;
     }
 
+    // The base hours that the seasons extend are the rest of the year, apart from the rows of all year
+    const heading = row.restOfYear ? "Rest of the year" : null;
     const last = groups[groups.length - 1];
-    if (last && last.heading === null) last.rows.push(row);
-    else groups.push({ heading: null, rows: [row] });
+    if (last && last.heading === heading && !ofPeriod.has(last.heading ?? "")) {
+      last.rows.push(row);
+    } else {
+      groups.push({ heading, rows: [row] });
+    }
   }
 
   // Next to seasons, the other rows get a heading too: the holidays and dates, or the weeks of all year
   const withSeasons = groups.some((group) => group.heading !== null);
-  return groups.map((group) => ({
+  const named = groups.map((group) => ({
     heading:
       group.heading ??
       (!withSeasons
@@ -274,6 +304,33 @@ export function openingHoursGroups(
           : "All year"),
     rows: group.rows.map(asRow),
   }));
+
+  // All year first, then the seasons in their order, the rest of the year, and the holidays last
+  const rank = (heading: string | null) =>
+    heading === "All year"
+      ? 0
+      : heading === "Rest of the year"
+        ? 2
+        : heading === "Holidays and exceptions"
+          ? 3
+          : 1;
+  const ordered = named
+    .map((group, index) => ({ group, index }))
+    .sort(
+      (a, b) =>
+        rank(a.group.heading) - rank(b.group.heading) || a.index - b.index
+    )
+    .map(({ group }) => group);
+
+  // One block per heading: rows of all year that were apart in the data come together
+  return ordered.reduce<OpeningHoursGroup[]>((blocks, group) => {
+    const same =
+      group.heading !== null &&
+      blocks.find((block) => block.heading === group.heading);
+    if (same) same.rows.push(...group.rows);
+    else blocks.push({ heading: group.heading, rows: [...group.rows] });
+    return blocks;
+  }, []);
 }
 
 /** A row without the period and days kept apart for the groups. */
@@ -288,11 +345,109 @@ function readRows(openingHours: string | null | undefined): ReadRow[] {
     return [{ when: "Every day", hours: ["Open 24 hours"] }];
   }
 
-  return hours
+  const rows = hours
     .split(";")
     .map((rule) => rule.trim())
     .filter(Boolean)
-    .flatMap((rule) => joinSameDays(rule.split(NEXT_RULE).map(readRule)));
+    .flatMap((rule) =>
+      joinSameDays(
+        extendedBySeasons(withoutTypos(rule).split(NEXT_RULE).map(readRule))
+      )
+    );
+
+  return withOpeningOrClosing(rows);
+}
+
+const TIME_RANGE = /^(\d{1,2}:\d{2})–(\d{1,2}:\d{2})$/;
+const CLOSED_PART = /^Closed (\d{1,2}:\d{2})–(\d{1,2}:\d{2})$/;
+
+/**
+ * Rules joined by a comma where a season only adds time to the base hours ("08:00-17:45, May 01-Aug 31
+ * 17:45-21:30", the parks of Paris): the season gets the whole day (08:00–21:30), and the base hours are
+ * the rest of the year.
+ */
+function extendedBySeasons(rows: ReadRow[]): ReadRow[] {
+  for (const base of rows) {
+    const baseTime =
+      !base.period && base.hours.length === 1 && TIME_RANGE.exec(base.hours[0]);
+    if (!baseTime || base.exception) continue;
+
+    for (const season of rows) {
+      const extra =
+        season.period && season.days === base.when && season.hours.length === 1
+          ? TIME_RANGE.exec(season.hours[0])
+          : null;
+      if (!extra || extra[1] !== baseTime[2]) continue;
+
+      season.hours = [`${baseTime[1]}–${extra[2]}`];
+      base.restOfYear = true;
+    }
+  }
+  return rows;
+}
+
+/**
+ * A part of the day that is closed and starts at the opening time of the rows it applies to (the same
+ * season, or all of them) is a later opening: "Opens at 09:00"; one that ends at their closing time is an
+ * earlier closing: "Closes at 17:00". Any other closed part stays as it is.
+ */
+function withOpeningOrClosing(rows: ReadRow[]): ReadRow[] {
+  const folded = new Set<ReadRow>();
+  for (const row of rows) {
+    const closed = row.hours.length === 1 && CLOSED_PART.exec(row.hours[0]);
+    if (!closed) continue;
+
+    // The same days in the same period: the closed part is cut from their hours ("07:00–18:00" and
+    // "Closed 17:00–18:00" is "07:00–17:00")
+    const sameDays = rows.find(
+      (other) =>
+        other !== row &&
+        other.when === row.when &&
+        other.hours.length === 1 &&
+        TIME_RANGE.test(other.hours[0])
+    );
+    const [, start, end] = sameDays ? TIME_RANGE.exec(sameDays.hours[0])! : [];
+    if (sameDays && end === closed[2]) {
+      sameDays.hours = [`${start}–${closed[1]}`];
+      folded.add(row);
+      continue;
+    }
+    if (sameDays && start === closed[1]) {
+      sameDays.hours = [`${closed[2]}–${end}`];
+      folded.add(row);
+      continue;
+    }
+
+    const ranges = rows
+      .filter(
+        (other) =>
+          other !== row &&
+          !other.exception &&
+          other.hours.length > 0 &&
+          other.hours.every((time) => TIME_RANGE.test(time)) &&
+          (row.period ? other.period === row.period : true)
+      )
+      .map((other) => [
+        TIME_RANGE.exec(other.hours[0])![1],
+        TIME_RANGE.exec(other.hours[other.hours.length - 1])![2],
+      ]);
+    if (ranges.length === 0) continue;
+
+    if (ranges.every(([start]) => start === closed[1])) {
+      row.hours = [`Opens at ${closed[2]}`];
+    } else if (ranges.every(([, end]) => end === closed[2])) {
+      row.hours = [`Closes at ${closed[1]}`];
+    }
+  }
+  return rows.filter((row) => !folded.has(row));
+}
+
+/** Small slips of writing read as meant: "10:00- 03:00", "Jan 01, May 01", "Dec 25 : off". */
+function withoutTypos(rule: string): string {
+  return rule
+    .replace(/(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})/g, "$1-$2")
+    .replace(new RegExp(`(\\d)\\s*,\\s+(?=${MONTH_CODE}\\s?\\d)`, "g"), "$1,")
+    .replace(/(\d)\s+:(\s)/g, "$1:$2");
 }
 
 /** A rule read, or kept as it is (a comment alone without its quotes). */
