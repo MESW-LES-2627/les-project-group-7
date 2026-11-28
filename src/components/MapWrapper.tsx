@@ -29,6 +29,8 @@ export interface MapWrapperProps {
   fitPoints?: [number, number][] | null;
   /** The centre and the zoom after each move (the home page remembers them, #187). */
   onViewChange?: (center: [number, number], zoom: number) => void;
+  /** Wider popups with bigger text on a big screen (the home map, #187). */
+  roomyPopups?: boolean;
 }
 
 const DynamicMap = dynamic(() => import("./MapComponent"), {

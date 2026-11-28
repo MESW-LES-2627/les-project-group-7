@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { getCategoryConfig } from "@/domain/catalog/categories";
 import { CategorySymbol } from "@/components/CategorySymbol";
-import { formatPriceLevel, isPriceLevel } from "@/domain/reviews/rating";
+import { isPriceLevel } from "@/domain/reviews/rating";
 import {
   formatAverageRating,
   formatReviewCount,
@@ -25,8 +25,15 @@ import ReviewActions from "@/components/ReviewActions";
 import { placeLocation } from "@/domain/catalog/place-location";
 import PageLinks from "@/components/PageLinks";
 import { pageView } from "@/domain/catalog/pages";
+import {
+  chosenStars,
+  starBreakdown,
+  starCounts,
+} from "@/domain/reviews/review-filter";
+import StarBreakdown from "@/components/StarBreakdown";
 import FilterLinks from "@/components/FilterLinks";
-import { chosenStars, starCounts } from "@/domain/reviews/review-filter";
+import PlaceMap from "@/components/PlaceMap";
+import PriceText from "@/components/PriceText";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +95,6 @@ export default async function PlacePage({
 
   const formattedRating = formatAverageRating(place.averageRating);
   const formattedCount = formatReviewCount(place.reviewCount);
-  const formattedPrice = formatPriceLevel(place.priceLevel);
 
   const placeItem: PlaceItem = {
     id: place.id,
@@ -212,7 +218,7 @@ export default async function PlacePage({
               <span className="text-slate-300">|</span>
 
               <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                {formattedPrice}
+                <PriceText level={place.priceLevel} />
               </span>
             </div>
 
@@ -235,6 +241,14 @@ export default async function PlacePage({
             <p className="text-base text-slate-700">
               {place.description ?? "No description yet."}
             </p>
+
+            {/* Where the place is, under its description (#187) */}
+            <PlaceMap
+              name={place.name}
+              latitude={place.latitude}
+              longitude={place.longitude}
+              category={place.category}
+            />
           </div>
 
           <aside
@@ -345,6 +359,11 @@ export default async function PlacePage({
             )}
           </div>
 
+          {/* How the reviews are spread by stars, a picture; the filter is the row of buttons under it (#187) */}
+          {orderedReviews.length > 0 && (
+            <StarBreakdown counts={starBreakdown(orderedReviews)} />
+          )}
+
           <FilterLinks
             options={stars.map((entry) => ({
               id: String(entry.stars),
@@ -395,7 +414,7 @@ export default async function PlacePage({
 
                         {hasPrice && (
                           <span className="inline-flex rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                            {formatPriceLevel(rev.priceLevel)}
+                            <PriceText level={rev.priceLevel} />
                           </span>
                         )}
                       </div>

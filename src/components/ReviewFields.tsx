@@ -1,11 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import {
-  PRICE_LEVELS,
-  formatPriceLevel,
-  type PriceLevel,
-} from "@/domain/reviews/rating";
+import { PRICE_LEVELS, type PriceLevel } from "@/domain/reviews/rating";
+import PriceText from "@/components/PriceText";
 
 /**
  * The two choices of a review, as buttons: the rating (1 to 5) and the price level. The card that
@@ -105,7 +102,7 @@ export function PriceLevelField({
             onClick={() => onChange(level)}
             disabled={disabled}
           >
-            {formatPriceLevel(level)}
+            <PriceText level={level} />
           </Button>
         ))}
       </div>

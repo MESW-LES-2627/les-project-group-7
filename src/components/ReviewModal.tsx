@@ -46,8 +46,9 @@ import {
   ALREADY_REVIEWED_MESSAGE,
   hasReviewedPlace,
 } from "@/domain/reviews/one-review-rule";
-import { type PriceLevel, formatPriceLevel } from "@/domain/reviews/rating";
+import { type PriceLevel } from "@/domain/reviews/rating";
 import { reviewFormErrors } from "@/domain/reviews/review-form";
+import PriceText from "@/components/PriceText";
 
 export interface ReviewItem {
   id: string;
@@ -156,7 +157,7 @@ export default function ReviewModal({
               {categoryConfig.label}
             </span>
             <Badge variant="outline" className="text-[11px]">
-              {formatPriceLevel(place.priceLevel)}
+              <PriceText level={place.priceLevel} />
             </Badge>
             {place.isVisited && (
               <Badge
@@ -361,7 +362,7 @@ export default function ReviewModal({
                             variant="outline"
                             className="px-1.5 py-0 text-[10px] font-normal text-slate-600"
                           >
-                            {formatPriceLevel(review.priceLevel)}
+                            <PriceText level={review.priceLevel} />
                           </Badge>
                         )}
                         <span className="inline-flex items-center gap-0.5 font-bold text-amber-600">

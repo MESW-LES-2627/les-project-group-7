@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chosenStars, starCounts } from "./review-filter";
+import { chosenStars, starBreakdown, starCounts } from "./review-filter";
 
 const ratings = (...values: number[]) => values.map((rating) => ({ rating }));
 
@@ -32,5 +32,17 @@ describe("chosenStars: the rating of the address (#187)", () => {
     for (const value of [undefined, "", "2", "6", "0", "five", "4.5"]) {
       expect(chosenStars(value, counts)).toBeNull();
     }
+  });
+});
+
+describe("starBreakdown: the bars of the reviews by stars (#187)", () => {
+  it("counts the reviews of each of the five ratings, 5 first, also the ones with none", () => {
+    expect(starBreakdown(ratings(5, 4, 5, 1, 5, 4))).toEqual([
+      { stars: 5, count: 3 },
+      { stars: 4, count: 2 },
+      { stars: 3, count: 0 },
+      { stars: 2, count: 0 },
+      { stars: 1, count: 1 },
+    ]);
   });
 });

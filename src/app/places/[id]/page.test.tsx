@@ -48,6 +48,8 @@ interface MockPlaceOverrides {
   city?: { name: string; country: string };
   reviews?: Array<Record<string, unknown>>;
   openingHours?: string | null;
+  latitude?: number;
+  longitude?: number;
 }
 
 function mockPlace(overrides: MockPlaceOverrides = {}) {
@@ -61,6 +63,8 @@ function mockPlace(overrides: MockPlaceOverrides = {}) {
     averageRating: 4.25,
     reviewCount: 2,
     openingHours: null,
+    latitude: 41.1469,
+    longitude: -8.6149,
     city: { name: "Porto", country: "Portugal" },
     reviews: [],
     ...overrides,
@@ -466,13 +470,43 @@ describe("Reviews of a place, filtered by stars (#187)", () => {
       })
     );
   const texts = (html: string) => html.match(/Stars \d number \d/g) ?? [];
+  /** The opening tag of the link to an address, whatever the order of its attributes. */
+  const linkTo = (html: string, href: string) =>
+    html.match(/<a [^>]*>/g)?.find((tag) => tag.includes(`href="${href}"`)) ??
+    "";
 
-  it("shows all reviews by default, with a button for each rating that has reviews and its count", async () => {
+  it("draws the reviews by stars as five bars, a picture and not links", async () => {
     findUnique.mockResolvedValue(mockPlace({ reviews: mixed() }));
 
     const html = await renderPage();
 
     expect(texts(html)).toHaveLength(6);
+    expect(html).toContain('aria-label="Reviews by stars"');
+    for (const label of [
+      "5 stars: 3 reviews",
+      "4 stars: 2 reviews",
+      "2 stars: 0 reviews",
+      "1 star: 1 review",
+    ]) {
+      expect(html).toContain(`role="img" aria-label="${label}"`);
+    }
+    expect(html).not.toMatch(/<a [^>]*aria-label="\d stars?:/);
+  });
+
+  it("draws each bar against the rating with the most reviews", async () => {
+    findUnique.mockResolvedValue(mockPlace({ reviews: mixed() }));
+
+    const html = await renderPage();
+
+    expect(html).toMatch(/aria-label="5 stars: 3 reviews"[\s\S]*?width:100%/);
+    expect(html).toMatch(/aria-label="4 stars: 2 reviews"[\s\S]*?width:67%/);
+  });
+
+  it("filters with a row of buttons apart from the bars: all reviews and each rating that has reviews", async () => {
+    findUnique.mockResolvedValue(mockPlace({ reviews: mixed() }));
+
+    const html = await renderPage();
+
     expect(html).toContain('aria-label="Filter by stars"');
     expect(html).toMatch(
       /href="\/places\/p1#reviews"[^>]*>All reviews<span[^>]*>6</
@@ -480,10 +514,10 @@ describe("Reviews of a place, filtered by stars (#187)", () => {
     expect(html).toMatch(
       /href="\/places\/p1\?stars=5#reviews"[^>]*>5 ★<span[^>]*>3</
     );
-    expect(html).toMatch(
-      /href="\/places\/p1\?stars=1#reviews"[^>]*>1 ★<span[^>]*>1</
-    );
     expect(html).not.toContain("?stars=2");
+    expect(html.indexOf("Reviews by stars")).toBeLessThan(
+      html.indexOf("Filter by stars")
+    );
   });
 
   it("shows only the reviews of the chosen rating", async () => {
@@ -524,14 +558,25 @@ describe("Reviews of a place, filtered by stars (#187)", () => {
     expect(texts(html)).toHaveLength(6);
   });
 
-  it("shows no filter when every review has the same rating", async () => {
+  it("shows the bars also when every review has the same rating, the others at 0", async () => {
     findUnique.mockResolvedValue(
       mockPlace({
         reviews: [review("a", "2026-01-02"), review("b", "2026-01-01")],
       })
     );
 
-    expect(await renderPage()).not.toContain("Filter by stars");
+    const html = await renderPage();
+
+    expect(html).toContain('aria-label="4 stars: 2 reviews"');
+    expect(html).toContain('aria-label="5 stars: 0 reviews"');
+    // a single rating has nothing to filter
+    expect(html).not.toContain("Filter by stars");
+  });
+
+  it("shows no bars for a place without reviews", async () => {
+    findUnique.mockResolvedValue(mockPlace({ reviews: [], reviewCount: 0 }));
+
+    expect(await renderPage()).not.toContain("Reviews by stars");
   });
 
   it("keeps the person's own review first when it has the chosen rating", async () => {
@@ -676,5 +721,21 @@ describe("Opening hours beside the place (#187)", () => {
     expect(html).toMatch(
       /<h3[^>]*uppercase[^>]*>Holidays and exceptions<\/h3>/
     );
+  });
+});
+
+describe("Where the place is on a map (#187)", () => {
+  it("shows a small map of the place and a link to open it on OpenStreetMap", async () => {
+    findUnique.mockResolvedValue(
+      mockPlace({ latitude: 41.1414, longitude: -8.6156 })
+    );
+
+    const html = await renderPage();
+
+    expect(html).toContain('aria-label="Map of Livraria Lello"');
+    expect(html).toContain(
+      'href="https://www.openstreetmap.org/?mlat=41.1414&amp;mlon=-8.6156#map=17/41.1414/-8.6156"'
+    );
+    expect(html).toMatch(/target="_blank"[^>]*>.*Open in OpenStreetMap/);
   });
 });

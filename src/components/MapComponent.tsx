@@ -29,9 +29,11 @@ import {
   filterPlacesByBounds,
   type GeoBoundingBox,
 } from "@/domain/catalog/geo";
-import { formatPriceLevel } from "@/domain/reviews/rating";
 import MapClusterMarker from "./MapClusterMarker";
 import SavePlaceButtons from "./SavePlaceButtons";
+import PriceText from "@/components/PriceText";
+import { cn } from "@/lib/utils";
+import { getCategoryIcon } from "./map-pins";
 
 export interface MapPlace {
   id: string;
@@ -52,46 +54,6 @@ export interface MapAddAction {
 }
 
 export type BoundingBox = GeoBoundingBox;
-
-const CATEGORY_COLORS: Record<string, string> = {
-  MONUMENT: "#4f46e5", // Indigo
-  MUSEUM: "#7c3aed", // Purple
-  RESTAURANT: "#059669", // Emerald
-  CAFE: "#d97706", // Amber
-  BAR: "#db2777", // Pink
-  PARK: "#16a34a", // Green
-  OTHER: "#475569", // Slate
-};
-
-const ICON_CACHE = new Map<string, L.DivIcon>();
-
-function getCategoryIcon(category: string): L.DivIcon {
-  const cached = ICON_CACHE.get(category);
-  if (cached) {
-    return cached;
-  }
-
-  const color = CATEGORY_COLORS[category] || CATEGORY_COLORS.OTHER;
-
-  const icon = L.divIcon({
-    className: "custom-map-pin",
-    iconSize: [28, 38],
-    iconAnchor: [14, 38],
-    popupAnchor: [0, -34],
-    html: `
-      <div style="position: relative; width: 28px; height: 38px; display: flex; align-items: center; justify-content: center; cursor: pointer;">
-        <svg viewBox="0 0 28 38" width="28" height="38" fill="${color}" xmlns="http://www.w3.org/2000/svg">
-          <path d="M14 0C6.268 0 0 6.268 0 14c0 9.8 14 24 14 24s14-14.2 14-24c0-7.732-6.268-14-14-14z"/>
-          <circle cx="14" cy="14" r="5.5" fill="#ffffff"/>
-        </svg>
-      </div>
-    `,
-  });
-
-  ICON_CACHE.set(category, icon);
-
-  return icon;
-}
 
 function MapEventHandler({
   onMapMove,
@@ -189,29 +151,45 @@ const PlacePin = memo(function PlacePin({
   place,
   onSelectPlace,
   addAction,
+  roomy = false,
 }: {
   place: MapPlace;
   onSelectPlace?: (placeId: string) => void;
   addAction?: MapAddAction;
+  roomy?: boolean;
 }) {
+  // Roomy (the home map): wider, with bigger text and buttons, on a big screen; the same on a laptop
+  const big = (classes: string) => (roomy ? classes : "");
   return (
     <Marker
       position={[place.latitude, place.longitude]}
       icon={getCategoryIcon(place.category)}
     >
-      <Popup>
-        <div className="min-w-[190px] p-1">
+      <Popup maxWidth={roomy ? 380 : 300}>
+        <div
+          className={cn("min-w-[190px] p-1", big("2xl:min-w-[300px] 2xl:p-2"))}
+        >
           {place.isDiscovered && (
             <span className="mb-1 inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
               OSM Discovered
             </span>
           )}
 
-          <h4 className="text-sm font-bold leading-tight text-slate-900">
+          <h4
+            className={cn(
+              "text-sm font-bold leading-tight text-slate-900",
+              big("2xl:text-base")
+            )}
+          >
             {place.name}
           </h4>
 
-          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600">
+          <div
+            className={cn(
+              "mt-1.5 flex items-center gap-1.5 text-xs text-slate-600",
+              big("2xl:mt-2 2xl:text-sm")
+            )}
+          >
             <span className="inline-flex items-center gap-0.5 font-semibold text-amber-600">
               <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
               {place.rating ? place.rating.toFixed(1) : "—"}
@@ -219,8 +197,8 @@ const PlacePin = memo(function PlacePin({
 
             <span>•</span>
 
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">
-              {formatPriceLevel(place.priceLevel)}
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">
+              <PriceText level={place.priceLevel} />
             </span>
 
             <span>•</span>
@@ -256,7 +234,10 @@ const PlacePin = memo(function PlacePin({
             <Button
               size="sm"
               onClick={() => onSelectPlace(place.id)}
-              className="mt-2.5 h-7 w-full gap-1 text-xs"
+              className={cn(
+                "mt-2.5 h-7 w-full gap-1 text-xs",
+                big("2xl:mt-3 2xl:h-9 2xl:text-sm")
+              )}
             >
               <Star className="h-3 w-3 fill-white" />
 
@@ -283,6 +264,7 @@ export default function MapComponent({
   heightClassName = "h-[440px]",
   fitPoints,
   onViewChange,
+  roomyPopups = false,
 }: {
   places?: MapPlace[];
   center?: [number, number];
@@ -298,6 +280,8 @@ export default function MapComponent({
   fitPoints?: [number, number][] | null;
   /** The centre and the zoom after each move, so a page can open the map there again. */
   onViewChange?: (center: [number, number], zoom: number) => void;
+  /** Wider popups with bigger text on a big screen (the home map, #187). */
+  roomyPopups?: boolean;
 }) {
   const [mounted, setMounted] = useState(false);
 
@@ -377,6 +361,7 @@ export default function MapComponent({
             place={place}
             onSelectPlace={onSelectPlace}
             addAction={addAction}
+            roomy={roomyPopups}
           />
         ))}
       </MapContainer>

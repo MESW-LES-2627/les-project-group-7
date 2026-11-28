@@ -8,6 +8,7 @@ const { getSession } = vi.hoisted(() => ({
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+  usePathname: () => "/",
 }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession } } }));
 

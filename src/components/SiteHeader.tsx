@@ -4,6 +4,7 @@ import { Compass } from "lucide-react";
 import { auth } from "@/lib/auth";
 import LogoutButton from "@/components/LogoutButton";
 import ThemeToggle from "@/components/ThemeToggle";
+import HeaderLinks from "@/components/HeaderLinks";
 
 /**
  * Top bar on every page. Logged out: links to the login and registration pages.
@@ -34,24 +35,7 @@ export default async function SiteHeader() {
           <ThemeToggle />
           {session ? (
             <div className="flex items-center gap-3 sm:gap-4">
-              <Link
-                href="/trips"
-                className="rounded text-sm font-medium text-slate-700 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:hover:text-indigo-400"
-              >
-                My trips
-              </Link>
-              <Link
-                href="/my-places"
-                className="rounded text-sm font-medium text-slate-700 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:hover:text-indigo-400"
-              >
-                Saved
-              </Link>
-              <Link
-                href="/visited"
-                className="rounded text-sm font-medium text-slate-700 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:hover:text-indigo-400"
-              >
-                History
-              </Link>
+              <HeaderLinks />
               {/* Only for screen readers below sm: with the username the header is wider than a 390 px phone. */}
               <span className="sr-only text-sm font-medium text-slate-700 sm:not-sr-only">
                 @{session.user.displayUsername ?? session.user.username}

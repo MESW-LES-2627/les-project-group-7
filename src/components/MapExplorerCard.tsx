@@ -246,6 +246,7 @@ export default function MapExplorerCard({
           center={center}
           zoom={zoom}
           onViewChange={onViewChange}
+          roomyPopups
           selectedCenter={selectedCenter}
           selectedCityCenter={selectedCityCenter}
           fitPoints={fitPoints}

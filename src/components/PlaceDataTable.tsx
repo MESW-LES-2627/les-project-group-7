@@ -11,12 +11,12 @@ import { Star, MapPin, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { PlaceItem } from "./PlaceExplorer";
-import { formatPriceLevel } from "@/domain/reviews/rating";
 import { formatAverageRating } from "@/domain/catalog/place-details";
 import { getCategoryConfig } from "@/domain/catalog/categories";
 import { CategorySymbol } from "./CategorySymbol";
 import SavePlaceButtons from "./SavePlaceButtons";
 import { showMap } from "@/lib/show-map";
+import PriceText from "@/components/PriceText";
 
 export interface PlaceDataTableProps {
   paginatedPlaces: PlaceItem[];
@@ -147,9 +147,9 @@ export default function PlaceDataTable({
                       <td className="px-4 py-3 text-center">
                         <Badge
                           variant="secondary"
-                          className="font-mono text-xs shadow-none"
+                          className="text-xs shadow-none"
                         >
-                          {formatPriceLevel(place.priceLevel)}
+                          <PriceText level={place.priceLevel} />
                         </Badge>
                       </td>
 

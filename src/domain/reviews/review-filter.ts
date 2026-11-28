@@ -9,16 +9,21 @@ export interface StarCount {
   count: number;
 }
 
+/** How many reviews have each of the five ratings, 5 stars first, also the ratings with none: the bars. */
+export function starBreakdown(
+  reviews: readonly { rating: number }[]
+): StarCount[] {
+  return [5, 4, 3, 2, 1].map((stars) => ({
+    stars,
+    count: reviews.filter((review) => review.rating === stars).length,
+  }));
+}
+
 /** How many reviews have each rating, 5 stars first, leaving out the ratings with none. */
 export function starCounts(
   reviews: readonly { rating: number }[]
 ): StarCount[] {
-  return [5, 4, 3, 2, 1]
-    .map((stars) => ({
-      stars,
-      count: reviews.filter((review) => review.rating === stars).length,
-    }))
-    .filter((entry) => entry.count > 0);
+  return starBreakdown(reviews).filter((entry) => entry.count > 0);
 }
 
 /** The rating chosen in the address, or null for all reviews. */
