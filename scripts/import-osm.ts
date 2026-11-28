@@ -235,7 +235,7 @@ async function askNominatim(
   try {
     res = await fetch(url, {
       headers: {
-        "User-Agent": "Tripbook/1.0 (feup-les-group7; student-project)",
+        "User-Agent": "DeTourist/1.0 (feup-les-group7; student-project)",
         Accept: "application/json",
         // Nominatim reads words like "cafe" in the language of the request. Node sends
         // "Accept-Language: *" by default, and then "cafe in Paris" returns pubs.
