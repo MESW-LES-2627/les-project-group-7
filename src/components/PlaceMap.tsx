@@ -27,7 +27,7 @@ export default function PlaceMap({
   const openStreetMap = `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`;
 
   return (
-    // In its own column of the card (from 1024 px) the map is as tall as the card; elsewhere 192 px
+    // In its own column of the card (from 1024 px) the map fills it, as tall as the card; elsewhere 192 px
     <figure className="flex h-full max-w-md flex-col lg:max-w-none">
       <div
         role="img"

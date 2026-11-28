@@ -168,9 +168,9 @@ export default async function PlacePage({
           </Link>
         </div>
 
-        {/* The place, its map and its opening hours side by side from 1024 px (a laptop, also with a browser
-            sidebar), narrower below 1280 px; on a phone and a tablet all one under the other (#187) */}
-        <section className="grid gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:grid-cols-[minmax(0,1fr)_14rem_18rem] xl:grid-cols-[minmax(0,1fr)_18rem_22rem]">
+        {/* The place (up to 480 px), its map (the rest) and its opening hours side by side from 1024 px (a
+            laptop, also with a browser sidebar); on a phone and a tablet all one under the other (#187) */}
+        <section className="grid gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:grid-cols-[minmax(0,26rem)_minmax(14rem,1fr)_18rem] xl:grid-cols-[minmax(0,30rem)_minmax(18rem,1fr)_22rem]">
           <div className="min-w-0 space-y-4">
             {/* The badges right after the name (#187) */}
             <div className="flex flex-wrap items-center gap-3">
@@ -245,7 +245,8 @@ export default async function PlacePage({
             </p>
           </div>
 
-          {/* Where the place is: its own column from 1024 px, as tall as the card (#187) */}
+          {/* Where the place is: from 1024 px it fills the space between the place and its hours, and grows
+              with the window, as tall as the card (#187) */}
           <div>
             <PlaceMap
               name={place.name}
