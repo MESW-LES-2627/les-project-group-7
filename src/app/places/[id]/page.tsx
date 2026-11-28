@@ -168,10 +168,12 @@ export default async function PlacePage({
           </Link>
         </div>
 
-        {/* The place on the left, its opening hours in a box on the right on a wide screen (#187) */}
-        <section className="grid gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:grid-cols-[minmax(0,1fr)_22rem]">
+        {/* The place, its map and its opening hours side by side from 1024 px (a laptop, also with a browser
+            sidebar), narrower below 1280 px; on a phone and a tablet all one under the other (#187) */}
+        <section className="grid gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:grid-cols-[minmax(0,1fr)_14rem_18rem] xl:grid-cols-[minmax(0,1fr)_18rem_22rem]">
           <div className="min-w-0 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* The badges right after the name (#187) */}
+            <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
                 {place.name}
               </h1>
@@ -241,8 +243,10 @@ export default async function PlacePage({
             <p className="text-base text-slate-700">
               {place.description ?? "No description yet."}
             </p>
+          </div>
 
-            {/* Where the place is, under its description (#187) */}
+          {/* Where the place is: its own column from 1024 px, as tall as the card (#187) */}
+          <div>
             <PlaceMap
               name={place.name}
               latitude={place.latitude}
@@ -338,8 +342,9 @@ export default async function PlacePage({
           aria-labelledby="reviews-heading"
           className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
         >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
+          {/* The bars of the stars on the left under the title, the button on the right (#187) */}
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="w-full max-w-sm">
               <h2
                 id="reviews-heading"
                 className="text-xl font-bold tracking-tight text-slate-900"
@@ -348,6 +353,12 @@ export default async function PlacePage({
               </h2>
 
               <p className="text-xs text-slate-500">{formattedCount}</p>
+
+              {orderedReviews.length > 0 && (
+                <div className="mt-3">
+                  <StarBreakdown counts={starBreakdown(orderedReviews)} />
+                </div>
+              )}
             </div>
 
             {!hasOwnReview && (
@@ -359,11 +370,7 @@ export default async function PlacePage({
             )}
           </div>
 
-          {/* How the reviews are spread by stars, a picture; the filter is the row of buttons under it (#187) */}
-          {orderedReviews.length > 0 && (
-            <StarBreakdown counts={starBreakdown(orderedReviews)} />
-          )}
-
+          {/* The filter of the reviews, apart from the bars of the header (#187) */}
           <FilterLinks
             options={stars.map((entry) => ({
               id: String(entry.stars),

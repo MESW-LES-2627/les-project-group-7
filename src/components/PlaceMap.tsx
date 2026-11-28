@@ -27,11 +27,12 @@ export default function PlaceMap({
   const openStreetMap = `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=17/${latitude}/${longitude}`;
 
   return (
-    <figure className="max-w-md">
+    // In its own column of the card (from 1024 px) the map is as tall as the card; elsewhere 192 px
+    <figure className="flex h-full max-w-md flex-col lg:max-w-none">
       <div
         role="img"
         aria-label={`Map of ${name}`}
-        className="relative z-0 h-48 overflow-hidden rounded-lg ring-1 ring-slate-200"
+        className="relative z-0 h-48 overflow-hidden rounded-lg ring-1 ring-slate-200 lg:h-auto lg:min-h-48 lg:flex-1"
       >
         <PlaceMapInner
           latitude={latitude}
