@@ -43,7 +43,12 @@ describe("MyTripsPage (AC6)", () => {
         startDate: new Date("2026-12-01T00:00:00Z"),
         endDate: new Date("2026-12-03T00:00:00Z"),
         createdAt: new Date("2026-11-14T10:00:00Z"),
-        city: { id: "c1", name: "Paris", country: "France" },
+        city: {
+          id: "c1",
+          name: "Paris",
+          country: "France",
+          timezone: "Europe/Paris",
+        },
         days: [{ id: "d1" }, { id: "d2" }, { id: "d3" }],
       },
     ]);
@@ -72,7 +77,9 @@ describe("MyTripsPage (AC6)", () => {
     const html = await render();
 
     expect(html).toContain("No trips yet");
-    expect(html).toContain("You have not planned any trips yet");
+    expect(html).toContain(
+      "Pick a city and dates, then add places day by day."
+    );
   });
 
   it("has a single 'Plan a trip' button, the one in the header, also when there are no trips", async () => {
@@ -93,7 +100,12 @@ describe("MyTripsPage (AC6)", () => {
         startDate: new Date("2026-12-01T00:00:00Z"),
         endDate: new Date("2026-12-03T00:00:00Z"),
         createdAt: new Date("2026-11-14T10:00:00Z"),
-        city: { id: "c1", name: "Paris", country: "France" },
+        city: {
+          id: "c1",
+          name: "Paris",
+          country: "France",
+          timezone: "Europe/Paris",
+        },
         days: [{ id: "d1" }, { id: "d2" }, { id: "d3" }],
       },
     ]);
@@ -103,6 +115,45 @@ describe("MyTripsPage (AC6)", () => {
     expect(html).toContain("dark:group-hover:text-indigo-400");
     expect(html).toContain("break-words");
     expect(html).toContain('class="min-w-0"');
+  });
+
+  it("puts past trips under their own heading and upcoming ones first, soonest first, with a chip", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-02T12:00:00Z") });
+    const trip = (id: string, start: string, end: string) => ({
+      id,
+      name: id,
+      startDate: new Date(`${start}T00:00:00Z`),
+      endDate: new Date(`${end}T00:00:00Z`),
+      createdAt: new Date("2026-11-14T10:00:00Z"),
+      city: {
+        id: "c1",
+        name: "Paris",
+        country: "France",
+        timezone: "Europe/Paris",
+      },
+      days: [{ id: "d1" }],
+    });
+    findMany.mockResolvedValue([
+      trip("Zagreb weekend", "2027-03-01", "2027-03-02"),
+      trip("Oslo autumn", "2026-10-01", "2026-10-02"),
+      trip("Paris now", "2026-12-01", "2026-12-03"),
+    ]);
+
+    const html = await render();
+    vi.useRealTimers();
+
+    expect(html.indexOf("Upcoming</h2>")).toBeLessThan(
+      html.indexOf("Past</h2>")
+    );
+    expect(html.indexOf("Paris now")).toBeLessThan(
+      html.indexOf("Zagreb weekend")
+    );
+    expect(html.indexOf("Zagreb weekend")).toBeLessThan(
+      html.indexOf("Oslo autumn")
+    );
+    expect(html).toContain(">Now</div>");
+    expect(html).toContain(">Upcoming</div>");
+    expect(html.match(/Plan a trip/g)).toHaveLength(1);
   });
 
   it("redirects unauthenticated users to /login", async () => {
