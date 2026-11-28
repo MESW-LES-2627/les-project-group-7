@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Star, MapPin, Clock } from "lucide-react";
+import { Star, MapPin, Clock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { getCategoryConfig } from "@/domain/catalog/categories";
@@ -154,20 +153,11 @@ export default async function PlacePage({
     session !== null &&
     place.reviews.some((rev) => rev.userId === session.user.id);
 
-  // Full width, like the header and the other pages (#187)
+  // Full width, like the header and the other pages; no "Back to places" link, the header and the
+  // browser take you back (#187)
   return (
-    <div className="px-4 py-10 sm:px-6 lg:px-8">
+    <div className="px-4 py-8 sm:px-6 lg:px-8">
       <main className="space-y-8">
-        <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to places
-          </Link>
-        </div>
-
         {/* The place (up to 480 px), its map (the rest) and its opening hours side by side from 1024 px (a
             laptop, also with a browser sidebar); on a phone and a tablet all one under the other (#187) */}
         <section className="grid gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:grid-cols-[minmax(0,26rem)_minmax(14rem,1fr)_18rem] xl:grid-cols-[minmax(0,30rem)_minmax(18rem,1fr)_22rem]">
