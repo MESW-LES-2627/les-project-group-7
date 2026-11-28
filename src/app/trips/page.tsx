@@ -39,7 +39,7 @@ export default async function MyTripsPage() {
   ]);
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
+    <main className="px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">

@@ -530,7 +530,9 @@ export default function ItineraryEditor({
 
             {finder === "map" && (
               <div className="space-y-2">
+                {/* Beside the days (from 1024 px) the map reaches the bottom of the screen, never below 440 px (#187) */}
                 <MapWrapper
+                  heightClassName="h-[440px] lg:h-[calc(100dvh-20.5rem)] lg:min-h-[440px]"
                   places={pins}
                   center={center}
                   zoom={13}

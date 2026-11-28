@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The whole interface 10% bigger, as a browser at 110%, but the map tiles are drawn in pixels and stay
+ * sharp: the sizes of Tailwind are in rem, relative to this (#187). */
+html {
+  font-size: 110%;
+}
+
 /* Channels as "r g b" so Tailwind can add opacity (bg-slate-50/80). Light values are Tailwind's own. */
 :root {
   --surface: 255 255 255;
