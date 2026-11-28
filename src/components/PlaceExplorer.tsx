@@ -37,6 +37,7 @@ import {
   recallExplore,
   rememberExplore,
 } from "@/lib/explore-memory";
+import type { OpenPinRequest } from "@/lib/open-pin";
 
 /** Where the map opens when nothing is remembered: Porto. */
 const START_CENTER: [number, number] = [41.147, -8.615];
@@ -71,6 +72,8 @@ export default function PlaceExplorer({
     [number, number] | null
   >(null);
   const [focusedPlace, setFocusedPlace] = useState<PlaceItem | null>(null);
+  // The place whose pin opens on the map after the Map button or the search (#187)
+  const [openPin, setOpenPin] = useState<OpenPinRequest | null>(null);
   // The page as it was left, when the person comes back to it (Back, the Tripbook link); empty after a
   // refresh (#187)
   const [remembered] = useState(recallExplore);
@@ -184,12 +187,19 @@ export default function PlaceExplorer({
     [initialCities]
   );
 
-  /** Centres the map on a place without changing the city of the ranking. */
-  const centerOnPlace = useCallback((center: [number, number]) => {
-    // The fly takes 0.8 s and ends with one move of the map
-    ignoreMapMovesUntil.current = Date.now() + 1500;
-    setSelectedMapCenter(center);
-  }, []);
+  /**
+   * Centres the map on a place without changing the city of the ranking, and opens its pin when the
+   * place is given (#187).
+   */
+  const centerOnPlace = useCallback(
+    (center: [number, number], placeId?: string) => {
+      // The fly takes 0.8 s and ends with one move of the map; the popup that opens then may pan it a little
+      ignoreMapMovesUntil.current = Date.now() + 2000;
+      setSelectedMapCenter(center);
+      setOpenPin(placeId ? { placeId, at: Date.now() } : null);
+    },
+    []
+  );
 
   // Callback to sync catalog updates when a review is submitted
   const handlePlaceUpdated = useCallback(
@@ -278,7 +288,7 @@ export default function PlaceExplorer({
             initialCities
           )
       );
-      centerOnPlace([place.latitude, place.longitude]);
+      centerOnPlace([place.latitude, place.longitude], place.id);
     },
     [centerOnPlace, initialCities]
   );
@@ -391,6 +401,7 @@ export default function PlaceExplorer({
           onSelectDiscoveredPlace={handleSelectDiscoveredPlace}
           onMapMove={handleMapMove}
           action={planTrip}
+          openPin={openPin}
         />
 
         {/* ── 3. Ranking & Spots Catalog ───────────────────────────────────── */}

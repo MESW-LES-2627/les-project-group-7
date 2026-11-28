@@ -7,6 +7,7 @@
 
 import dynamic from "next/dynamic";
 import type { MapPlace, BoundingBox, MapAddAction } from "./MapComponent";
+import type { OpenPinRequest } from "@/lib/open-pin";
 
 /** The height of the map when the page gives none: the trip planner and small screens. */
 const DEFAULT_MAP_HEIGHT = "h-[440px]";
@@ -31,6 +32,10 @@ export interface MapWrapperProps {
   onViewChange?: (center: [number, number], zoom: number) => void;
   /** Wider popups with bigger text on a big screen (the home map, #187). */
   roomyPopups?: boolean;
+  /** A place whose pin opens its popup once the map has moved to it (#187). */
+  openPin?: OpenPinRequest | null;
+  /** The last pin opened stays a pin when zooming out (the home map, #187). */
+  keepOpenedPin?: boolean;
 }
 
 const DynamicMap = dynamic(() => import("./MapComponent"), {

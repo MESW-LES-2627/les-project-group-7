@@ -29,6 +29,7 @@ import {
 } from "@/domain/catalog/filters";
 import type { PlaceCategory } from "@prisma/client";
 import { EXPLORE_MAP_ID } from "@/lib/show-map";
+import type { OpenPinRequest } from "@/lib/open-pin";
 
 export interface CategoryOption {
   label: string;
@@ -73,6 +74,8 @@ interface MapExplorerCardProps {
   onViewChange: (center: [number, number], zoom: number) => void;
   /** On the right of the title: the home page puts "Plan a trip" there (#187). */
   action?: ReactNode;
+  /** A place whose pin opens once the map has moved to it (the Map button of the ranking, #187). */
+  openPin?: OpenPinRequest | null;
 }
 
 export default function MapExplorerCard({
@@ -99,6 +102,7 @@ export default function MapExplorerCard({
   zoom,
   onViewChange,
   action,
+  openPin,
 }: MapExplorerCardProps) {
   const activeCategory = filters.category ?? "ALL";
   return (
@@ -258,6 +262,8 @@ export default function MapExplorerCard({
             zoom={zoom}
             onViewChange={onViewChange}
             roomyPopups
+            openPin={openPin}
+            keepOpenedPin
             selectedCenter={selectedCenter}
             selectedCityCenter={selectedCityCenter}
             fitPoints={fitPoints}

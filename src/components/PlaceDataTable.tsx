@@ -25,7 +25,8 @@ export interface PlaceDataTableProps {
   totalPages: number;
   pageSize: number;
   onPageChange: (newPage: number) => void;
-  onSelectMapCenter: (coords: [number, number]) => void;
+  /** Centres the map on the place and opens its pin (#187). */
+  onSelectMapCenter: (coords: [number, number], placeId: string) => void;
   onOpenReview: (place: PlaceItem) => void;
 }
 
@@ -176,10 +177,10 @@ export default function PlaceDataTable({
                             size="sm"
                             variant="outline"
                             onClick={() => {
-                              onSelectMapCenter([
-                                place.latitude,
-                                place.longitude,
-                              ]);
+                              onSelectMapCenter(
+                                [place.latitude, place.longitude],
+                                place.id
+                              );
                               showMap();
                             }}
                             className="h-7 gap-1 px-2.5 text-xs text-slate-700 hover:text-slate-900"

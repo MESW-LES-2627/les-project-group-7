@@ -31,7 +31,8 @@ export interface PlaceGridProps {
   totalPages: number;
   pageSize: number;
   onPageChange: (newPage: number) => void;
-  onSelectMapCenter: (coords: [number, number]) => void;
+  /** Centres the map on the place and opens its pin (#187). */
+  onSelectMapCenter: (coords: [number, number], placeId: string) => void;
   onOpenReview: (place: PlaceItem) => void;
 }
 
@@ -149,7 +150,10 @@ export default function PlaceGrid({
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      onSelectMapCenter([place.latitude, place.longitude]);
+                      onSelectMapCenter(
+                        [place.latitude, place.longitude],
+                        place.id
+                      );
                       showMap();
                     }}
                     className="h-8 gap-1 text-xs text-slate-700 hover:text-slate-900"

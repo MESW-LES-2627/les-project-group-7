@@ -10,7 +10,7 @@
  * - Memoized SVG pins & Canvas rendering (preferCanvas).
  */
 
-import { memo, useEffect, useState, useMemo } from "react";
+import { memo, useEffect, useRef, useState, useMemo } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -24,7 +24,7 @@ import L from "leaflet";
 import { Button } from "@/components/ui/button";
 import { Star } from "lucide-react";
 import { getCategoryConfig } from "@/domain/catalog/categories";
-import { clusterPlaces } from "@/domain/catalog/clustering";
+import { clusterKeeping } from "@/domain/catalog/clustering";
 import {
   filterPlacesByBounds,
   type GeoBoundingBox,
@@ -34,6 +34,7 @@ import SavePlaceButtons from "./SavePlaceButtons";
 import PriceText from "@/components/PriceText";
 import { cn } from "@/lib/utils";
 import { getCategoryIcon } from "./map-pins";
+import { opensNow, type OpenPinRequest } from "@/lib/open-pin";
 
 export interface MapPlace {
   id: string;
@@ -131,6 +132,40 @@ function MapFlyController({
   return null;
 }
 
+// Passes on a request to open a pin once the map has stopped moving to it, so the popup does not fight
+// the fly and the pin exists (it may be in a cluster until the zoom ends) (#187).
+function OpenPinController({
+  request,
+  onReady,
+}: {
+  request?: OpenPinRequest | null;
+  onReady: (request: OpenPinRequest | null) => void;
+}) {
+  const map = useMap();
+
+  useEffect(() => {
+    // A new request drops the one before at once, so its pin does not open again during the new fly
+    onReady(null);
+    if (!request) return;
+    let done = false;
+    const ready = () => {
+      if (done) return;
+      done = true;
+      onReady(request);
+    };
+    map.once("moveend", ready);
+    // When the map is already there, it does not move: open after the time of a fly
+    const fallback = setTimeout(ready, 1000);
+    return () => {
+      done = true;
+      map.off("moveend", ready);
+      clearTimeout(fallback);
+    };
+  }, [request, map, onReady]);
+
+  return null;
+}
+
 // Shows all the points at once, like the three cities for "All cities" on the home page (#187).
 function MapFitController({ points }: { points?: [number, number][] | null }) {
   const map = useMap();
@@ -152,16 +187,37 @@ const PlacePin = memo(function PlacePin({
   onSelectPlace,
   addAction,
   roomy = false,
+  openRequest,
+  onOpened,
 }: {
   place: MapPlace;
   onSelectPlace?: (placeId: string) => void;
   addAction?: MapAddAction;
   roomy?: boolean;
+  /** The request to open this pin's popup (the Map button of the ranking, #187). */
+  openRequest?: OpenPinRequest | null;
+  /** Told when this pin's popup opens, so the map keeps it out of the clusters (#187). */
+  onOpened?: (placeId: string) => void;
 }) {
+  const markerRef = useRef<L.Marker | null>(null);
+  const events = useMemo(
+    () => ({ popupopen: () => onOpened?.(place.id) }),
+    [onOpened, place.id]
+  );
+
+  // Opens the popup when this place was asked for, also when the pin only appears after the zoom
+  useEffect(() => {
+    if (opensNow(openRequest, place.id, Date.now())) {
+      markerRef.current?.openPopup();
+    }
+  }, [openRequest, place.id]);
+
   // Roomy (the home map): wider, with bigger text and buttons, on a big screen; the same on a laptop
   const big = (classes: string) => (roomy ? classes : "");
   return (
     <Marker
+      ref={markerRef}
+      eventHandlers={events}
       position={[place.latitude, place.longitude]}
       icon={getCategoryIcon(place.category)}
     >
@@ -265,6 +321,8 @@ export default function MapComponent({
   fitPoints,
   onViewChange,
   roomyPopups = false,
+  openPin,
+  keepOpenedPin = false,
 }: {
   places?: MapPlace[];
   center?: [number, number];
@@ -282,7 +340,16 @@ export default function MapComponent({
   onViewChange?: (center: [number, number], zoom: number) => void;
   /** Wider popups with bigger text on a big screen (the home map, #187). */
   roomyPopups?: boolean;
+  /** A place whose pin opens its popup once the map has moved to it (#187). */
+  openPin?: OpenPinRequest | null;
+  /** The last pin opened stays a pin when zooming out, out of the clusters (the home map, #187). */
+  keepOpenedPin?: boolean;
 }) {
+  // The last pin whose popup opened, kept out of the clusters when keepOpenedPin is on (#187)
+  const [keptPinId, setKeptPinId] = useState<string | null>(null);
+  // The request passed to the pins only once the map has arrived (#187)
+  const [readyPin, setReadyPin] = useState<OpenPinRequest | null>(null);
+
   const [mounted, setMounted] = useState(false);
 
   const [currentBounds, setCurrentBounds] = useState<BoundingBox | null>(null);
@@ -305,9 +372,15 @@ export default function MapComponent({
 
   // 2. Spatial Grid Clustering:
   // Group nearby visible places into numbered badges when zoomed out.
+  // The last pin opened is never put in a cluster (#187).
   const { singlePins, clusters } = useMemo(() => {
-    return clusterPlaces(visiblePlaces, currentZoom);
-  }, [visiblePlaces, currentZoom]);
+    return clusterKeeping(
+      visiblePlaces,
+      places,
+      currentZoom,
+      keepOpenedPin ? keptPinId : null
+    );
+  }, [visiblePlaces, places, currentZoom, keepOpenedPin, keptPinId]);
 
   if (!mounted) {
     return (
@@ -346,6 +419,7 @@ export default function MapComponent({
         {/* Smooth Fly-To Controllers */}
         <MapFlyController targetCenter={selectedCenter} zoom={PLACE_ZOOM} />
         <MapFitController points={fitPoints} />
+        <OpenPinController request={openPin} onReady={setReadyPin} />
 
         <MapFlyController targetCenter={selectedCityCenter} zoom={CITY_ZOOM} />
 
@@ -362,6 +436,9 @@ export default function MapComponent({
             onSelectPlace={onSelectPlace}
             addAction={addAction}
             roomy={roomyPopups}
+            // Only the pin asked for gets the request, so the other pins do not render again
+            openRequest={readyPin?.placeId === place.id ? readyPin : null}
+            onOpened={keepOpenedPin ? setKeptPinId : undefined}
           />
         ))}
       </MapContainer>
