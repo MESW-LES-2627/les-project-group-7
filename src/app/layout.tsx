@@ -4,7 +4,7 @@ import SiteHeader from "@/components/SiteHeader";
 import OpenStreetMapAttribution from "@/components/OpenStreetMapAttribution";
 
 export const metadata: Metadata = {
-  title: "Tripbook — Place Reviews & Day-by-Day Trip Planning",
+  title: "DeTourist — Place Reviews & Day-by-Day Trip Planning",
   description: "MESW LES / DOO 2026-27 - Group 7",
 };
 

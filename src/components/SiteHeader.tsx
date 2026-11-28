@@ -28,7 +28,7 @@ export default async function SiteHeader() {
           className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-600"
         >
           <Compass className="h-4 w-4" />
-          Tripbook
+          DeTourist
         </Link>
 
         <div className="flex items-center gap-3">
