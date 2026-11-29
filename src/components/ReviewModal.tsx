@@ -148,7 +148,11 @@ export default function ReviewModal({
 
   return (
     <Dialog open={Boolean(place)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent onClose={onClose}>
+      {/* Wider on bigger screens, up to 768 px (#187) */}
+      <DialogContent
+        onClose={onClose}
+        className="p-5 sm:max-w-xl sm:p-6 lg:max-w-2xl 2xl:max-w-3xl"
+      >
         <DialogHeader>
           <div className="flex items-center gap-2">
             <span
@@ -348,7 +352,10 @@ export default function ReviewModal({
               place.
             </p>
           ) : (
-            <div className="max-h-48 space-y-2.5 overflow-y-auto pr-1">
+            <div
+              // 192 px on a phone, 40% of the window from a tablet up; at its end it does not scroll the page (#187)
+              className="max-h-48 space-y-2.5 overflow-y-auto overscroll-contain pr-1 md:max-h-[40dvh]"
+            >
               {ownReviewsFirst(reviews, isOwnReview).map((review) => (
                 <Card key={review.id} className="border-slate-100 bg-slate-50">
                   <CardContent className="p-2.5 text-xs">

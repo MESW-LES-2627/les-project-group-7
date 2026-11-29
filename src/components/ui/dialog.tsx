@@ -3,6 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { X } from "lucide-react";
+import { lockPageScroll } from "@/lib/scroll-lock";
 
 /**
  * Accessible modal Dialog built with native HTML and React portals.
@@ -29,6 +30,12 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, onOpenChange]);
+
+  // The page behind does not scroll while the dialog is open (#187).
+  React.useEffect(() => {
+    if (!open) return;
+    return lockPageScroll();
+  }, [open]);
 
   // Focus moves into the dialog when it opens and back to the button that opened it when it closes.
   // It depends only on `open`: a parent that passes a new onOpenChange on every render must not
@@ -69,7 +76,8 @@ const DialogContent = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "relative z-50 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl outline-none",
+      // overscroll-contain: at its end the dialog does not pass the scroll on to the page (#187)
+      "relative z-50 max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-6 shadow-xl outline-none",
       className
     )}
     role="dialog"
