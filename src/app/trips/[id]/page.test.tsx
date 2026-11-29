@@ -50,7 +50,7 @@ function mockTrip() {
       dayStart: null,
       dayEnd: null,
     },
-    city: { name: "Porto", country: "Portugal" },
+    city: { name: "Porto", country: "Portugal", timezone: "Europe/Lisbon" },
   };
 }
 
@@ -91,6 +91,9 @@ describe("TripPage", () => {
 
     expect(html).toContain("Porto weekend");
     expect(html).toContain("Porto, Portugal");
+    // Same wording as the list of trips: the range of dates and the duration
+    expect(html).toContain("1 Dec 2026 – 3 Dec 2026");
+    expect(html).toContain("3 days");
     expect(html).toContain("Delete trip");
     expect(html).toContain("Edit trip");
     const tabs = [

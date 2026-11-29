@@ -683,7 +683,7 @@ function StopCard({
         <div className="flex items-start gap-2">
           <span
             aria-hidden
-            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600"
+            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600"
           >
             {stop.position}
           </span>
@@ -691,7 +691,7 @@ function StopCard({
             <p className="truncate text-sm font-medium" title={stop.place.name}>
               {stop.place.name}
             </p>
-            <p className="truncate text-xs text-slate-500">
+            <p className="truncate text-xs text-slate-600">
               <span className={config.textColor}>{config.label}</span>
               {stop.place.address && ` · ${stop.place.address}`}
             </p>
@@ -730,7 +730,7 @@ function StopCard({
                   key={move}
                   variant="ghost"
                   size="sm"
-                  className="h-7 w-7 px-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                  className="h-7 w-7 px-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                   aria-label={`${label}: ${stop.place.name}`}
                   title={reason ?? label}
                   // aria-disabled, not disabled: the button keeps the focus while the change is saved and
@@ -756,7 +756,7 @@ function StopCard({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 w-7 px-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+            className="h-7 w-7 px-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
             aria-label={`Remove ${stop.place.name}`}
             title="Remove"
             disabled={busy}
@@ -805,7 +805,7 @@ function TimeField({
       readOnly={disabled}
       aria-busy={disabled}
       title="Visit time"
-      className="h-8 w-full px-2 text-xs"
+      className="h-8 w-full px-2 text-sm"
     />
   );
 }

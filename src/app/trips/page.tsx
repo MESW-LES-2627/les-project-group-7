@@ -12,10 +12,9 @@ import {
   formatTripDateRange,
   formatTripDuration,
   tripStatus,
-  type TripStatus,
 } from "@/domain/trips/trip-labels";
 import CreateTripDialog from "@/components/CreateTripDialog";
-import { Badge } from "@/components/ui/badge";
+import TripStatusChip from "@/components/TripStatusChip";
 
 export const dynamic = "force-dynamic";
 
@@ -116,7 +115,7 @@ export default async function MyTripsPage() {
                         <h3 className="break-words text-lg font-semibold text-slate-900 group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
                           {trip.name}
                         </h3>
-                        <StatusChip status={status} />
+                        <TripStatusChip status={status} />
                       </div>
                       <div className="mt-2 flex items-center gap-1.5 text-sm text-slate-600">
                         <MapPin
@@ -153,25 +152,5 @@ export default async function MyTripsPage() {
         </div>
       )}
     </main>
-  );
-}
-
-const CHIP: Record<
-  TripStatus,
-  { label: string; variant: "success" | "outline" } | null
-> = {
-  now: { label: "Now", variant: "success" },
-  upcoming: { label: "Upcoming", variant: "outline" },
-  // Past trips sit under their own heading, so a chip would only repeat it.
-  past: null,
-};
-
-function StatusChip({ status }: { status: TripStatus }) {
-  const chip = CHIP[status];
-  if (!chip) return null;
-  return (
-    <Badge variant={chip.variant} className="shrink-0 rounded-full">
-      {chip.label}
-    </Badge>
   );
 }
