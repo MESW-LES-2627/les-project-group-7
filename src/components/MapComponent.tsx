@@ -10,7 +10,7 @@
  * - Memoized SVG pins & Canvas rendering (preferCanvas).
  */
 
-import { memo, useEffect, useRef, useState, useMemo } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useMemo } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -147,6 +147,8 @@ function OpenPinController({
     // A new request drops the one before at once, so its pin does not open again during the new fly
     onReady(null);
     if (!request) return;
+    // The popup open before closes first: kept open, it pans the map back to itself and stops the fly
+    map.closePopup();
     let done = false;
     const ready = () => {
       if (done) return;
@@ -189,6 +191,7 @@ const PlacePin = memo(function PlacePin({
   roomy = false,
   openRequest,
   onOpened,
+  onClosed,
 }: {
   place: MapPlace;
   onSelectPlace?: (placeId: string) => void;
@@ -198,11 +201,16 @@ const PlacePin = memo(function PlacePin({
   openRequest?: OpenPinRequest | null;
   /** Told when this pin's popup opens, so the map keeps it out of the clusters (#187). */
   onOpened?: (placeId: string) => void;
+  /** Told when this pin's popup closes, so the map lets it go back into the clusters (#187). */
+  onClosed?: (placeId: string) => void;
 }) {
   const markerRef = useRef<L.Marker | null>(null);
   const events = useMemo(
-    () => ({ popupopen: () => onOpened?.(place.id) }),
-    [onOpened, place.id]
+    () => ({
+      popupopen: () => onOpened?.(place.id),
+      popupclose: () => onClosed?.(place.id),
+    }),
+    [onOpened, onClosed, place.id]
   );
 
   // Opens the popup when this place was asked for, also when the pin only appears after the zoom
@@ -342,11 +350,21 @@ export default function MapComponent({
   roomyPopups?: boolean;
   /** A place whose pin opens its popup once the map has moved to it (#187). */
   openPin?: OpenPinRequest | null;
-  /** The last pin opened stays a pin when zooming out, out of the clusters (the home map, #187). */
+  /**
+   * The pin whose popup is open stays a pin when zooming out, out of the clusters, until the popup is
+   * closed (the home map, #187).
+   */
   keepOpenedPin?: boolean;
 }) {
   // The last pin whose popup opened, kept out of the clusters when keepOpenedPin is on (#187)
   const [keptPinId, setKeptPinId] = useState<string | null>(null);
+  // Closing its popup (the x, a click on the map) lets the pin go back into the clusters; opening another
+  // pin closes this popup first, then keeps the new one
+  const releasePin = useCallback(
+    (placeId: string) =>
+      setKeptPinId((kept) => (kept === placeId ? null : kept)),
+    []
+  );
   // The request passed to the pins only once the map has arrived (#187)
   const [readyPin, setReadyPin] = useState<OpenPinRequest | null>(null);
 
@@ -436,9 +454,15 @@ export default function MapComponent({
             onSelectPlace={onSelectPlace}
             addAction={addAction}
             roomy={roomyPopups}
-            // Only the pin asked for gets the request, so the other pins do not render again
-            openRequest={readyPin?.placeId === place.id ? readyPin : null}
+            // Only the pin asked for gets the request, so the other pins do not render again; and only the
+            // current request, never one left from a click before
+            openRequest={
+              readyPin === openPin && readyPin?.placeId === place.id
+                ? readyPin
+                : null
+            }
             onOpened={keepOpenedPin ? setKeptPinId : undefined}
+            onClosed={keepOpenedPin ? releasePin : undefined}
           />
         ))}
       </MapContainer>

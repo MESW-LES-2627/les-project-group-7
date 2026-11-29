@@ -34,7 +34,7 @@ export interface MapWrapperProps {
   roomyPopups?: boolean;
   /** A place whose pin opens its popup once the map has moved to it (#187). */
   openPin?: OpenPinRequest | null;
-  /** The last pin opened stays a pin when zooming out (the home map, #187). */
+  /** The pin whose popup is open stays a pin when zooming out, until it is closed (the home map, #187). */
   keepOpenedPin?: boolean;
 }
 

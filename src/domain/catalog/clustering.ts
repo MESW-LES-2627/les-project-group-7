@@ -102,7 +102,7 @@ const byId = (a: MapPlace, b: MapPlace) =>
   a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 
 /**
- * Clusters the visible places but keeps one place, the last pin opened, out of the clusters as its own
+ * Clusters the visible places but keeps one place, the pin whose popup is open, out of the clusters as its own
  * pin, also when the view has moved away from it, so it stays on the map when zooming out and its popup
  * stays open (#187). A kept place no longer among `allPlaces` (another city, a filter) is not shown.
  * The single pins come sorted by id, so the kept pin does not move in the list.
