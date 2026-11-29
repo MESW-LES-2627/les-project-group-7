@@ -8,6 +8,12 @@ import { MapContainer, Marker, TileLayer } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { getCategoryIcon } from "./map-pins";
 
+/** Opens on the street of the place. */
+const START_ZOOM = 16;
+/** As far out as it goes: about the whole city on this small map. */
+const CITY_ZOOM = 12;
+const CLOSEST_ZOOM = 18;
+
 export default function PlaceMapInner({
   latitude,
   longitude,
@@ -18,17 +24,22 @@ export default function PlaceMapInner({
   category: string;
 }) {
   return (
-    // It does not move: no dragging, no zoom, the scroll of the page goes on past it
+    // It zooms but does not move: the pin stays in the centre, from the street out to the city (#187).
+    // The buttons, a double-click, a pinch and the + and - keys zoom around the centre; no dragging, the
+    // arrow keys do not pan, and the mouse wheel is off so the scroll of the page goes on past it
     <MapContainer
       center={[latitude, longitude]}
-      zoom={16}
+      zoom={START_ZOOM}
+      minZoom={CITY_ZOOM}
+      maxZoom={CLOSEST_ZOOM}
       dragging={false}
-      zoomControl={false}
+      zoomControl={true}
       scrollWheelZoom={false}
-      doubleClickZoom={false}
-      touchZoom={false}
+      doubleClickZoom="center"
+      touchZoom="center"
       boxZoom={false}
-      keyboard={false}
+      keyboard={true}
+      keyboardPanDelta={0}
       className="h-full w-full"
     >
       <TileLayer
