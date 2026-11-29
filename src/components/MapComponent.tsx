@@ -196,7 +196,7 @@ const PlacePin = memo(function PlacePin({
   place: MapPlace;
   onSelectPlace?: (placeId: string) => void;
   addAction?: MapAddAction;
-  /** A smaller popup: tighter margins, the buttons on one row (the home map, #187). */
+  /** A smaller, see-through popup (the home map, #187). */
   compact?: boolean;
   /** The request to open this pin's popup (the Map button of the ranking, #187). */
   openRequest?: OpenPinRequest | null;
@@ -230,10 +230,13 @@ const PlacePin = memo(function PlacePin({
     >
       <Popup
         maxWidth={300}
-        // Compact (the home map): less margin inside the popup, so it covers less of the map (#187)
+        // Compact (the home map): less margin inside and a see-through background, so it covers less of the
+        // map (#187)
         className={compact ? "compact-popup" : undefined}
       >
-        <div className={cn("min-w-[190px] p-1", compact && "min-w-0 p-0")}>
+        <div
+          className={cn("min-w-[190px] p-1", compact && "min-w-[180px] p-0")}
+        >
           {place.isDiscovered && (
             <span className="mb-1 inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
               OSM Discovered
@@ -274,44 +277,31 @@ const PlacePin = memo(function PlacePin({
             </Button>
           )}
 
-          {/* Compact: the save buttons and the details button on one row (#187) */}
-          <div
-            className={cn(
-              compact && onSelectPlace && "mt-2 flex items-center gap-1.5"
-            )}
-          >
-            <SavePlaceButtons
-              place={{
-                id: place.id,
-                name: place.name,
-                category: place.category,
-                priceLevel: place.priceLevel,
-                averageRating: place.rating,
-                isDiscovered: place.isDiscovered,
-              }}
-              className={compact && onSelectPlace ? "shrink-0" : "mt-2"}
-            />
+          <SavePlaceButtons
+            place={{
+              id: place.id,
+              name: place.name,
+              category: place.category,
+              priceLevel: place.priceLevel,
+              averageRating: place.rating,
+              isDiscovered: place.isDiscovered,
+            }}
+            className="mt-2"
+          />
 
-            {onSelectPlace && (
-              <Button
-                size="sm"
-                onClick={() => onSelectPlace(place.id)}
-                className={cn(
-                  "h-7 gap-1 text-xs",
-                  // Compact: its whole width counts when the popup measures itself, so the text fits
-                  compact ? "flex-1 whitespace-nowrap" : "mt-2.5 w-full"
-                )}
-              >
-                <Star className="h-3 w-3 shrink-0 fill-white" />
+          {onSelectPlace && (
+            <Button
+              size="sm"
+              onClick={() => onSelectPlace(place.id)}
+              className="mt-2.5 h-7 w-full gap-1 text-xs"
+            >
+              <Star className="h-3 w-3 fill-white" />
 
-                {place.isDiscovered
-                  ? "Be first to rate"
-                  : compact
-                    ? "Details & reviews"
-                    : "See details and reviews"}
-              </Button>
-            )}
-          </div>
+              {place.isDiscovered
+                ? "Be first to rate"
+                : "See details and reviews"}
+            </Button>
+          )}
         </div>
       </Popup>
     </Marker>
@@ -348,7 +338,7 @@ export default function MapComponent({
   fitPoints?: [number, number][] | null;
   /** The centre and the zoom after each move, so a page can open the map there again. */
   onViewChange?: (center: [number, number], zoom: number) => void;
-  /** Smaller popups: tighter margins, the buttons on one row (the home map, #187). */
+  /** Smaller, see-through popups (the home map, #187). */
   compactPopups?: boolean;
   /** A place whose pin opens its popup once the map has moved to it (#187). */
   openPin?: OpenPinRequest | null;
