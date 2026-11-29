@@ -30,8 +30,8 @@ export interface MapWrapperProps {
   fitPoints?: [number, number][] | null;
   /** The centre and the zoom after each move (the home page remembers them, #187). */
   onViewChange?: (center: [number, number], zoom: number) => void;
-  /** Wider popups with bigger text on a big screen (the home map, #187). */
-  roomyPopups?: boolean;
+  /** Smaller popups: tighter margins, the buttons on one row (the home map, #187). */
+  compactPopups?: boolean;
   /** A place whose pin opens its popup once the map has moved to it (#187). */
   openPin?: OpenPinRequest | null;
   /** The pin whose popup is open stays a pin when zooming out, until it is closed (the home map, #187). */

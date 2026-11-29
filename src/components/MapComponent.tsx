@@ -188,7 +188,7 @@ const PlacePin = memo(function PlacePin({
   place,
   onSelectPlace,
   addAction,
-  roomy = false,
+  compact = false,
   openRequest,
   onOpened,
   onClosed,
@@ -196,7 +196,8 @@ const PlacePin = memo(function PlacePin({
   place: MapPlace;
   onSelectPlace?: (placeId: string) => void;
   addAction?: MapAddAction;
-  roomy?: boolean;
+  /** A smaller popup: tighter margins, the buttons on one row (the home map, #187). */
+  compact?: boolean;
   /** The request to open this pin's popup (the Map button of the ranking, #187). */
   openRequest?: OpenPinRequest | null;
   /** Told when this pin's popup opens, so the map keeps it out of the clusters (#187). */
@@ -220,8 +221,6 @@ const PlacePin = memo(function PlacePin({
     }
   }, [openRequest, place.id]);
 
-  // Roomy (the home map): wider, with bigger text and buttons, on a big screen; the same on a laptop
-  const big = (classes: string) => (roomy ? classes : "");
   return (
     <Marker
       ref={markerRef}
@@ -229,31 +228,23 @@ const PlacePin = memo(function PlacePin({
       position={[place.latitude, place.longitude]}
       icon={getCategoryIcon(place.category)}
     >
-      <Popup maxWidth={roomy ? 380 : 300}>
-        <div
-          className={cn("min-w-[190px] p-1", big("2xl:min-w-[300px] 2xl:p-2"))}
-        >
+      <Popup
+        maxWidth={300}
+        // Compact (the home map): less margin inside the popup, so it covers less of the map (#187)
+        className={compact ? "compact-popup" : undefined}
+      >
+        <div className={cn("min-w-[190px] p-1", compact && "min-w-0 p-0")}>
           {place.isDiscovered && (
             <span className="mb-1 inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
               OSM Discovered
             </span>
           )}
 
-          <h4
-            className={cn(
-              "text-sm font-bold leading-tight text-slate-900",
-              big("2xl:text-base")
-            )}
-          >
+          <h4 className="text-sm font-bold leading-tight text-slate-900">
             {place.name}
           </h4>
 
-          <div
-            className={cn(
-              "mt-1.5 flex items-center gap-1.5 text-xs text-slate-600",
-              big("2xl:mt-2 2xl:text-sm")
-            )}
-          >
+          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600">
             <span className="inline-flex items-center gap-0.5 font-semibold text-amber-600">
               <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
               {place.rating ? place.rating.toFixed(1) : "—"}
@@ -282,34 +273,45 @@ const PlacePin = memo(function PlacePin({
               {addAction.label}
             </Button>
           )}
-          <SavePlaceButtons
-            place={{
-              id: place.id,
-              name: place.name,
-              category: place.category,
-              priceLevel: place.priceLevel,
-              averageRating: place.rating,
-              isDiscovered: place.isDiscovered,
-            }}
-            className="mt-2"
-          />
 
-          {onSelectPlace && (
-            <Button
-              size="sm"
-              onClick={() => onSelectPlace(place.id)}
-              className={cn(
-                "mt-2.5 h-7 w-full gap-1 text-xs",
-                big("2xl:mt-3 2xl:h-9 2xl:text-sm")
-              )}
-            >
-              <Star className="h-3 w-3 fill-white" />
+          {/* Compact: the save buttons and the details button on one row (#187) */}
+          <div
+            className={cn(
+              compact && onSelectPlace && "mt-2 flex items-center gap-1.5"
+            )}
+          >
+            <SavePlaceButtons
+              place={{
+                id: place.id,
+                name: place.name,
+                category: place.category,
+                priceLevel: place.priceLevel,
+                averageRating: place.rating,
+                isDiscovered: place.isDiscovered,
+              }}
+              className={compact && onSelectPlace ? "shrink-0" : "mt-2"}
+            />
 
-              {place.isDiscovered
-                ? "Be first to rate"
-                : "See details and reviews"}
-            </Button>
-          )}
+            {onSelectPlace && (
+              <Button
+                size="sm"
+                onClick={() => onSelectPlace(place.id)}
+                className={cn(
+                  "h-7 gap-1 text-xs",
+                  // Compact: its whole width counts when the popup measures itself, so the text fits
+                  compact ? "flex-1 whitespace-nowrap" : "mt-2.5 w-full"
+                )}
+              >
+                <Star className="h-3 w-3 shrink-0 fill-white" />
+
+                {place.isDiscovered
+                  ? "Be first to rate"
+                  : compact
+                    ? "Details & reviews"
+                    : "See details and reviews"}
+              </Button>
+            )}
+          </div>
         </div>
       </Popup>
     </Marker>
@@ -328,7 +330,7 @@ export default function MapComponent({
   heightClassName = "h-[440px]",
   fitPoints,
   onViewChange,
-  roomyPopups = false,
+  compactPopups = false,
   openPin,
   keepOpenedPin = false,
 }: {
@@ -346,8 +348,8 @@ export default function MapComponent({
   fitPoints?: [number, number][] | null;
   /** The centre and the zoom after each move, so a page can open the map there again. */
   onViewChange?: (center: [number, number], zoom: number) => void;
-  /** Wider popups with bigger text on a big screen (the home map, #187). */
-  roomyPopups?: boolean;
+  /** Smaller popups: tighter margins, the buttons on one row (the home map, #187). */
+  compactPopups?: boolean;
   /** A place whose pin opens its popup once the map has moved to it (#187). */
   openPin?: OpenPinRequest | null;
   /**
@@ -453,7 +455,7 @@ export default function MapComponent({
             place={place}
             onSelectPlace={onSelectPlace}
             addAction={addAction}
-            roomy={roomyPopups}
+            compact={compactPopups}
             // Only the pin asked for gets the request, so the other pins do not render again; and only the
             // current request, never one left from a click before
             openRequest={

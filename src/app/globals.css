@@ -83,6 +83,19 @@ body {
 }
 
 /* Leaflet draws its popups with its own white background. */
+/* The pin popups of the home map: less margin than Leaflet's 13px 24px 13px 20px, so they cover less of
+ * the map; the close button sits in the corner, clear of the title (#187) */
+.compact-popup .leaflet-popup-content {
+  margin: 10px 12px;
+}
+.compact-popup .leaflet-popup-content h4 {
+  padding-right: 14px;
+}
+.compact-popup a.leaflet-popup-close-button {
+  top: 2px;
+  right: 2px;
+}
+
 .dark .leaflet-popup-content-wrapper,
 .dark .leaflet-popup-tip {
   background: rgb(var(--surface));

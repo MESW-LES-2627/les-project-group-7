@@ -261,7 +261,7 @@ export default function MapExplorerCard({
             center={center}
             zoom={zoom}
             onViewChange={onViewChange}
-            roomyPopups
+            compactPopups
             openPin={openPin}
             keepOpenedPin
             selectedCenter={selectedCenter}
