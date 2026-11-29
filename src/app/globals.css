@@ -83,7 +83,7 @@ body {
 }
 
 /* Leaflet draws its popups with its own white background. */
-/* The pin popups of the home map: less margin than Leaflet's 13px 24px 13px 20px and 80% opaque, so they
+/* The pin popups of the home map: less margin than Leaflet's 13px 24px 13px 20px and 90% opaque, so they
  * cover less of the map; the close button sits in the corner, clear of the title (#187) */
 .compact-popup .leaflet-popup-content {
   margin: 10px 12px;
@@ -97,11 +97,11 @@ body {
 }
 .compact-popup .leaflet-popup-content-wrapper,
 .compact-popup .leaflet-popup-tip {
-  background: rgb(255 255 255 / 0.8);
+  background: rgb(255 255 255 / 0.9);
 }
 .dark .compact-popup .leaflet-popup-content-wrapper,
 .dark .compact-popup .leaflet-popup-tip {
-  background: rgb(var(--surface) / 0.8);
+  background: rgb(var(--surface) / 0.9);
 }
 
 .dark .leaflet-popup-content-wrapper,
