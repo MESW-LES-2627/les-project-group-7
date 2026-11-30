@@ -4,6 +4,6 @@ export async function GET() {
   return NextResponse.json({
     status: "ok",
     timestamp: new Date().toISOString(),
-    service: "Tripbook Next.js Fullstack API",
+    service: "DeTourist Next.js Fullstack API",
   });
 }

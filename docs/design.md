@@ -1,4 +1,4 @@
-# Design Report — Tripbook
+# Design Report — DeTourist
 
 Group 7 · MESW LES / DOO 2026-27
 
