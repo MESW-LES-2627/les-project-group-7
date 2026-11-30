@@ -563,7 +563,30 @@ describe("ItineraryEditor: trip price summary", () => {
       screen.queryByText("Warning: the average trip price exceeds your budget.")
     ).toBeNull();
 
-    expect(screen.getAllByText("Price: Price unknown")).toHaveLength(3);
+    expect(screen.getAllByText("Price unknown")).toHaveLength(3);
+    expect(screen.queryByText(/Price: Price unknown/)).toBeNull();
+  });
+
+  it("treats a budget that is not €, €€ or €€€ as not set", () => {
+    const pricedStops = [
+      {
+        ...stop("A", "d1", 1),
+        place: { ...stop("A", "d1", 1).place, priceLevel: "€€€" },
+      },
+    ];
+
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={pricedStops}
+        budgetLevel="FREE"
+      />
+    );
+
+    expect(screen.getByText("Not set")).toBeTruthy();
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
   });
 
   it("updates the average and warning when a stop is removed", async () => {

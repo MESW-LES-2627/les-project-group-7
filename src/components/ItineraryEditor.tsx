@@ -50,8 +50,11 @@ import {
 } from "@/lib/itinerary-stops";
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
-import { calculateTripAverage } from "@/domain/itinerary/trip-average";
-import { formatPriceLevel } from "@/domain/reviews/rating";
+import {
+  calculateTripAverage,
+  isBudgetLevel,
+} from "@/domain/itinerary/trip-average";
+import { formatPriceLevel, isPriceLevel } from "@/domain/reviews/rating";
 
 interface ItineraryEditorProps {
   tripId: string;
@@ -93,16 +96,13 @@ export default function ItineraryEditor({
 }: ItineraryEditorProps) {
   const router = useRouter();
   const [stops, setStops] = useState(initialStops);
+  // A budget is only €, €€ or €€€ (US-E4-01); anything else counts as not set.
+  const tripBudget = isBudgetLevel(budgetLevel) ? budgetLevel : null;
   const tripAverage = calculateTripAverage(
     stops.map((stop) => ({
       priceLevel: stop.place.priceLevel,
     })),
-    budgetLevel === "FREE" ||
-      budgetLevel === "€" ||
-      budgetLevel === "€€" ||
-      budgetLevel === "€€€"
-      ? budgetLevel
-      : null
+    tripBudget
   );
   const [timeDrafts, setTimeDrafts] = useState<Record<string, string>>({});
   const [leaving, setLeaving] = useState(false);
@@ -389,9 +389,7 @@ export default function ItineraryEditor({
 
           <div>
             <p className="text-slate-500">Trip budget</p>
-            <p className="text-lg font-semibold">
-              {budgetLevel === null ? "Not set" : budgetLevel}
-            </p>
+            <p className="text-lg font-semibold">{tripBudget ?? "Not set"}</p>
           </div>
         </div>
 
@@ -754,7 +752,9 @@ function StopCard({
             </p>
 
             <p className="mt-1 text-xs text-slate-600">
-              Price: {formatPriceLevel(stop.place.priceLevel)}
+              {isPriceLevel(stop.place.priceLevel)
+                ? `Price: ${formatPriceLevel(stop.place.priceLevel)}`
+                : "Price unknown"}
             </p>
 
             {catalogPlace && (
