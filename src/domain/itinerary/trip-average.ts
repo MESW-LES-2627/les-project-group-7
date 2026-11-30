@@ -2,8 +2,19 @@ import {
   calculateAverageCostPoints,
   COST_POINTS,
   isPriceLevel,
-  type PriceLevel,
 } from "../reviews/rating";
+
+/** A trip budget is €, €€ or €€€ (US-E4-01); FREE is a price, never a budget. */
+const BUDGET_LEVELS = ["€", "€€", "€€€"] as const;
+
+export type BudgetLevel = (typeof BUDGET_LEVELS)[number];
+
+export function isBudgetLevel(value: unknown): value is BudgetLevel {
+  return (
+    typeof value === "string" &&
+    (BUDGET_LEVELS as readonly string[]).includes(value)
+  );
+}
 
 export interface TripAverageStop {
   priceLevel?: string | null;
@@ -23,18 +34,21 @@ export interface TripAverageResult {
  * If no stops have a known price, the average is null.
  *
  * A budget warning is only produced when both the average
- * and a valid budget level are available.
+ * and a valid budget level are available. It compares the exact
+ * average, not the rounded one shown to the user, so 2.05 is above €€.
  */
 export function calculateTripAverage(
   stops: readonly TripAverageStop[],
-  budgetLevel?: PriceLevel | null
+  budgetLevel?: BudgetLevel | null
 ): TripAverageResult {
   let knownPriceCount = 0;
   let unknownPriceCount = 0;
+  let knownPointsSum = 0;
 
   for (const stop of stops) {
     if (isPriceLevel(stop.priceLevel)) {
       knownPriceCount++;
+      knownPointsSum += COST_POINTS[stop.priceLevel];
     } else {
       unknownPriceCount++;
     }
@@ -42,11 +56,11 @@ export function calculateTripAverage(
 
   const averageCostPoints = calculateAverageCostPoints(stops);
 
+  // Sum against budget × count: integers only, no rounding involved.
   const isOverBudget =
-    averageCostPoints !== null &&
-    budgetLevel != null &&
-    isPriceLevel(budgetLevel) &&
-    averageCostPoints > COST_POINTS[budgetLevel];
+    knownPriceCount > 0 &&
+    isBudgetLevel(budgetLevel) &&
+    knownPointsSum > COST_POINTS[budgetLevel] * knownPriceCount;
 
   return {
     averageCostPoints,
