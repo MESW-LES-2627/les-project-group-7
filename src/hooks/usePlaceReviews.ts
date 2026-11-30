@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { PlaceItem } from "@/components/PlaceExplorer";
 import type { ReviewItem } from "@/components/ReviewModal";
 import type { PriceLevel } from "@/domain/reviews/rating";
@@ -29,7 +29,13 @@ export function usePlaceReviews({
 
   // Both stay the same between renders (useCallback): openReviewModal reaches the
   // memoized map pins, and a new function on every render would re-render them.
+  // Number of the last load started: a slow answer of an earlier one is dropped, so the place shown keeps its own reviews
+  const latestLoad = useRef(0);
+
   const fetchReviewsForPlace = useCallback(async (placeId: string) => {
+    const load = ++latestLoad.current;
+    const isLatest = () => load === latestLoad.current;
+
     // The reviews of the place opened before must not show while these load (#187)
     setReviewsList([]);
     setReviewsFailed(false);
@@ -43,12 +49,14 @@ export function usePlaceReviews({
       if (!res.ok) throw new Error(`reviews answered ${res.status}`);
 
       const data: unknown = await res.json();
-      setReviewsList(Array.isArray(data) ? (data as ReviewItem[]) : []);
+      if (isLatest()) {
+        setReviewsList(Array.isArray(data) ? (data as ReviewItem[]) : []);
+      }
     } catch {
       // Not "No reviews yet": the list says it could not be loaded
-      setReviewsFailed(true);
+      if (isLatest()) setReviewsFailed(true);
     } finally {
-      setIsLoadingReviews(false);
+      if (isLatest()) setIsLoadingReviews(false);
     }
   }, []);
 

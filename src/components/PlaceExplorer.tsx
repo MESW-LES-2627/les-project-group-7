@@ -175,6 +175,8 @@ export default function PlaceExplorer({
   const handleSelectCity = useCallback(
     (city: CityOption | null) => {
       setFocusedPlace(null);
+      // The fly ends with a move of the map that must not pick another city than the one chosen
+      ignoreMapMovesUntil.current = Date.now() + 2000;
       if (!city) {
         // The map zooms out to every city, so it shows what the ranking shows
         setSelectedCityId(null);

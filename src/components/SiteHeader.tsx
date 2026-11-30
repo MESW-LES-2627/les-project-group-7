@@ -25,16 +25,18 @@ export default async function SiteHeader() {
       <div className="flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
         <Link
           href="/"
+          aria-label="DeTourist"
           className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-600"
         >
           <Compass className="h-4 w-4" />
-          DeTourist
+          {/* The name only from sm up: on a 390 px phone the icon is enough and the bar fits one line. */}
+          <span className="hidden sm:inline">DeTourist</span>
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <ThemeToggle />
           {session ? (
-            <div className="flex items-center gap-3 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-4">
               <HeaderLinks />
               {/* Only for screen readers below sm: with the username the header is wider than a 390 px phone. */}
               <span className="sr-only text-sm font-medium text-slate-700 sm:not-sr-only">

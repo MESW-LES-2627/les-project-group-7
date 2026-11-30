@@ -177,6 +177,26 @@ describe("PlaceExplorer: the ranking follows the city of the map (#187)", () => 
     expect(map.props!.selectedCityCenter).toEqual([48.8566, 2.3522]);
   });
 
+  it("keeps All cities when the map, once zoomed out, ends over a single city", async () => {
+    moveMap(AROUND_PORTO);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: /^All cities/ }));
+    moveMap(AROUND_PORTO);
+
+    expect(heading()).toBe("Place ranking");
+  });
+
+  it("keeps the city chosen with its button when the fly reports a move on the way", async () => {
+    moveMap(EUROPE);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: /^Paris/ }));
+    moveMap(AROUND_PORTO);
+
+    expect(heading()).toBe("Place ranking in Paris");
+  });
+
   it("switches to the city of a place picked in the search box, so the ranking is not empty", async () => {
     moveMap(AROUND_PORTO);
     const user = userEvent.setup();

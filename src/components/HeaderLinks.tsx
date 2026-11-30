@@ -35,7 +35,7 @@ export default function HeaderLinks() {
             href={href}
             aria-current={current ? "page" : undefined}
             className={cn(
-              "rounded text-sm font-medium hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:hover:text-indigo-400",
+              "whitespace-nowrap rounded text-sm font-medium hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2 dark:hover:text-indigo-400",
               current
                 ? "text-indigo-600 underline decoration-2 underline-offset-[6px] dark:text-indigo-400"
                 : "text-slate-700"

@@ -65,6 +65,49 @@ describe("usePlaceReviews: loading the reviews of a place (#187)", () => {
     expect(result.current.reviewsList.map((r) => r.id)).toEqual(["b1"]);
   });
 
+  it("ignores a slow answer for a place that is no longer the one opened", async () => {
+    let answerA: (value: unknown) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((r) => (answerA = r)))
+        .mockResolvedValueOnce(json([review("b1")]))
+    );
+    const { result } = setup();
+
+    act(() => result.current.openReviewModal(place("A")));
+    act(() => result.current.closeReviewModal());
+    act(() => result.current.openReviewModal(place("B")));
+    await waitFor(() => expect(result.current.reviewsList).toHaveLength(1));
+
+    await act(async () => answerA(json([review("a1"), review("a2")])));
+
+    expect(result.current.reviewsList.map((r) => r.id)).toEqual(["b1"]);
+    expect(result.current.isLoadingReviews).toBe(false);
+  });
+
+  it("does not let a failed answer for an earlier place mark the next one as failed", async () => {
+    let failA: (error: unknown) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockImplementationOnce(() => new Promise((_, rej) => (failA = rej)))
+        .mockResolvedValueOnce(json([review("b1")]))
+    );
+    const { result } = setup();
+
+    act(() => result.current.openReviewModal(place("A")));
+    act(() => result.current.openReviewModal(place("B")));
+    await waitFor(() => expect(result.current.reviewsList).toHaveLength(1));
+
+    await act(async () => failA(new TypeError("Failed to fetch")));
+
+    expect(result.current.reviewsFailed).toBe(false);
+    expect(result.current.reviewsList.map((r) => r.id)).toEqual(["b1"]);
+  });
+
   it("says the load failed, instead of an empty list, when the server answers an error", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({}, false)));
     const { result } = setup();
