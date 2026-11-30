@@ -3,7 +3,8 @@
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 
-export default function TripsError({
+/** Shown by any page without its own error.tsx when it fails to load. */
+export default function AppError({
   error,
   reset,
 }: {
@@ -21,11 +22,11 @@ export default function TripsError({
         className="rounded-xl border border-dashed border-slate-300 p-12 text-center"
       >
         <h1 className="text-lg font-medium text-slate-900">
-          We could not load your trips
+          We could not load this page
         </h1>
         <p className="mx-auto mt-1 max-w-md text-sm text-slate-600">
           This can be your connection or a problem on our side. Try again; your
-          trips are safe.
+          data is safe.
         </p>
         <Button className="mt-4" onClick={reset}>
           Try again

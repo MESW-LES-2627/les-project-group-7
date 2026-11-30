@@ -74,7 +74,7 @@ export default function PlaceExplorer({
   const [focusedPlace, setFocusedPlace] = useState<PlaceItem | null>(null);
   // The place whose pin opens on the map after the Map button or the search (#187)
   const [openPin, setOpenPin] = useState<OpenPinRequest | null>(null);
-  // The page as it was left, when the person comes back to it (Back, the Tripbook link); empty after a
+  // The page as it was left, when the person comes back to it (Back, the DeTourist link); empty after a
   // refresh (#187)
   const [remembered] = useState(recallExplore);
   const [selectedCityId, setSelectedCityId] = useState<string | null>(
@@ -107,7 +107,7 @@ export default function PlaceExplorer({
   }, [selectedCityId, searchQuery, filters, currentPage, viewMode]);
 
   // How far down the page is when the person leaves it, given back on Back or Forward; a link (the
-  // Tripbook link) starts at the top. It is taken on the click that leaves (any click, before the next
+  // DeTourist link) starts at the top. It is taken on the click that leaves (any click, before the next
   // page scrolls to its top) and on Back or Forward away from here, which only this page hears.
   useEffect(() => {
     const keepScroll = () => rememberExplore({ scrollY: window.scrollY });

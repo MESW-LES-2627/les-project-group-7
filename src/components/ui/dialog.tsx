@@ -17,15 +17,41 @@ interface DialogProps {
   children: React.ReactNode;
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Wraps Tab from the last control of the dialog to the first, and Shift+Tab the other way. */
+function trapTab(event: KeyboardEvent, root: HTMLElement | null) {
+  const dialog = root?.querySelector<HTMLElement>('[role="dialog"]');
+  if (!dialog) return;
+  const controls = Array.from(
+    dialog.querySelectorAll<HTMLElement>(FOCUSABLE)
+  ).filter((el) => el.getAttribute("aria-disabled") !== "true");
+  const first = controls[0] ?? dialog;
+  const last = controls[controls.length - 1] ?? dialog;
+  const active = document.activeElement;
+  if (event.shiftKey && (active === first || active === dialog)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault();
+    first.focus();
+  } else if (!dialog.contains(active)) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
 function Dialog({ open, onOpenChange, children }: DialogProps) {
   // Lets the focus effect find this dialog's own content, not another dialog in the page.
   const rootRef = React.useRef<HTMLDivElement>(null);
 
-  // Escape closes the dialog.
+  // Escape closes the dialog; Tab and Shift+Tab stay inside it.
   React.useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onOpenChange?.(false);
+      if (event.key === "Tab") trapTab(event, rootRef.current);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -40,7 +66,6 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
   // Focus moves into the dialog when it opens and back to the button that opened it when it closes.
   // It depends only on `open`: a parent that passes a new onOpenChange on every render must not
   // pull the focus out of the field being typed in.
-  // shortcut: no focus trap, Tab can still leave the dialog; upgrade to Radix Dialog if that matters.
   React.useEffect(() => {
     if (!open) return;
     const opener = document.activeElement;

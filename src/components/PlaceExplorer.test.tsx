@@ -193,7 +193,7 @@ describe("PlaceExplorer: the ranking follows the city of the map (#187)", () => 
 });
 
 describe("PlaceExplorer: the home page comes back as it was left (#187)", () => {
-  /** Leaves the home page (a place page, Back, the Tripbook link) and comes back to it. */
+  /** Leaves the home page (a place page, Back, the DeTourist link) and comes back to it. */
   function leaveAndComeBack(places = PLACES) {
     cleanup();
     map.props = null;
@@ -320,7 +320,7 @@ describe("PlaceExplorer: how far down the page was (#187)", () => {
     await waitFor(() => expect(scrolled).toHaveBeenCalledWith(0, 1373));
   });
 
-  it("starts at the top when it is reached by a link, like the Tripbook link", async () => {
+  it("starts at the top when it is reached by a link, like the DeTourist link", async () => {
     const scrolled = vi.fn();
     vi.stubGlobal("scrollTo", scrolled);
     scrollTo(1373);

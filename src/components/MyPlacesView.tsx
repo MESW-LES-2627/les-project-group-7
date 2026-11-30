@@ -25,7 +25,7 @@ const SECTION_ICONS: Record<SavedPlaceType, typeof Heart> = {
   BOOKMARK: Bookmark,
 };
 
-/** The city Saved opens on, when the person has saved places there; Tripbook starts from Porto. */
+/** The city Saved opens on, when the person has saved places there; DeTourist starts from Porto. */
 const DEFAULT_CITY_ID = "city-porto";
 
 /** The address of the Saved page with a city chosen, or all cities for null. */

@@ -274,7 +274,7 @@ export default async function PlacePage({
                 }
               >
                 {group.heading && (
-                  <h3 className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
                     {group.heading}
                   </h3>
                 )}
@@ -380,7 +380,7 @@ export default async function PlacePage({
                 No reviews yet
               </p>
 
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-slate-600">
                 Be the first to share your experience with this place.
               </p>
             </div>
@@ -420,7 +420,7 @@ export default async function PlacePage({
                       <div className="flex items-center gap-3">
                         <time
                           dateTime={rev.createdAt.toISOString()}
-                          className="text-xs text-slate-400"
+                          className="text-xs text-slate-600"
                         >
                           {rev.createdAt.toLocaleDateString("en-GB")}
                         </time>

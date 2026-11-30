@@ -2,7 +2,7 @@ import type { PlaceFilters } from "@/domain/catalog/filters";
 
 /**
  * The home page as the person left it (#187): where the map was and how the ranking was set. It lives
- * in the memory of the page while the app is open, so Back, the Tripbook link or any link home bring it
+ * in the memory of the page while the app is open, so Back, the DeTourist link or any link home bring it
  * back as it was; a refresh, a new tab or opening the site again start fresh, on Porto.
  */
 export interface ExploreMemory {

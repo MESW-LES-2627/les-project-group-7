@@ -156,17 +156,17 @@ export default function ReviewModal({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${categoryConfig.bgColor} ${categoryConfig.textColor}`}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold ${categoryConfig.bgColor} ${categoryConfig.textColor}`}
             >
               {categoryConfig.label}
             </span>
-            <Badge variant="outline" className="text-[11px]">
+            <Badge variant="outline" className="text-xs">
               <PriceText level={place.priceLevel} />
             </Badge>
             {place.isVisited && (
               <Badge
                 variant="outline"
-                className="border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700"
+                className="border-emerald-200 bg-emerald-50 text-xs text-emerald-700"
               >
                 Visited
               </Badge>
@@ -328,7 +328,7 @@ export default function ReviewModal({
           </h4>
 
           {isLoadingReviews ? (
-            <p role="status" className="text-xs text-slate-400">
+            <p role="status" className="text-xs text-slate-600">
               Loading reviews…
             </p>
           ) : reviewsFailed ? (
@@ -359,7 +359,7 @@ export default function ReviewModal({
               {ownReviewsFirst(reviews, isOwnReview).map((review) => (
                 <Card key={review.id} className="border-slate-100 bg-slate-50">
                   <CardContent className="p-2.5 text-xs">
-                    <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500">
+                    <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
                       <span className="font-semibold text-slate-800">
                         @{review.user?.username || "anonymous"}
                       </span>
@@ -367,7 +367,7 @@ export default function ReviewModal({
                         {review.priceLevel && (
                           <Badge
                             variant="outline"
-                            className="px-1.5 py-0 text-[10px] font-normal text-slate-600"
+                            className="px-1.5 py-0 text-xs font-normal text-slate-600"
                           >
                             <PriceText level={review.priceLevel} />
                           </Badge>
