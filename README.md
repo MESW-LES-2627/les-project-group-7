@@ -63,7 +63,7 @@ Every push to `dev` or `main` deploys through GitHub Actions (see [deployment](d
     ├── app/                # Next.js App Router (pages and API routes)
     │   ├── api/places/     # GET /api/places
     │   ├── api/reviews/    # GET & POST /api/reviews
-    │   ├── api/trips/      # POST & GET /api/trips, PATCH & DELETE /api/trips/[id] (change the name and the dates, delete); GET & POST /api/trips/[id]/stops and PATCH & DELETE /api/trips/[id]/stops/[stopId] (list, add, move, set the time of and remove the stops of the itinerary)
+    │   ├── api/trips/      # POST & GET /api/trips, PATCH & DELETE /api/trips/[id] (change the name and the dates, delete); GET & PUT /api/trips/[id]/itinerary (the budget level and the hour limits); GET & POST /api/trips/[id]/stops and PATCH & DELETE /api/trips/[id]/stops/[stopId] (list, add, move, set the time of and remove the stops of the itinerary)
     │   ├── api/register/   # POST /api/register (creates the account and logs the person in)
     │   ├── api/auth/       # Better Auth routes: sign in, sign out, get-session (ADR-009)
     │   ├── api/osm/        # GET /api/osm (live discovery) and /api/osm/search (Nominatim search)
@@ -161,7 +161,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - **Reviews:** A 1–5 star rating, a price level and a text, all required and with nothing preselected. A user can review a place only once (a second review gets a 409 and a notice; the database refuses it too). Posting a review recalculates the place's average rating, review count and price level, and records a visit. Not built yet: editing or deleting a review.
 - **Accounts:** Registration (`/register`), login by username or e-mail (`/login`) and logout, with Better Auth. Posting a review needs a logged-in user, and the author is always the user of the session.
 - **Visited:** A "Visited" badge on the places the logged-in user reviewed, in the list, the cards, the review dialog and the place page.
-- **Search & Filter:** A city search and a place search (ignoring case and accents), with filters for type, price level and minimum rating. The list shows every matching place of the city, best rating score first, wherever the map is.
+- **Search & Filter:** A place search (ignoring case and accents) and a button for each city, with filters for type, price level and minimum rating. The list shows every matching place of the city, best rating score first, wherever the map is.
 - **Map:** Leaflet map of the places in PostgreSQL, plus places discovered live from OpenStreetMap, which are saved when first reviewed (built in the tracer bullet, outside the committed MVP).
 - **Place page:** `/places/[id]` shows a place's details, rating, price level and reviews, newest first, and lets a logged-in user write a review. The opening hours are shown in a readable form, or as "Unknown" when the place has none.
 - **Dark mode:** The site opens in dark mode; the top bar button switches the theme and the browser remembers it.

@@ -72,7 +72,7 @@ async function fetchOverpassElements(query: string): Promise<OsmElement[]> {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "Tripbook/1.0 (les-project-group-7)",
+          "User-Agent": "DeTourist/1.0 (les-project-group-7)",
         },
         body: `data=${encodeURIComponent(query)}`,
         signal: controller.signal,

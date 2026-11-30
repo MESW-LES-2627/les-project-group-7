@@ -98,6 +98,7 @@ const base = {
   days,
   initialStops: stops,
   cityPlaces,
+  budgetLevel: null,
 };
 
 const json = (body: unknown, status = 200) =>
@@ -119,19 +120,69 @@ afterEach(() => {
 const move = (label: string, name: string) =>
   screen.getByRole("button", { name: `${label}: ${name}` });
 
-describe("ItineraryEditor: the strip of days", () => {
-  it("is positioned, so the screen-reader labels inside it do not widen the page", () => {
-    const { container } = render(<ItineraryEditor {...base} />);
+const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
+const chooseDay = (n: number) => userEvent.click(tab(new RegExp(`^Day ${n}`)));
+const openSearch = () => userEvent.click(tab("Search"));
 
-    expect(container.querySelector("ol.snap-x")?.className).toMatch(
-      /\brelative\b/
-    );
+describe("ItineraryEditor: the strip of days", () => {
+  it("has one tab for each day, with the number of places, and Day 1 is chosen", () => {
+    render(<ItineraryEditor {...base} />);
+
+    expect(screen.getAllByRole("tab", { name: /^Day \d/ })).toHaveLength(3);
+    expect(tab("Day 1, 3 places").getAttribute("aria-selected")).toBe("true");
+    expect(tab("Day 2, 1 place").getAttribute("aria-selected")).toBe("false");
+    expect(tab("Day 3, 0 places")).toBeTruthy();
   });
 
-  it("has one column for each day", () => {
-    const { container } = render(<ItineraryEditor {...base} />);
+  it("shows the stops of the chosen day only", async () => {
+    render(<ItineraryEditor {...base} />);
 
-    expect(container.querySelectorAll("ol.snap-x > li")).toHaveLength(3);
+    expect(screen.getByText("Place A")).toBeTruthy();
+    expect(screen.queryByText("Place D")).toBeNull();
+
+    await chooseDay(2);
+
+    expect(screen.getByText("Place D")).toBeTruthy();
+    expect(screen.queryByText("Place A")).toBeNull();
+  });
+
+  it("moves between the days with the arrow keys, and the tab of the chosen day is the one in the tab order", async () => {
+    render(<ItineraryEditor {...base} />);
+
+    tab(/^Day 1/).focus();
+    await userEvent.keyboard("{ArrowRight}");
+
+    expect(tab(/^Day 2/).getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tab(/^Day 2/));
+    expect(tab(/^Day 1/).getAttribute("tabindex")).toBe("-1");
+
+    await userEvent.keyboard("{End}");
+    expect(tab(/^Day 3/).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("says what to do in a day with nothing planned, with the date of the day", async () => {
+    render(<ItineraryEditor {...base} />);
+
+    await chooseDay(3);
+
+    expect(
+      screen.getByText("Nothing planned for Thu 3 Dec 2026 yet.")
+    ).toBeTruthy();
+  });
+
+  it("opens the search for the chosen day, with the focus in its box, from Add a place", async () => {
+    render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add a place to Day 2" })
+    );
+
+    expect(tab("Search").getAttribute("aria-selected")).toBe("true");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText("Place"))
+    );
+    expect(screen.getByText(/Adding to/).textContent).toMatch(/Day 2/);
   });
 });
 
@@ -214,6 +265,7 @@ describe("ItineraryEditor: the move buttons keep the focus and say why they do n
 
 describe("ItineraryEditor: the day to add to", () => {
   async function addLouvre() {
+    if (!screen.queryByLabelText("Place")) await openSearch();
     await userEvent.type(screen.getByLabelText("Place"), "Lou");
     await userEvent.click(await screen.findByText("Louvre"));
   }
@@ -222,7 +274,7 @@ describe("ItineraryEditor: the day to add to", () => {
     fetchMock.mockImplementation(async () => json({ stops }));
     render(<ItineraryEditor {...base} />);
 
-    await userEvent.selectOptions(screen.getByLabelText("Day"), "d3");
+    await chooseDay(3);
     await addLouvre();
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -234,7 +286,7 @@ describe("ItineraryEditor: the day to add to", () => {
 
   it("falls back to the first day when the chosen day is gone (the trip was made shorter)", async () => {
     const view = render(<ItineraryEditor {...base} />);
-    await userEvent.selectOptions(screen.getByLabelText("Day"), "d3");
+    await chooseDay(3);
 
     // The Edit trip dialog shortens the trip and the page reads its data again
     view.rerender(
@@ -245,9 +297,7 @@ describe("ItineraryEditor: the day to add to", () => {
       />
     );
 
-    expect((screen.getByLabelText("Day") as HTMLSelectElement).value).toBe(
-      "d1"
-    );
+    expect(tab(/^Day 1/).getAttribute("aria-selected")).toBe("true");
 
     await addLouvre();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -260,13 +310,11 @@ describe("ItineraryEditor: the day to add to", () => {
 
   it("goes back to the chosen day if it is still there after the page is read again", async () => {
     const view = render(<ItineraryEditor {...base} />);
-    await userEvent.selectOptions(screen.getByLabelText("Day"), "d2");
+    await chooseDay(2);
 
     view.rerender(<ItineraryEditor {...base} initialStops={[...stops]} />);
 
-    expect((screen.getByLabelText("Day") as HTMLSelectElement).value).toBe(
-      "d2"
-    );
+    expect(tab(/^Day 2/).getAttribute("aria-selected")).toBe("true");
   });
 
   it("puts the focus back in the search box after a place was added", async () => {
@@ -281,8 +329,9 @@ describe("ItineraryEditor: the day to add to", () => {
 });
 
 describe("ItineraryEditor: the page is read again", () => {
-  it("shows the stops it is given again, and drops the ones that are gone", () => {
+  it("shows the stops it is given again, and drops the ones that are gone", async () => {
     const view = render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
     expect(screen.getByText("Place D")).toBeTruthy();
 
     view.rerender(
@@ -293,11 +342,13 @@ describe("ItineraryEditor: the page is read again", () => {
     );
 
     expect(screen.queryByText("Place D")).toBeNull();
+    await chooseDay(1);
     expect(screen.getByText("Place A")).toBeTruthy();
   });
 
   it("forgets the unsaved time of a stop that is gone", async () => {
     const view = render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
     const field = screen.getByLabelText("Visit time of Place D");
 
     await userEvent.type(field, "1030");
@@ -320,6 +371,7 @@ describe("ItineraryEditor: removing a stop and saving a time", () => {
       async () => new Response(null, { status: 204 })
     );
     render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
 
     await userEvent.click(
       screen.getByRole("button", { name: "Remove Place D" })
@@ -339,6 +391,7 @@ describe("ItineraryEditor: removing a stop and saving a time", () => {
       () => new Promise<Response>((resolve) => (finish = resolve))
     );
     render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
     const field = screen.getByLabelText(
       "Visit time of Place D"
     ) as HTMLInputElement;
@@ -414,6 +467,7 @@ describe("the saved places panel", () => {
       ],
     };
     render(<ItineraryEditor {...base} />);
+    await userEvent.click(tab("Saved"));
 
     await userEvent.click(
       screen.getByRole("button", { name: "Add Louvre to Day 1" })
@@ -429,6 +483,432 @@ describe("the saved places panel", () => {
   it("is not on the page outside the saved places provider", () => {
     render(<ItineraryEditor {...base} />);
 
+    expect(screen.queryByRole("tab", { name: "Saved" })).toBeNull();
     expect(screen.queryByText(/Your saved places in/)).toBeNull();
+  });
+});
+
+describe("ItineraryEditor: trip price summary", () => {
+  it("shows the average price, unknown prices and over-budget warning", () => {
+    const pricedStops = stops.map((item, index) => ({
+      ...item,
+      place: {
+        ...item.place,
+        priceLevel: index === 0 ? "€€" : index === 1 ? "€€€" : null,
+      },
+    }));
+
+    render(
+      <ItineraryEditor {...base} initialStops={pricedStops} budgetLevel="€" />
+    );
+
+    expect(screen.getByText("2.5 / 3")).toBeTruthy();
+    expect(screen.getByText("Trip budget")).toBeTruthy();
+
+    expect(
+      screen.getByText("Warning: the average trip price exceeds your budget.")
+    ).toBeTruthy();
+
+    expect(
+      screen.getByText(
+        "2 stops have an unknown price and are excluded from the average."
+      )
+    ).toBeTruthy();
+
+    expect(screen.getByText("Price: €€")).toBeTruthy();
+    expect(screen.getByText("Price: €€€")).toBeTruthy();
+  });
+
+  it("does not show a warning when the average is within budget", () => {
+    const pricedStops = [
+      {
+        ...stop("A", "d1", 1),
+        place: {
+          ...stop("A", "d1", 1).place,
+          priceLevel: "€",
+        },
+      },
+      {
+        ...stop("B", "d1", 2),
+        place: {
+          ...stop("B", "d1", 2).place,
+          priceLevel: "€€",
+        },
+      },
+    ];
+
+    render(
+      <ItineraryEditor {...base} initialStops={pricedStops} budgetLevel="€€" />
+    );
+
+    expect(screen.getByText("1.5 / 3")).toBeTruthy();
+
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
+  });
+
+  it("shows an unknown average when no stops have known prices", () => {
+    render(<ItineraryEditor {...base} budgetLevel="€" />);
+
+    expect(screen.getByText("Unknown")).toBeTruthy();
+
+    expect(
+      screen.getByText(
+        "4 stops have an unknown price and are excluded from the average."
+      )
+    ).toBeTruthy();
+
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
+
+    expect(screen.getAllByText("Price unknown")).toHaveLength(3);
+    expect(screen.queryByText(/Price: Price unknown/)).toBeNull();
+  });
+
+  it("treats a budget that is not €, €€ or €€€ as not set", () => {
+    const pricedStops = [
+      {
+        ...stop("A", "d1", 1),
+        place: { ...stop("A", "d1", 1).place, priceLevel: "€€€" },
+      },
+    ];
+
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={pricedStops}
+        budgetLevel="FREE"
+      />
+    );
+
+    expect(screen.getByText("Not set")).toBeTruthy();
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
+  });
+
+  it("updates the average and warning when a stop is removed", async () => {
+    const pricedStops = [
+      {
+        ...stop("A", "d1", 1),
+        place: {
+          ...stop("A", "d1", 1).place,
+          priceLevel: "€",
+        },
+      },
+      {
+        ...stop("B", "d1", 2),
+        place: {
+          ...stop("B", "d1", 2).place,
+          priceLevel: "€€€",
+        },
+      },
+    ];
+
+    fetchMock.mockImplementation(
+      async () => new Response(null, { status: 204 })
+    );
+
+    render(
+      <ItineraryEditor {...base} initialStops={pricedStops} budgetLevel="€" />
+    );
+
+    // Initially: (1 + 3) / 2 = 2.0, above the budget.
+    expect(screen.getByText("2.0 / 3")).toBeTruthy();
+    expect(
+      screen.getByText("Warning: the average trip price exceeds your budget.")
+    ).toBeTruthy();
+
+    // Remove the expensive stop.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove Place B" })
+    );
+
+    // Remaining average: 1.0, equal to the budget.
+    await waitFor(() => {
+      expect(screen.getByText("1.0 / 3")).toBeTruthy();
+    });
+
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
+  });
+
+  it("updates the average and warning when a stop is added", async () => {
+    const initial = [
+      {
+        ...stop("A", "d1", 1),
+        place: {
+          ...stop("A", "d1", 1).place,
+          priceLevel: "€",
+        },
+      },
+    ];
+
+    const expensiveStop = {
+      ...stop("B", "d1", 2),
+      place: {
+        ...stop("B", "d1", 2).place,
+        priceLevel: "€€€",
+      },
+    };
+
+    fetchMock.mockImplementation(async () =>
+      json({ stops: [...initial, expensiveStop] })
+    );
+
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={initial}
+        budgetLevel="€"
+        cityPlaces={[
+          {
+            ...cityPlaces[0],
+            id: expensiveStop.placeId,
+            name: expensiveStop.place.name,
+            priceLevel: "€€€",
+          },
+        ]}
+      />
+    );
+
+    // Initially: 1.0, equal to the budget.
+    expect(screen.getByText("1.0 / 3")).toBeTruthy();
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
+
+    // Add the expensive place from the map.
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Add to Day 1 (p-B)",
+      })
+    );
+
+    // New average: (1 + 3) / 2 = 2.0.
+    await waitFor(() => {
+      expect(screen.getByText("2.0 / 3")).toBeTruthy();
+    });
+
+    expect(
+      screen.getByText("Warning: the average trip price exceeds your budget.")
+    ).toBeTruthy();
+  });
+});
+
+describe("the nearby places of a stop (US-E5-01, #64)", () => {
+  // The stops are at 41.1, -8.6. 0.003 degrees north is about 334 m.
+  const nearby: PlaceItem[] = [
+    {
+      id: "cafe",
+      name: "Cafe Near",
+      category: PlaceCategory.CAFE,
+      address: "Rua 2",
+      latitude: 41.103,
+      longitude: -8.6,
+      averageRating: 4.6,
+      reviewCount: 12,
+    },
+    {
+      // The place of the stop B: it is on the trip, so it is not suggested.
+      id: "p-B",
+      name: "Place B",
+      category: PlaceCategory.MUSEUM,
+      address: "Rua 1",
+      latitude: 41.102,
+      longitude: -8.6,
+      averageRating: 5,
+      reviewCount: 30,
+    },
+  ];
+  const props = { ...base, cityPlaces: [...cityPlaces, ...nearby] };
+
+  const openNearby = (name: string) =>
+    userEvent.click(
+      screen.getByRole("button", { name: `Nearby places for ${name}` })
+    );
+
+  it("has a Nearby button on each stop, and no Nearby tab before it is used", () => {
+    render(<ItineraryEditor {...props} />);
+
+    expect(
+      screen.getAllByRole("button", { name: /^Nearby places for / })
+    ).toHaveLength(3);
+    expect(screen.queryByRole("tab", { name: "Nearby" })).toBeNull();
+  });
+
+  it("opens the Nearby tab for that stop, with the focus on its first control", async () => {
+    render(<ItineraryEditor {...props} />);
+
+    await openNearby("Place A");
+
+    expect(tab("Nearby").getAttribute("aria-selected")).toBe("true");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Near Place A" })
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText("Type"))
+    );
+  });
+
+  it("suggests places of the city near the stop, and not the ones already on the trip", async () => {
+    render(<ItineraryEditor {...props} />);
+
+    await openNearby("Place A");
+
+    const list = screen
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(list).toContain("Cafe Near");
+    expect(list).not.toContain("Place B");
+    expect(screen.queryByText("Louvre")).toBeNull();
+  });
+
+  it("adds a suggestion to the day of that stop, without a visit time", async () => {
+    render(<ItineraryEditor {...props} />);
+    await chooseDay(2);
+    await openNearby("Place D");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to Day 2 (Cafe Near)" })
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0][1] as RequestInit).body as string
+    );
+    expect(body).toEqual({ dayId: "d2", placeId: "cafe" });
+  });
+
+  it("does not use the visit time typed in the Search tab", async () => {
+    render(<ItineraryEditor {...props} />);
+    await openSearch();
+    await userEvent.type(
+      screen.getByLabelText("Visit time (optional)"),
+      "10:00"
+    );
+    await openNearby("Place A");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to Day 1 (Cafe Near)" })
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0][1] as RequestInit).body as string
+    );
+    expect(body).not.toHaveProperty("visitTime");
+  });
+
+  it("still adds to the day of the stop after another day is chosen", async () => {
+    render(<ItineraryEditor {...props} />);
+    await chooseDay(2);
+    await openNearby("Place D");
+    await chooseDay(1);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to Day 2 (Cafe Near)" })
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0][1] as RequestInit).body as string
+    );
+    expect(body.dayId).toBe("d2");
+    await waitFor(() =>
+      expect(screen.getByText("Cafe Near was added to Day 2.")).toBeTruthy()
+    );
+  });
+
+  it("searches around the stop it was opened for, and leaves out places planned on other days", async () => {
+    // D is about 11 km north of the stops of Day 1. Cafe D and the place of B are near D.
+    const farStops = stops.map((item) =>
+      item.id === "D"
+        ? { ...item, place: { ...item.place, latitude: 41.2 } }
+        : item
+    );
+    const nearD: PlaceItem[] = [
+      { ...nearby[0], id: "cafe-d", name: "Cafe D", latitude: 41.203 },
+      { ...nearby[1], latitude: 41.201 },
+    ];
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={farStops}
+        cityPlaces={[...cityPlaces, nearby[0], ...nearD]}
+      />
+    );
+    await chooseDay(2);
+    await openNearby("Place D");
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Near Place D" })
+    ).toBeTruthy();
+    const list = screen
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent);
+    expect(list).toEqual(["Cafe D"]);
+  });
+
+  it("starts with All types when Nearby is opened for another stop", async () => {
+    render(<ItineraryEditor {...props} />);
+    await openNearby("Place A");
+    await userEvent.selectOptions(screen.getByLabelText("Type"), "CAFE");
+
+    await openNearby("Place B");
+
+    expect((screen.getByLabelText("Type") as HTMLSelectElement).value).toBe("");
+  });
+
+  it("cannot add a second time while the first add is saving", async () => {
+    let release: (response: Response) => void = () => {};
+    fetchMock.mockImplementationOnce(
+      () => new Promise<Response>((resolve) => (release = resolve))
+    );
+    render(<ItineraryEditor {...props} />);
+    await openNearby("Place A");
+    const add = screen.getByRole("button", {
+      name: "Add to Day 1 (Cafe Near)",
+    }) as HTMLButtonElement;
+
+    await userEvent.click(add);
+
+    expect(add.disabled).toBe(true);
+    release(json({ stops }));
+    await waitFor(() => expect(add.disabled).toBe(false));
+  });
+
+  it("says the place was added, and puts the focus back on the type filter", async () => {
+    render(<ItineraryEditor {...props} />);
+    await openNearby("Place A");
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to Day 1 (Cafe Near)" })
+    );
+
+    await waitFor(() =>
+      expect(screen.getByText("Cafe Near was added to Day 1.")).toBeTruthy()
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText("Type"))
+    );
+  });
+
+  it("goes back to the map when the stop is gone", async () => {
+    const { rerender } = render(<ItineraryEditor {...props} />);
+    await openNearby("Place A");
+
+    rerender(
+      <ItineraryEditor
+        {...props}
+        initialStops={stops.filter((item) => item.id !== "A")}
+      />
+    );
+
+    expect(screen.queryByRole("tab", { name: "Nearby" })).toBeNull();
+    expect(tab("Map").getAttribute("aria-selected")).toBe("true");
   });
 });
