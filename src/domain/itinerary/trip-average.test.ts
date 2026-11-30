@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateTripAverage } from "./trip-average";
+import { calculateTripAverage, isBudgetLevel } from "./trip-average";
 
 describe("calculateTripAverage", () => {
   it("calculates the average price across all trip stops", () => {
@@ -108,5 +108,36 @@ describe("calculateTripAverage", () => {
 
     expect(result.averageCostPoints).toBeNull();
     expect(result.isOverBudget).toBe(false);
+  });
+
+  it("warns when the exact average is above the budget even if the rounded one equals it", () => {
+    const stops = [
+      ...Array.from({ length: 19 }, () => ({ priceLevel: "€€" })),
+      { priceLevel: "€€€" },
+    ];
+
+    const result = calculateTripAverage(stops, "€€");
+
+    // 41 / 20 = 2.05 is shown as 2, but it is above €€
+    expect(result.averageCostPoints).toBe(2);
+    expect(result.isOverBudget).toBe(true);
+  });
+
+  it("does not warn for a value that is not a budget level", () => {
+    const stops = [{ priceLevel: "€" }, { priceLevel: "€€€" }];
+
+    for (const notABudget of ["FREE", "INVALID", ""]) {
+      // @ts-expect-error a budget level is only €, €€ or €€€
+      expect(calculateTripAverage(stops, notABudget).isOverBudget).toBe(false);
+    }
+  });
+});
+
+describe("isBudgetLevel", () => {
+  it("accepts only €, €€ and €€€", () => {
+    expect(["€", "€€", "€€€"].every(isBudgetLevel)).toBe(true);
+    expect(["FREE", "€€€€", "", null, undefined, 2].some(isBudgetLevel)).toBe(
+      false
+    );
   });
 });
