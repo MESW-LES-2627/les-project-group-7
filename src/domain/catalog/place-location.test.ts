@@ -35,6 +35,16 @@ describe("placeLocation: the address with the city once (#187)", () => {
     );
   });
 
+  it("keeps the city when a street name ends with it", () => {
+    expect(placeLocation("Rua do Porto", "Porto")).toBe("Rua do Porto, Porto");
+    expect(placeLocation("Avenida de Paris", "Paris")).toBe(
+      "Avenida de Paris, Paris"
+    );
+    expect(placeLocation("Rua do Porto, 4000-001 Porto", "Porto")).toBe(
+      "Rua do Porto, 4000-001 Porto"
+    );
+  });
+
   it("adds the country at the end when it is given", () => {
     expect(
       placeLocation("Zwieseler Straße, 10318, Berlin", "Berlin", "Germany")

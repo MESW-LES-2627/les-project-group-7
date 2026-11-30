@@ -287,8 +287,11 @@ export default async function PlacePage({
                       <dt className="text-slate-600">{row.when}</dt>
                       <dd className="text-right font-medium tabular-nums text-slate-900">
                         {/* Each opening time on its own line, never broken in the middle */}
-                        {row.hours.map((time) => (
-                          <span key={time} className="block whitespace-nowrap">
+                        {row.hours.map((time, i) => (
+                          <span
+                            key={`${time}-${i}`}
+                            className="block whitespace-nowrap"
+                          >
                             {time}
                           </span>
                         ))}

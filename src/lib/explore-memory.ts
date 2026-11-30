@@ -32,26 +32,25 @@ export function recallExplore(): Partial<ExploreMemory> {
 /** Starts fresh; the tests use it, the app gets it from a refresh. */
 export function forgetExplore(): void {
   memory = {};
-  lastHistoryMove = 0;
+  cameBack = false;
 }
 
-// Back and Forward fire "popstate" just before the page is drawn again; a link does not. The time is kept
-// so that an old Back, followed later by a link, does not count.
-let lastHistoryMove = 0;
-const HISTORY_MOVE_LASTS_MS = 1000;
+// Back and Forward fire "popstate" just before the page is drawn again; a link does not. It stays true
+// until the next click, so a slow page still sees it and an old Back, followed by a link, does not count.
+// shortcut: a page change made by code with no click after a Back counts as that Back, fix it if one appears.
+let cameBack = false;
 
 if (typeof window !== "undefined") {
   window.addEventListener("popstate", () => {
-    lastHistoryMove = Date.now();
+    cameBack = true;
   });
+  document.addEventListener("click", () => (cameBack = false), true);
 }
 
 /**
  * Whether the page was just reached with Back or Forward. It is not used up when read: React starts a
- * page twice in development, and both starts have to see it; the short time is what makes it pass.
+ * page twice in development, and both starts have to see it; the next click is what ends it.
  */
 export function cameBackByHistory(): boolean {
-  return (
-    lastHistoryMove > 0 && Date.now() - lastHistoryMove < HISTORY_MOVE_LASTS_MS
-  );
+  return cameBack;
 }

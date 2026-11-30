@@ -15,8 +15,12 @@ export function placeLocation(
     const last = street.split(",").pop()!.trim().toLowerCase();
     const name = town.toLowerCase();
 
-    // "…, Paris" or "…, 75011 Paris": the city is the last word(s) of the last part
-    if (last === name || last.endsWith(` ${name}`)) parts[1] = undefined;
+    // "…, Paris" or "…, 75011 Paris": the whole last part, or a postcode and the city. A street such as
+    // "Rua do Porto" ends with the name too, and must keep the city.
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`^(\\d[\\d-]*\\s+)?${escaped}$`).test(last)) {
+      parts[1] = undefined;
+    }
   }
 
   return parts.filter(Boolean).join(", ");

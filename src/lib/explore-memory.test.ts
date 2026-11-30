@@ -55,11 +55,19 @@ describe("cameBackByHistory: Back or Forward, not a link (#187)", () => {
     expect(cameBackByHistory()).toBe(true);
   });
 
-  it("forgets an old Back, so a later link does not count as one", () => {
+  it("still counts a slow Back: the page may take longer than a second to draw", () => {
     vi.useFakeTimers();
     window.dispatchEvent(new PopStateEvent("popstate"));
 
     vi.advanceTimersByTime(5000);
+
+    expect(cameBackByHistory()).toBe(true);
+  });
+
+  it("forgets an old Back once a link is clicked, so the next page does not count as a Back", () => {
+    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 
     expect(cameBackByHistory()).toBe(false);
   });
