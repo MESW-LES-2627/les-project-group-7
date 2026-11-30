@@ -54,10 +54,8 @@ import {
 } from "@/lib/itinerary-stops";
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
-import {
-  calculateTripAverage,
-  isBudgetLevel,
-} from "@/domain/itinerary/trip-average";
+import { calculateTripAverage } from "@/domain/itinerary/trip-average";
+import { isBudgetLevel } from "@/domain/itinerary/itinerary-settings";
 import { formatPriceLevel, isPriceLevel } from "@/domain/reviews/rating";
 
 interface ItineraryEditorProps {
