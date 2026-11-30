@@ -459,8 +459,8 @@ truth. Domain policies are on the EventStorming board and in section 2.1.
   5. _Selective JSDOM for component tests:_ Retain `node` as the default fast test runner environment, configuring JSDOM and `@testing-library/react` per test file (`// @vitest-environment jsdom`) where real DOM browser interactions are validated.
   6. _SonarCloud integration:_ Instrument Vitest with `@vitest/coverage-v8` to generate LCOV coverage reports (`coverage/lcov.info`) and invoke the official SonarCloud scanner with `sonar-project.properties`.
 - **Consequences:**
-  - _Positive:_ Every PR is verified automatically against compilation, lint, style, and integration constraints; zero risk of breaking production database schemas; fast local test loops remain intact for developers.
-  - _Trade-offs:_ CI execution takes slightly longer (~45-60s) due to PostgreSQL container provisioning; requires maintaining ESLint rules aligned with Prettier.
+  - _Positive:_ Every PR is verified automatically against compilation, lint, style, and integration constraints; the migrations are applied to an empty database on every PR, so a migration that cannot run fails before it reaches the dev or prod database; fast local test loops remain intact for developers.
+  - _Trade-offs:_ CI execution takes slightly longer (~45-60s) due to PostgreSQL container provisioning; requires maintaining ESLint rules aligned with Prettier. The checks only block a merge when a ruleset or branch protection requires them, and the SonarCloud scan only runs when the `SONAR_TOKEN` secret exists; both are set by a repository admin ([deployment.md](deployment.md#ci-on-pull-requests)).
 
 ## 4. Future change scenarios: coupling, cohesion, and design decisions
 
