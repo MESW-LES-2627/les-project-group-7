@@ -227,6 +227,8 @@ const PlacePin = memo(function PlacePin({
       eventHandlers={events}
       position={[place.latitude, place.longitude]}
       icon={getCategoryIcon(place.category)}
+      // The pin is a keyboard button: the title is its name for a screen reader
+      title={place.name}
     >
       <Popup
         maxWidth={300}

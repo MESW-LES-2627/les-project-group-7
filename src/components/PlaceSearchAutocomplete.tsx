@@ -127,6 +127,7 @@ export default function PlaceSearchAutocomplete({
               void submitOsmSearch();
             }
           }}
+          aria-label="Search places by name or address"
           placeholder="Search places by name or address…"
           className="pl-9 pr-8 text-xs"
         />

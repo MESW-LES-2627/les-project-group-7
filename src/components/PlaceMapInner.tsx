@@ -50,6 +50,8 @@ export default function PlaceMapInner({
         position={[latitude, longitude]}
         icon={getCategoryIcon(category)}
         interactive={false}
+        // A picture only: with the keyboard option Leaflet makes it a button with no name and a tab stop
+        keyboard={false}
       />
     </MapContainer>
   );
