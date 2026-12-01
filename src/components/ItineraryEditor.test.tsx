@@ -3,7 +3,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
 import ItineraryEditor from "./ItineraryEditor";
@@ -51,7 +57,8 @@ function stop(
   id: string,
   dayId: string,
   position: number,
-  visitTime: string | null = null
+  visitTime: string | null = null,
+  latitude = 41.1
 ): EditorStop {
   return {
     id,
@@ -64,7 +71,7 @@ function stop(
       name: `Place ${id}`,
       category: "MUSEUM",
       address: "Rua 1",
-      latitude: 41.1,
+      latitude,
       longitude: -8.6,
       priceLevel: null,
     },
@@ -76,6 +83,13 @@ const stops = [
   stop("A", "d1", 1),
   stop("B", "d1", 2, "09:00"),
   stop("C", "d1", 3, "11:00"),
+  stop("D", "d2", 1),
+];
+
+const walkingStops = [
+  stop("A", "d1", 1),
+  stop("B", "d1", 2, null, 41.109),
+  stop("C", "d1", 3, null, 41.127),
   stop("D", "d2", 1),
 ];
 
@@ -123,6 +137,49 @@ const move = (label: string, name: string) =>
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 const chooseDay = (n: number) => userEvent.click(tab(new RegExp(`^Day ${n}`)));
 const openSearch = () => userEvent.click(tab("Search"));
+
+it("shows approximate walking times only between consecutive stops of the selected day", async () => {
+  render(
+    <ItineraryEditor {...base} initialStops={[...walkingStops].reverse()} />
+  );
+
+  const [first, second, third] = screen.getAllByRole("listitem");
+  expect(within(first).queryByText(/min walk/)).toBeNull();
+  expect(within(second).getByText("≈ 13 min walk")).toBeTruthy();
+  expect(within(third).getByText("≈ 27 min walk")).toBeTruthy();
+
+  await chooseDay(2);
+  expect(screen.queryByText(/min walk/)).toBeNull();
+});
+
+it("recalculates walking times after a reorder saves", async () => {
+  const [first, second, third, otherDayStop] = walkingStops;
+  fetchMock
+    .mockResolvedValueOnce(json({ error: "Could not move this stop." }, 400))
+    .mockResolvedValueOnce(
+      json({
+        stops: [
+          { ...second, position: 1 },
+          { ...first, position: 2 },
+          third,
+          otherDayStop,
+        ],
+      })
+    );
+  render(<ItineraryEditor {...base} initialStops={walkingStops} />);
+
+  const moveUp = move("Move up", "Place B");
+  await userEvent.click(moveUp);
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.getByText("≈ 27 min walk")).toBeTruthy();
+
+  await userEvent.click(moveUp);
+  expect(await screen.findByText("≈ 40 min walk")).toBeTruthy();
+  expect(screen.queryByText("≈ 27 min walk")).toBeNull();
+  expect(
+    within(screen.getAllByRole("listitem")[0]).queryByText(/min walk/)
+  ).toBeNull();
+});
 
 describe("ItineraryEditor: the strip of days", () => {
   it("has one tab for each day, with the number of places, and Day 1 is chosen", () => {

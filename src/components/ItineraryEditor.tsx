@@ -38,6 +38,7 @@ import {
   moveOption,
   stopMapPins,
   stopsByDay,
+  walkingMinutesBetweenStops,
   type AddablePlace,
   type EditorDay,
   type EditorStop,
@@ -515,10 +516,18 @@ export default function ItineraryEditor({
                 </div>
               ) : (
                 <ol className="px-4">
-                  {dayStops.map((stop) => (
+                  {dayStops.map((stop, index) => (
                     <StopCard
                       key={stop.id}
                       stop={stop}
+                      walkingMinutes={
+                        index === 0
+                          ? null
+                          : walkingMinutesBetweenStops(
+                              dayStops[index - 1],
+                              stop
+                            )
+                      }
                       catalogPlace={cityPlaces.find(
                         (place) => place.id === stop.placeId
                       )}
@@ -736,6 +745,7 @@ function TabStrip({
 
 interface StopCardProps {
   stop: EditorStop;
+  walkingMinutes: number | null;
   busy: boolean;
   moves: {
     move: StopMove;
@@ -755,6 +765,7 @@ interface StopCardProps {
 
 function StopCard({
   stop,
+  walkingMinutes,
   busy,
   moves,
   onMove,
@@ -769,8 +780,16 @@ function StopCard({
   const timeId = `stop-time-${stop.id}`;
 
   return (
-    <li className="flex gap-3 border-b border-slate-100 py-3.5 last:border-b-0">
-      <div className="w-[5.25rem] shrink-0 pt-0.5">
+    <li className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
+      {walkingMinutes !== null && (
+        <p className="col-start-2 mb-2 text-xs text-slate-600">
+          <span aria-hidden="true">≈ {walkingMinutes} min walk</span>
+          <span className="sr-only">
+            Approximately {walkingMinutes} min walk
+          </span>
+        </p>
+      )}
+      <div className="col-start-1 pt-0.5">
         <label htmlFor={timeId} className="sr-only">
           Visit time of {stop.place.name}
         </label>
@@ -784,7 +803,7 @@ function StopCard({
         />
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <div className="flex items-start gap-2">
           <span
             aria-hidden

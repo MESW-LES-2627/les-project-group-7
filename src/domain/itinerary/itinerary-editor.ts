@@ -1,4 +1,8 @@
 import {
+  estimateWalkingMinutes,
+  haversineDistanceKm,
+} from "@/domain/catalog/geo";
+import {
   savedSections,
   type SavedPlace,
 } from "@/domain/saved-places/saved-places";
@@ -28,6 +32,21 @@ export function stopsByDay(
   }
 
   return byDay;
+}
+
+export function walkingMinutesBetweenStops(
+  previous: EditorStop,
+  next: EditorStop
+): number {
+  const distanceKm = haversineDistanceKm(
+    previous.place.latitude,
+    previous.place.longitude,
+    next.place.latitude,
+    next.place.longitude
+  );
+
+  // Use the default walking speed with the full straight-line distance.
+  return estimateWalkingMinutes(distanceKm, undefined, 1);
 }
 
 export type StopMove = "up" | "down" | "previous-day" | "next-day";
