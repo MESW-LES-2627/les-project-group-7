@@ -39,7 +39,7 @@ package "Backend" as backend {
   interface "REST API" as api
 
   component "Identity\n(users, auth, roles)\nBetter Auth library" as identity <<built>>
-  component "Place Catalog\n(places, city and place search,\nfilters, opening hours, visited\nplaces, rating, top-rated,\nplaces near a point,\nplaces of the map: ADR-011)" as catalog <<built>>
+  component "Place Catalog\n(places, city and place search,\nfilters, opening hours, visited\nplaces, rating, top-rated,\nplaces near a point,\nplaces from the map: ADR-011)" as catalog <<built>>
   component "Reviews\n(post, edit, delete;\nprice level)" as reviews <<built>>
   component "Saved Places\n(wishlist, bookmarks: API,\npage and planner panel built;\nlists: not yet)" as saved <<partial>>
   component "Trip Planner\n(built: trips create, list,\nedit, delete; days; itinerary\neditor; stops with visit times;\nbudget and hour limits (API);\nbudget warning; places nearby.\nRules only: opening-hours and\nhour-limit checks. Not yet:\nsettings form, travel time)" as planner <<partial>>
@@ -70,9 +70,9 @@ api - saved
 api - planner
 api - publishing
 
-reviews ..> catalog : mark place visited,\nrecalculate rating,\nsave a place of the map
-saved ..> catalog : places,\nsave a place of the map\n(later)
-planner ..> catalog : find places,\nopening hours,\nplaces nearby,\nsave a place of the map
+reviews ..> catalog : mark place visited,\nrecalculate rating,\nsave a place from the map
+saved ..> catalog : places,\nsave a place from the map\n(later)
+planner ..> catalog : find places,\nopening hours,\nplaces nearby,\nsave a place from the map
 planner ..> generator : generate
 generator ..> catalog : candidates\n(top-rated,\nopening hours)
 generator ..> saved : wishlist places
