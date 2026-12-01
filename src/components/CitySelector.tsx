@@ -28,7 +28,7 @@ export default function CitySelector({
   onSelectCity,
 }: CitySelectorProps) {
   return (
-    <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5">
+    <div className="flex flex-wrap items-center gap-1.5 pb-1 pt-0.5">
       <Button
         size="sm"
         variant={selectedCityId === null ? "default" : "outline"}

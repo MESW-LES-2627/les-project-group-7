@@ -243,7 +243,7 @@ export default function MapExplorerCard({
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="px-3 sm:px-6">
         <div className="relative">
           {/* On the map, so it takes no room above it (#187) */}
           {isFetchingOsm && (
