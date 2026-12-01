@@ -10,7 +10,7 @@
  * - Memoized SVG pins & Canvas rendering (preferCanvas).
  */
 
-import { memo, useEffect, useState, useMemo } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useMemo } from "react";
 import {
   MapContainer,
   TileLayer,
@@ -24,14 +24,17 @@ import L from "leaflet";
 import { Button } from "@/components/ui/button";
 import { Star } from "lucide-react";
 import { getCategoryConfig } from "@/domain/catalog/categories";
-import { clusterPlaces } from "@/domain/catalog/clustering";
+import { clusterKeeping } from "@/domain/catalog/clustering";
 import {
   filterPlacesByBounds,
   type GeoBoundingBox,
 } from "@/domain/catalog/geo";
-import { formatPriceLevel } from "@/domain/reviews/rating";
 import MapClusterMarker from "./MapClusterMarker";
 import SavePlaceButtons from "./SavePlaceButtons";
+import PriceText from "@/components/PriceText";
+import { cn } from "@/lib/utils";
+import { getCategoryIcon } from "./map-pins";
+import { opensNow, type OpenPinRequest } from "@/lib/open-pin";
 
 export interface MapPlace {
   id: string;
@@ -53,52 +56,14 @@ export interface MapAddAction {
 
 export type BoundingBox = GeoBoundingBox;
 
-const CATEGORY_COLORS: Record<string, string> = {
-  MONUMENT: "#4f46e5", // Indigo
-  MUSEUM: "#7c3aed", // Purple
-  RESTAURANT: "#059669", // Emerald
-  CAFE: "#d97706", // Amber
-  BAR: "#db2777", // Pink
-  PARK: "#16a34a", // Green
-  OTHER: "#475569", // Slate
-};
-
-const ICON_CACHE = new Map<string, L.DivIcon>();
-
-function getCategoryIcon(category: string): L.DivIcon {
-  const cached = ICON_CACHE.get(category);
-  if (cached) {
-    return cached;
-  }
-
-  const color = CATEGORY_COLORS[category] || CATEGORY_COLORS.OTHER;
-
-  const icon = L.divIcon({
-    className: "custom-map-pin",
-    iconSize: [28, 38],
-    iconAnchor: [14, 38],
-    popupAnchor: [0, -34],
-    html: `
-      <div style="position: relative; width: 28px; height: 38px; display: flex; align-items: center; justify-content: center; cursor: pointer;">
-        <svg viewBox="0 0 28 38" width="28" height="38" fill="${color}" xmlns="http://www.w3.org/2000/svg">
-          <path d="M14 0C6.268 0 0 6.268 0 14c0 9.8 14 24 14 24s14-14.2 14-24c0-7.732-6.268-14-14-14z"/>
-          <circle cx="14" cy="14" r="5.5" fill="#ffffff"/>
-        </svg>
-      </div>
-    `,
-  });
-
-  ICON_CACHE.set(category, icon);
-
-  return icon;
-}
-
 function MapEventHandler({
   onMapMove,
   onBoundsChange,
   onZoomChange,
+  onViewChange,
 }: {
   onMapMove?: (bounds: BoundingBox) => void;
+  onViewChange?: (center: [number, number], zoom: number) => void;
   onBoundsChange?: (bounds: BoundingBox) => void;
   onZoomChange?: (zoom: number) => void;
 }) {
@@ -116,6 +81,8 @@ function MapEventHandler({
       onBoundsChange?.(bbox);
       onZoomChange?.(map.getZoom());
       onMapMove?.(bbox);
+      const center = map.getCenter();
+      onViewChange?.([center.lat, center.lng], map.getZoom());
     },
 
     zoomend: () => {
@@ -165,6 +132,55 @@ function MapFlyController({
   return null;
 }
 
+// Passes on a request to open a pin once the map has stopped moving to it, so the popup does not fight
+// the fly and the pin exists (it may be in a cluster until the zoom ends) (#187).
+function OpenPinController({
+  request,
+  onReady,
+}: {
+  request?: OpenPinRequest | null;
+  onReady: (request: OpenPinRequest | null) => void;
+}) {
+  const map = useMap();
+
+  useEffect(() => {
+    // A new request drops the one before at once, so its pin does not open again during the new fly
+    onReady(null);
+    if (!request) return;
+    // The popup open before closes first: kept open, it pans the map back to itself and stops the fly
+    map.closePopup();
+    let done = false;
+    const ready = () => {
+      if (done) return;
+      done = true;
+      onReady(request);
+    };
+    map.once("moveend", ready);
+    // When the map is already there, it does not move: open after the time of a fly
+    const fallback = setTimeout(ready, 1000);
+    return () => {
+      done = true;
+      map.off("moveend", ready);
+      clearTimeout(fallback);
+    };
+  }, [request, map, onReady]);
+
+  return null;
+}
+
+// Shows all the points at once, like the three cities for "All cities" on the home page (#187).
+function MapFitController({ points }: { points?: [number, number][] | null }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (points && points.length > 0) {
+      map.flyToBounds(points, { padding: [40, 40], duration: 0.8 });
+    }
+  }, [points, map]);
+
+  return null;
+}
+
 // memo: when a Popup re-renders, it runs its auto-pan again.
 // The pan fires moveend, moveend re-renders the map,
 // and opening a pin near the edge can otherwise loop forever.
@@ -172,18 +188,57 @@ const PlacePin = memo(function PlacePin({
   place,
   onSelectPlace,
   addAction,
+  compact = false,
+  openRequest,
+  onOpened,
+  onClosed,
 }: {
   place: MapPlace;
   onSelectPlace?: (placeId: string) => void;
   addAction?: MapAddAction;
+  /** A smaller, see-through popup (the home map, #187). */
+  compact?: boolean;
+  /** The request to open this pin's popup (the Map button of the ranking, #187). */
+  openRequest?: OpenPinRequest | null;
+  /** Told when this pin's popup opens, so the map keeps it out of the clusters (#187). */
+  onOpened?: (placeId: string) => void;
+  /** Told when this pin's popup closes, so the map lets it go back into the clusters (#187). */
+  onClosed?: (placeId: string) => void;
 }) {
+  const markerRef = useRef<L.Marker | null>(null);
+  const events = useMemo(
+    () => ({
+      popupopen: () => onOpened?.(place.id),
+      popupclose: () => onClosed?.(place.id),
+    }),
+    [onOpened, onClosed, place.id]
+  );
+
+  // Opens the popup when this place was asked for, also when the pin only appears after the zoom
+  useEffect(() => {
+    if (opensNow(openRequest, place.id, Date.now())) {
+      markerRef.current?.openPopup();
+    }
+  }, [openRequest, place.id]);
+
   return (
     <Marker
+      ref={markerRef}
+      eventHandlers={events}
       position={[place.latitude, place.longitude]}
       icon={getCategoryIcon(place.category)}
+      // The pin is a keyboard button: the title is its name for a screen reader
+      title={place.name}
     >
-      <Popup>
-        <div className="min-w-[190px] p-1">
+      <Popup
+        maxWidth={300}
+        // Compact (the home map): less margin inside and a see-through background, so it covers less of the
+        // map (#187)
+        className={compact ? "compact-popup" : undefined}
+      >
+        <div
+          className={cn("min-w-[190px] p-1", compact && "min-w-[180px] p-0")}
+        >
           {place.isDiscovered && (
             <span className="mb-1 inline-block rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">
               OSM Discovered
@@ -202,8 +257,8 @@ const PlacePin = memo(function PlacePin({
 
             <span>•</span>
 
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px]">
-              {formatPriceLevel(place.priceLevel)}
+            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">
+              <PriceText level={place.priceLevel} />
             </span>
 
             <span>•</span>
@@ -223,6 +278,7 @@ const PlacePin = memo(function PlacePin({
               {addAction.label}
             </Button>
           )}
+
           <SavePlaceButtons
             place={{
               id: place.id,
@@ -263,6 +319,12 @@ export default function MapComponent({
   onSelectPlace,
   onMapMove,
   addAction,
+  heightClassName = "h-[440px]",
+  fitPoints,
+  onViewChange,
+  compactPopups = false,
+  openPin,
+  keepOpenedPin = false,
 }: {
   places?: MapPlace[];
   center?: [number, number];
@@ -272,7 +334,34 @@ export default function MapComponent({
   onSelectPlace?: (placeId: string) => void;
   onMapMove?: (bounds: BoundingBox) => void;
   addAction?: MapAddAction;
+  /** Tailwind height classes of the map; MapWrapper gives `h-full` inside a box of the right height. */
+  heightClassName?: string;
+  /** A new list makes the map show all these points at once. */
+  fitPoints?: [number, number][] | null;
+  /** The centre and the zoom after each move, so a page can open the map there again. */
+  onViewChange?: (center: [number, number], zoom: number) => void;
+  /** Smaller, see-through popups (the home map, #187). */
+  compactPopups?: boolean;
+  /** A place whose pin opens its popup once the map has moved to it (#187). */
+  openPin?: OpenPinRequest | null;
+  /**
+   * The pin whose popup is open stays a pin when zooming out, out of the clusters, until the popup is
+   * closed (the home map, #187).
+   */
+  keepOpenedPin?: boolean;
 }) {
+  // The last pin whose popup opened, kept out of the clusters when keepOpenedPin is on (#187)
+  const [keptPinId, setKeptPinId] = useState<string | null>(null);
+  // Closing its popup (the x, a click on the map) lets the pin go back into the clusters; opening another
+  // pin closes this popup first, then keeps the new one
+  const releasePin = useCallback(
+    (placeId: string) =>
+      setKeptPinId((kept) => (kept === placeId ? null : kept)),
+    []
+  );
+  // The request passed to the pins only once the map has arrived (#187)
+  const [readyPin, setReadyPin] = useState<OpenPinRequest | null>(null);
+
   const [mounted, setMounted] = useState(false);
 
   const [currentBounds, setCurrentBounds] = useState<BoundingBox | null>(null);
@@ -295,20 +384,30 @@ export default function MapComponent({
 
   // 2. Spatial Grid Clustering:
   // Group nearby visible places into numbered badges when zoomed out.
+  // The last pin opened is never put in a cluster (#187).
   const { singlePins, clusters } = useMemo(() => {
-    return clusterPlaces(visiblePlaces, currentZoom);
-  }, [visiblePlaces, currentZoom]);
+    return clusterKeeping(
+      visiblePlaces,
+      places,
+      currentZoom,
+      keepOpenedPin ? keptPinId : null
+    );
+  }, [visiblePlaces, places, currentZoom, keepOpenedPin, keptPinId]);
 
   if (!mounted) {
     return (
-      <div className="flex h-[440px] w-full items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+      <div
+        className={`flex ${heightClassName} w-full items-center justify-center rounded-2xl bg-slate-100 text-slate-400`}
+      >
         Loading map...
       </div>
     );
   }
 
   return (
-    <div className="relative z-0 h-[440px] w-full overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200">
+    <div
+      className={`relative z-0 ${heightClassName} w-full overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200`}
+    >
       <MapContainer
         center={center}
         zoom={zoom}
@@ -324,12 +423,15 @@ export default function MapComponent({
         {/* Viewport Bounds & Zoom Tracker */}
         <MapEventHandler
           onMapMove={onMapMove}
+          onViewChange={onViewChange}
           onBoundsChange={setCurrentBounds}
           onZoomChange={setCurrentZoom}
         />
 
         {/* Smooth Fly-To Controllers */}
         <MapFlyController targetCenter={selectedCenter} zoom={PLACE_ZOOM} />
+        <MapFitController points={fitPoints} />
+        <OpenPinController request={openPin} onReady={setReadyPin} />
 
         <MapFlyController targetCenter={selectedCityCenter} zoom={CITY_ZOOM} />
 
@@ -345,6 +447,16 @@ export default function MapComponent({
             place={place}
             onSelectPlace={onSelectPlace}
             addAction={addAction}
+            compact={compactPopups}
+            // Only the pin asked for gets the request, so the other pins do not render again; and only the
+            // current request, never one left from a click before
+            openRequest={
+              readyPin === openPin && readyPin?.placeId === place.id
+                ? readyPin
+                : null
+            }
+            onOpened={keepOpenedPin ? setKeptPinId : undefined}
+            onClosed={keepOpenedPin ? releasePin : undefined}
           />
         ))}
       </MapContainer>

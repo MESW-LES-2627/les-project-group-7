@@ -5,6 +5,16 @@ import { auth } from "@/lib/auth";
 import { toTripResponse } from "@/domain/trips/trip-response";
 import { toStopResponse } from "@/domain/itinerary/stop-response";
 import { listStops } from "@/lib/trip-stops";
+import {
+  formatDateOnly,
+  startOfTodayInTimeZone,
+} from "@/domain/trips/trip-days";
+import {
+  formatTripDateRange,
+  formatTripDuration,
+  tripStatus,
+} from "@/domain/trips/trip-labels";
+import TripStatusChip from "@/components/TripStatusChip";
 import DeleteTripDialog from "@/components/DeleteTripDialog";
 import EditTripDialog from "@/components/EditTripDialog";
 import SavedPlacesProvider from "@/components/SavedPlacesProvider";
@@ -27,7 +37,7 @@ export default async function TripPage({ params }: TripPageProps) {
     include: {
       days: true,
       itinerary: true,
-      city: { select: { name: true, country: true } },
+      city: { select: { name: true, country: true, timezone: true } },
     },
   });
   // A trip is always created with its itinerary; the check also narrows the optional relation.
@@ -35,6 +45,12 @@ export default async function TripPage({ params }: TripPageProps) {
   if (!record || !itinerary) notFound();
 
   const trip = toTripResponse({ ...record, itinerary });
+  // Same wording as the list of trips, with the status taken in the time zone of the city.
+  const status = tripStatus(
+    trip.startDate,
+    trip.endDate,
+    formatDateOnly(startOfTodayInTimeZone(new Date(), record.city.timezone))
+  );
 
   const [stops, cityPlaces] = await Promise.all([
     listStops(prisma, itinerary.id),
@@ -60,13 +76,17 @@ export default async function TripPage({ params }: TripPageProps) {
   ]);
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
+    <main className="px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">{trip.name}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="break-words text-2xl font-bold">{trip.name}</h1>
+            <TripStatusChip status={status} />
+          </div>
           <p className="mb-6 text-sm text-slate-600">
-            {record.city.name}, {record.city.country} · {trip.startDate} to{" "}
-            {trip.endDate}
+            {record.city.name}, {record.city.country} ·{" "}
+            {formatTripDateRange(trip.startDate, trip.endDate)} ·{" "}
+            {formatTripDuration(trip.days.length)}
           </p>
         </div>
 

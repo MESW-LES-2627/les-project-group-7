@@ -1,12 +1,11 @@
-import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Star, MapPin, Clock } from "lucide-react";
+import { Star, MapPin, Clock } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { getCategoryConfig } from "@/domain/catalog/categories";
 import { CategorySymbol } from "@/components/CategorySymbol";
-import { formatPriceLevel, isPriceLevel } from "@/domain/reviews/rating";
+import { isPriceLevel } from "@/domain/reviews/rating";
 import {
   formatAverageRating,
   formatReviewCount,
@@ -17,21 +16,46 @@ import type { PlaceItem } from "@/components/PlaceExplorer";
 import WriteReviewButton from "./WriteReviewButton";
 import SavedPlacesProvider from "@/components/SavedPlacesProvider";
 import SavePlaceButtons from "@/components/SavePlaceButtons";
-import { formatOpeningHours } from "@/domain/osm/opening-hours";
+import {
+  openingHoursGroups,
+  openingHoursRows,
+} from "@/domain/osm/opening-hours-rows";
 import ReviewActions from "@/components/ReviewActions";
+import { placeLocation } from "@/domain/catalog/place-location";
+import PageLinks from "@/components/PageLinks";
+import { pageView } from "@/domain/catalog/pages";
+import {
+  chosenStars,
+  starBreakdown,
+  starCounts,
+} from "@/domain/reviews/review-filter";
+import StarBreakdown from "@/components/StarBreakdown";
+import FilterLinks from "@/components/FilterLinks";
+import PlaceMap from "@/components/PlaceMap";
+import PriceText from "@/components/PriceText";
+import { formatDay } from "@/lib/format-date";
 
 export const dynamic = "force-dynamic";
 
 interface PlacePageProps {
   params: Promise<{ id: string }>;
+  /** `?page=2`: the page of the reviews (#187). */
+  searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }
+
+/** Reviews on each page of a place (#187). */
+const REVIEWS_PER_PAGE = 10;
 
 /**
  * Place page server component (US-B4-01, #29).
  * Renders catalog place details, rating summary, price level and reviews.
  */
-export default async function PlacePage({ params }: PlacePageProps) {
+export default async function PlacePage({
+  params,
+  searchParams,
+}: PlacePageProps) {
   const { id } = await params;
+  const query = (await searchParams) ?? {};
 
   const place = await prisma.place.findUnique({
     where: { id },
@@ -71,7 +95,6 @@ export default async function PlacePage({ params }: PlacePageProps) {
 
   const formattedRating = formatAverageRating(place.averageRating);
   const formattedCount = formatReviewCount(place.reviewCount);
-  const formattedPrice = formatPriceLevel(place.priceLevel);
 
   const placeItem: PlaceItem = {
     id: place.id,
@@ -89,110 +112,234 @@ export default async function PlacePage({ params }: PlacePageProps) {
     isVisited,
   };
 
-  // shortcut: all reviews of a place are loaded and sorted in memory; add pagination when a place passes ~100 reviews.
+  // shortcut: all reviews of a place are loaded and sorted in memory, then cut into pages of 10 (#187); ask the
+  // database for one page when a place passes ~100 reviews.
   // The review of the logged-in user comes first, then the others, newest first
   const orderedReviews = ownReviewsFirst(
     newestFirst(place.reviews),
     (rev) => session !== null && rev.userId === session.user.id
   );
+  // All reviews, or only the ones of the rating chosen in the address (#187)
+  const stars = starCounts(orderedReviews);
+  const chosen = chosenStars(query.stars, stars);
+  const listedReviews =
+    chosen === null
+      ? orderedReviews
+      : orderedReviews.filter((rev) => rev.rating === chosen);
+  // The hours read, a season of several rows under its own heading; the rules not read, apart
+  const hoursGroups = openingHoursGroups(place.openingHours);
+  const listedHours = openingHoursRows(place.openingHours).filter(
+    (row) => !row.when
+  );
+  const reviewPage = pageView(
+    listedReviews.length,
+    query.page,
+    REVIEWS_PER_PAGE
+  );
+  const pageReviews = listedReviews.slice(
+    reviewPage.skip,
+    reviewPage.skip + reviewPage.take
+  );
+  // The links land on the reviews, not on the top of the page; a rating keeps its pages, and choosing
+  // one goes back to page 1
+  const reviewsHref = (rating: number | null, page = 1) => {
+    const params = new URLSearchParams();
+    if (rating !== null) params.set("stars", String(rating));
+    if (page > 1) params.set("page", String(page));
+    const search = params.toString();
+    return `/places/${place.id}${search ? `?${search}` : ""}#reviews`;
+  };
+  // One review per person and place: who wrote one changes it with Edit, there is nothing to write (#187)
+  const hasOwnReview =
+    session !== null &&
+    place.reviews.some((rev) => rev.userId === session.user.id);
 
+  // Full width, like the header and the other pages; no "Back to places" link, the header and the
+  // browser take you back (#187)
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10">
+    <div className="px-4 py-8 sm:px-6 lg:px-8">
       <main className="space-y-8">
-        <div>
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to places
-          </Link>
-        </div>
+        {/* The place (up to 480 px), its map (the rest) and its opening hours side by side from 1024 px (a
+            laptop, also with a browser sidebar); on a phone and a tablet all one under the other (#187) */}
+        <section className="grid gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:grid-cols-[minmax(0,26rem)_minmax(14rem,1fr)_18rem] xl:grid-cols-[minmax(0,30rem)_minmax(18rem,1fr)_22rem]">
+          <div className="min-w-0 space-y-4">
+            {/* The badges right after the name (#187) */}
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+                {place.name}
+              </h1>
 
-        <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-              {place.name}
-            </h1>
+              <div className="flex items-center gap-2">
+                {isVisited && (
+                  <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                    Visited
+                  </span>
+                )}
 
-            <div className="flex items-center gap-2">
-              {isVisited && (
-                <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                  Visited
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${categoryConfig.bgColor} ${categoryConfig.textColor} ${categoryConfig.borderColor} border`}
+                >
+                  <CategorySymbol
+                    type={categoryConfig.iconType}
+                    className="h-3.5 w-3.5"
+                  />
+                  {categoryConfig.label}
                 </span>
-              )}
+              </div>
+            </div>
 
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${categoryConfig.bgColor} ${categoryConfig.textColor} ${categoryConfig.borderColor} border`}
-              >
-                <CategorySymbol
-                  type={categoryConfig.iconType}
-                  className="h-3.5 w-3.5"
-                />
-                {categoryConfig.label}
+            <div className="flex items-center gap-1.5 text-sm text-slate-600">
+              <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
+              <span>
+                {placeLocation(
+                  place.address,
+                  place.city.name,
+                  place.city.country
+                )}
               </span>
             </div>
-          </div>
 
-          <div className="flex items-center gap-1.5 text-sm text-slate-600">
-            <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
-            <span>
-              {place.address}, {place.city.name}, {place.city.country}
-            </span>
-          </div>
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <div className="flex items-center gap-1.5 font-medium text-slate-900">
+                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
 
-          <div className="flex flex-wrap items-center gap-4 text-sm">
-            <div className="flex items-center gap-1.5 font-medium text-slate-900">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                <span>{formattedRating}</span>
+                <span className="text-slate-400">•</span>
+                <span className="text-slate-600">{formattedCount}</span>
+              </div>
 
-              <span>{formattedRating}</span>
-              <span className="text-slate-400">•</span>
-              <span className="text-slate-600">{formattedCount}</span>
+              <span className="text-slate-300">|</span>
+
+              <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                <PriceText level={place.priceLevel} />
+              </span>
             </div>
 
-            <span className="text-slate-300">|</span>
+            <SavedPlacesProvider loggedIn={session !== null}>
+              <SavePlaceButtons
+                variant="full"
+                place={{
+                  id: place.id,
+                  name: place.name,
+                  category: place.category,
+                  address: place.address,
+                  averageRating: place.averageRating,
+                  reviewCount: place.reviewCount,
+                  priceLevel: place.priceLevel,
+                  city: { name: place.city.name, country: place.city.country },
+                }}
+              />
+            </SavedPlacesProvider>
 
-            <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-              {formattedPrice}
-            </span>
+            <p className="text-base text-slate-700">
+              {place.description ?? "No description yet."}
+            </p>
           </div>
 
-          <SavedPlacesProvider loggedIn={session !== null}>
-            <SavePlaceButtons
-              variant="full"
-              place={{
-                id: place.id,
-                name: place.name,
-                category: place.category,
-                address: place.address,
-                averageRating: place.averageRating,
-                reviewCount: place.reviewCount,
-                priceLevel: place.priceLevel,
-                city: { name: place.city.name, country: place.city.country },
-              }}
+          {/* Where the place is: from 1024 px it fills the space between the place and its hours, and grows
+              with the window, as tall as the card (#187) */}
+          <div>
+            <PlaceMap
+              name={place.name}
+              latitude={place.latitude}
+              longitude={place.longitude}
+              category={place.category}
             />
-          </SavedPlacesProvider>
-
-          <p className="text-base text-slate-700">
-            {place.description ?? "No description yet."}
-          </p>
-          <div className="flex items-start gap-2 text-sm text-slate-700">
-            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-            <div>
-              <p className="font-semibold">Opening hours</p>
-              <p className="mt-1 whitespace-pre-line">
-                {formatOpeningHours(place.openingHours)}
-              </p>
-            </div>
           </div>
+
+          <aside
+            aria-labelledby="hours-heading"
+            className="h-fit rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm"
+          >
+            <h2
+              id="hours-heading"
+              className="flex items-center gap-2 font-semibold text-slate-900"
+            >
+              <Clock className="h-4 w-4 shrink-0 text-slate-400" />
+              Opening hours
+            </h2>
+
+            {/* Nothing read: the hours are unknown, even when OpenStreetMap has a note */}
+            {hoursGroups.length === 0 && (
+              <p className="mt-2 text-slate-500">Hours unknown</p>
+            )}
+
+            {hoursGroups.map((group, groupIndex) => (
+              // Each period is a block of its own: a line above it, and its name as a small label
+              <div
+                key={groupIndex}
+                className={
+                  groupIndex === 0
+                    ? "hours-group mt-3"
+                    : "hours-group mt-3 border-t border-slate-200 pt-3"
+                }
+              >
+                {group.heading && (
+                  <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    {group.heading}
+                  </h3>
+                )}
+                <dl className="space-y-2">
+                  {group.rows.map((row, index) => (
+                    <div
+                      key={index}
+                      className="flex items-baseline justify-between gap-4"
+                    >
+                      <dt className="text-slate-600">{row.when}</dt>
+                      <dd className="text-right font-medium tabular-nums text-slate-900">
+                        {/* Each opening time on its own line, never broken in the middle */}
+                        {row.hours.map((time, i) => (
+                          <span
+                            key={`${time}-${i}`}
+                            className="block whitespace-nowrap"
+                          >
+                            {time}
+                          </span>
+                        ))}
+                        {row.note && (
+                          <span className="mt-0.5 block text-xs font-normal text-slate-500">
+                            {row.note}
+                          </span>
+                        )}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            ))}
+
+            {/* The rules not read yet, as they are, so nothing is lost */}
+            {listedHours.length > 0 && (
+              <div
+                className={
+                  hoursGroups.length > 0
+                    ? "mt-3 border-t border-slate-200 pt-3"
+                    : "mt-3"
+                }
+              >
+                <p className="text-xs text-slate-500">
+                  As listed on OpenStreetMap:
+                </p>
+                <ul className="mt-1 space-y-1 text-xs text-slate-700">
+                  {listedHours.map((row, index) => (
+                    <li key={index} className="break-words">
+                      {row.hours[0]}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </aside>
         </section>
 
         <section
+          id="reviews"
           aria-labelledby="reviews-heading"
           className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
         >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
+          {/* The bars of the stars on the left under the title, the button on the right (#187) */}
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="w-full max-w-sm">
               <h2
                 id="reviews-heading"
                 className="text-xl font-bold tracking-tight text-slate-900"
@@ -201,14 +348,35 @@ export default async function PlacePage({ params }: PlacePageProps) {
               </h2>
 
               <p className="text-xs text-slate-500">{formattedCount}</p>
+
+              {orderedReviews.length > 0 && (
+                <div className="mt-3">
+                  <StarBreakdown counts={starBreakdown(orderedReviews)} />
+                </div>
+              )}
             </div>
 
-            <WriteReviewButton
-              place={placeItem}
-              currentUsername={currentUsername}
-              isFirst={orderedReviews.length === 0}
-            />
+            {!hasOwnReview && (
+              <WriteReviewButton
+                place={placeItem}
+                currentUsername={currentUsername}
+                isFirst={orderedReviews.length === 0}
+              />
+            )}
           </div>
+
+          {/* The filter of the reviews, apart from the bars of the header (#187) */}
+          <FilterLinks
+            options={stars.map((entry) => ({
+              id: String(entry.stars),
+              name: `${entry.stars} ★`,
+              count: entry.count,
+            }))}
+            selectedId={chosen === null ? null : String(chosen)}
+            hrefFor={(id) => reviewsHref(id === null ? null : Number(id))}
+            label="Filter by stars"
+            allLabel="All reviews"
+          />
 
           {orderedReviews.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 p-8 text-center">
@@ -216,13 +384,13 @@ export default async function PlacePage({ params }: PlacePageProps) {
                 No reviews yet
               </p>
 
-              <p className="mt-1 text-xs text-slate-400">
+              <p className="mt-1 text-xs text-slate-600">
                 Be the first to share your experience with this place.
               </p>
             </div>
           ) : (
             <ol className="divide-y divide-slate-100">
-              {orderedReviews.map((rev) => {
+              {pageReviews.map((rev) => {
                 const author =
                   rev.user.displayUsername ?? rev.user.username ?? "Anonymous";
 
@@ -248,7 +416,7 @@ export default async function PlacePage({ params }: PlacePageProps) {
 
                         {hasPrice && (
                           <span className="inline-flex rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                            {formatPriceLevel(rev.priceLevel)}
+                            <PriceText level={rev.priceLevel} />
                           </span>
                         )}
                       </div>
@@ -256,9 +424,9 @@ export default async function PlacePage({ params }: PlacePageProps) {
                       <div className="flex items-center gap-3">
                         <time
                           dateTime={rev.createdAt.toISOString()}
-                          className="text-xs text-slate-400"
+                          className="text-xs text-slate-600"
                         >
-                          {rev.createdAt.toLocaleDateString("en-GB")}
+                          {formatDay(rev.createdAt)}
                         </time>
 
                         {isOwnReview && (
@@ -274,14 +442,24 @@ export default async function PlacePage({ params }: PlacePageProps) {
                       </div>
                     </div>
 
+                    {/* About 65 letters a line: a long review stays easy to read on a big screen (#187) */}
                     {hasText && (
-                      <p className="mt-2 text-sm text-slate-700">{rev.text}</p>
+                      <p className="mt-2 max-w-prose text-sm text-slate-700">
+                        {rev.text}
+                      </p>
                     )}
                   </li>
                 );
               })}
             </ol>
           )}
+
+          <PageLinks
+            view={reviewPage}
+            hrefFor={(page) => reviewsHref(chosen, page)}
+            noun="reviews"
+            label="Pages of the reviews"
+          />
         </section>
       </main>
     </div>

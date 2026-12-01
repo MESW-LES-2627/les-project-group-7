@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { clusterPlaces } from "./clustering";
+import { clusterKeeping, clusterPlaces } from "./clustering";
 import type { MapPlace } from "@/components/MapComponent";
 
 describe("clusterPlaces", () => {
@@ -98,5 +98,57 @@ describe("clusterPlaces", () => {
       ];
       expect(ids.sort()).toEqual(["p1", "p2", "p3"]);
     }
+  });
+});
+
+describe("clusterKeeping: the last opened pin stays a pin (#187)", () => {
+  const near = (id: string, lat: number, lon: number): MapPlace => ({
+    id,
+    name: id,
+    category: "MONUMENT",
+    priceLevel: null,
+    rating: null,
+    latitude: lat,
+    longitude: lon,
+  });
+  // Three places in the same cell at zoom 12, so they cluster
+  const a = near("a", 41.1458, -8.6146);
+  const b = near("b", 41.1459, -8.6147);
+  const c = near("c", 41.146, -8.6148);
+  const far = near("far", 48.85, 2.35);
+
+  it("clusters as before when no pin is kept", () => {
+    const result = clusterKeeping([a, b, c, far], [a, b, c, far], 12, null);
+    const before = clusterPlaces([a, b, c, far], 12);
+    expect(result.clusters).toEqual(before.clusters);
+    expect(result.singlePins.map((p) => p.id).sort()).toEqual(
+      before.singlePins.map((p) => p.id).sort()
+    );
+  });
+
+  it("gives the single pins sorted by id, so the kept pin does not move in the list when zooming", () => {
+    const z = near("z", 41.1458, -8.6146);
+    const m = near("m", 48.85, 2.35);
+    const result = clusterKeeping([z, m, far], [z, m, far, a], 16, "a");
+    expect(result.singlePins.map((p) => p.id)).toEqual(["a", "far", "m", "z"]);
+  });
+
+  it("keeps the kept place out of the cluster, as its own pin", () => {
+    const result = clusterKeeping([a, b, c], [a, b, c], 12, "b");
+    expect(result.singlePins.map((p) => p.id)).toEqual(["b"]);
+    expect(result.clusters).toHaveLength(1);
+    expect(result.clusters[0].count).toBe(2);
+    expect(result.clusters[0].places.map((p) => p.id)).toEqual(["a", "c"]);
+  });
+
+  it("still shows the kept place when the view moved away from it, so its popup stays open", () => {
+    const result = clusterKeeping([a, b], [a, b, far], 12, "far");
+    expect(result.singlePins.map((p) => p.id)).toContain("far");
+  });
+
+  it("forgets a kept place that is no longer on the map (another city, a filter)", () => {
+    const result = clusterKeeping([a, b], [a, b], 12, "gone");
+    expect(result.singlePins.map((p) => p.id)).not.toContain("gone");
+    expect(result.clusters[0].count).toBe(2);
   });
 });
