@@ -101,7 +101,8 @@ export default function PlaceDataTable({
                             {!place.isDiscovered ? (
                               <Link
                                 href={`/places/${place.id}`}
-                                className="hover:underline"
+                                // 24 px high at least, so it is easy to touch
+                                className="inline-block py-1 hover:underline"
                               >
                                 {place.name}
                               </Link>

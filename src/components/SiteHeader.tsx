@@ -26,7 +26,7 @@ export default async function SiteHeader() {
         <Link
           href="/"
           aria-label="DeTourist"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-600"
+          className="inline-flex min-h-6 min-w-6 items-center gap-2 text-sm font-semibold text-indigo-600"
         >
           <Compass className="h-4 w-4" />
           {/* The name only from sm up: on a 390 px phone the icon is enough and the bar fits one line. */}

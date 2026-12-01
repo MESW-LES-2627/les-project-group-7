@@ -23,7 +23,7 @@ export default function StarBreakdown({
               className={
                 count > 0
                   ? "flex items-center gap-2 text-xs text-slate-700"
-                  : "flex items-center gap-2 text-xs text-slate-400"
+                  : "flex items-center gap-2 text-xs text-slate-500"
               }
             >
               <span className="w-8 shrink-0 tabular-nums">{stars} ★</span>
