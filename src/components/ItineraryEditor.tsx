@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import ItinerarySettingsBox from "@/components/ItinerarySettingsBox";
 import MapWrapper from "@/components/MapWrapper";
 import NearbySuggestions, {
   NEARBY_TYPE_FILTER_ID,
@@ -55,7 +56,10 @@ import {
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
-import { isBudgetLevel } from "@/domain/itinerary/itinerary-settings";
+import {
+  isBudgetLevel,
+  type ItinerarySettings,
+} from "@/domain/itinerary/itinerary-settings";
 import { formatPriceLevel, isPriceLevel } from "@/domain/reviews/rating";
 
 interface ItineraryEditorProps {
@@ -65,6 +69,8 @@ interface ItineraryEditorProps {
   initialStops: EditorStop[];
   cityPlaces: PlaceItem[];
   budgetLevel: string | null;
+  dayStart?: string | null;
+  dayEnd?: string | null;
 }
 
 const SEARCH_INPUT_ID = "itinerary-place-search";
@@ -107,11 +113,19 @@ export default function ItineraryEditor({
   initialStops,
   cityPlaces,
   budgetLevel,
+  dayStart = null,
+  dayEnd = null,
 }: ItineraryEditorProps) {
   const router = useRouter();
   const [stops, setStops] = useState(initialStops);
   // A budget is only €, €€ or €€€ (US-E4-01); anything else counts as not set.
-  const tripBudget = isBudgetLevel(budgetLevel) ? budgetLevel : null;
+  const initialBudget = isBudgetLevel(budgetLevel) ? budgetLevel : null;
+  const [limits, setLimits] = useState<ItinerarySettings>({
+    budgetLevel: initialBudget,
+    dayStart,
+    dayEnd,
+  });
+  const tripBudget = limits.budgetLevel;
   const tripAverage = calculateTripAverage(
     stops.map((stop) => ({
       priceLevel: stop.place.priceLevel,
@@ -149,6 +163,10 @@ export default function ItineraryEditor({
   const center = mapCenter(stops.length > 0 ? stopMapPins(stops) : cityPlaces);
   const plannedCount = new Set(stops.map((stop) => stop.placeId)).size;
   const unsavedTimes = stops.filter((stop) => stop.id in timeDrafts);
+
+  useEffect(() => {
+    setLimits({ budgetLevel: initialBudget, dayStart, dayEnd });
+  }, [initialBudget, dayStart, dayEnd]);
 
   // The page reads the stops again when something else changes the trip (router.refresh): take them, and
   // forget the unsaved times of stops that are gone.
@@ -376,7 +394,7 @@ export default function ItineraryEditor({
           ) : (
             <>
               <CircleCheck aria-hidden className="h-4 w-4 text-emerald-600" />
-              All changes saved
+              All stops saved
             </>
           )}
         </p>
@@ -401,6 +419,12 @@ export default function ItineraryEditor({
       <p role="status" aria-live="polite" className="sr-only">
         {busy ? "Saving…" : status}
       </p>
+
+      <ItinerarySettingsBox
+        tripId={tripId}
+        settings={limits}
+        onSaved={setLimits}
+      />
 
       <section
         aria-label="Trip price summary"

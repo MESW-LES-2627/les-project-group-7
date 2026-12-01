@@ -3,7 +3,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
 import ItineraryEditor from "./ItineraryEditor";
@@ -123,6 +129,114 @@ const move = (label: string, name: string) =>
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 const chooseDay = (n: number) => userEvent.click(tab(new RegExp(`^Day ${n}`)));
 const openSearch = () => userEvent.click(tab("Search"));
+
+it("saves optional limits and clears them from the itinerary", async () => {
+  const saved = { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" };
+  const cleared = { budgetLevel: null, dayStart: null, dayEnd: null };
+  fetchMock
+    .mockResolvedValueOnce(json(saved))
+    .mockResolvedValueOnce(json(cleared));
+  render(<ItineraryEditor {...base} />);
+
+  await userEvent.click(screen.getByText("Limits", { exact: true }));
+  const budget = screen.getByRole("combobox", { name: "Budget level" });
+  const start = screen.getByLabelText("Day start");
+  const end = screen.getByLabelText("Day end");
+  const save = screen.getByRole("button", { name: "Save limits" });
+  const priceSummary = within(
+    screen.getByRole("region", { name: "Trip price summary" })
+  );
+
+  await userEvent.selectOptions(budget, "€€");
+  await userEvent.type(start, "09:00");
+  await userEvent.type(end, "20:00");
+  await userEvent.click(save);
+
+  expect(await priceSummary.findByText("€€")).toBeTruthy();
+  const [url, request] = fetchMock.mock.calls[0];
+  expect(url).toBe("/api/trips/t1/itinerary");
+  expect(request.method).toBe("PUT");
+  expect(JSON.parse(request.body)).toEqual(saved);
+
+  await userEvent.selectOptions(budget, "");
+  await userEvent.clear(start);
+  await userEvent.clear(end);
+  await userEvent.click(save);
+
+  expect(await priceSummary.findByText("Not set")).toBeTruthy();
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(cleared);
+});
+
+it.each([
+  {
+    start: "20:00",
+    errorField: "Day end",
+    message: "The end of the day has to be after its start",
+  },
+  {
+    start: "24:00",
+    errorField: "Day start",
+    message: "Use a time of the day like 09:30 (00:00 to 23:59)",
+  },
+])(
+  "refuses $start against the saved limits without sending a write",
+  async ({ start, errorField, message }) => {
+    render(
+      <ItineraryEditor
+        {...base}
+        budgetLevel="€"
+        dayStart="09:00"
+        dayEnd="20:00"
+      />
+    );
+    await userEvent.click(screen.getByText("Limits", { exact: true }));
+    const startInput = screen.getByLabelText<HTMLInputElement>("Day start");
+    expect(startInput.value).toBe("09:00");
+    expect(screen.getByLabelText<HTMLInputElement>("Day end").value).toBe(
+      "20:00"
+    );
+
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: "Budget level" }),
+      "€€€"
+    );
+    await userEvent.clear(startInput);
+    await userEvent.type(startInput, start);
+    await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
+
+    expect(screen.getByRole("alert").textContent).toBe(message);
+    expect(screen.getByLabelText(errorField).getAttribute("aria-invalid")).toBe(
+      "true"
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(
+      within(
+        screen.getByRole("region", { name: "Trip price summary" })
+      ).getByText("€", { exact: true })
+    ).toBeTruthy();
+  }
+);
+
+it("keeps a failed limits draft available to retry", async () => {
+  fetchMock
+    .mockResolvedValueOnce(json({ error: "Could not save" }, 503))
+    .mockResolvedValueOnce(
+      json({ budgetLevel: null, dayStart: "00:00", dayEnd: null })
+    );
+  render(<ItineraryEditor {...base} />);
+  await userEvent.click(screen.getByText("Limits", { exact: true }));
+  const start = screen.getByLabelText<HTMLInputElement>("Day start");
+  const save = screen.getByRole("button", { name: "Save limits" });
+  await userEvent.type(start, "00:00");
+
+  await userEvent.click(save);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/Try again/);
+  expect(start.value).toBe("00:00");
+
+  await userEvent.click(save);
+  expect(await screen.findByText("Limits saved.")).toBeTruthy();
+  expect(fetchMock.mock.calls[1][1].body).toBe(fetchMock.mock.calls[0][1].body);
+});
 
 describe("ItineraryEditor: the strip of days", () => {
   it("has one tab for each day, with the number of places, and Day 1 is chosen", () => {
@@ -257,7 +371,7 @@ describe("ItineraryEditor: the move buttons keep the focus and say why they do n
     });
 
     await waitFor(() =>
-      expect(screen.getByText(/All changes saved|was/i)).toBeTruthy()
+      expect(screen.getByText(/All stops saved|was/i)).toBeTruthy()
     );
     expect(document.activeElement).toBe(up);
   });

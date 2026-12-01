@@ -103,12 +103,15 @@ export default async function TripPage({ params }: TripPageProps) {
 
       <SavedPlacesProvider loggedIn>
         <ItineraryEditor
+          key={trip.id}
           tripId={trip.id}
           cityName={record.city.name}
           days={trip.days}
           initialStops={stops.map(toStopResponse)}
           cityPlaces={cityPlaces}
           budgetLevel={itinerary.budgetLevel}
+          dayStart={itinerary.dayStart}
+          dayEnd={itinerary.dayEnd}
         />
       </SavedPlacesProvider>
     </main>
