@@ -13,6 +13,15 @@ vi.mock("next/navigation", () => ({
 afterEach(() => cleanup());
 
 describe("Register page (#187, AC4)", () => {
+  it("has a main region and a level 1 heading, like the other pages", () => {
+    render(<RegisterPage />);
+
+    expect(screen.getByRole("main")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Create your account" })
+    ).toBeTruthy();
+  });
+
   it("links to the login page, as the login page links here", () => {
     render(<RegisterPage />);
 

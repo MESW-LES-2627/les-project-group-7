@@ -53,10 +53,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-10">
+    <main className="mx-auto max-w-md px-4 py-10">
       <Card>
         <CardHeader>
-          <CardTitle>Log in</CardTitle>
+          <CardTitle as="h1">Log in</CardTitle>
           <CardDescription>Use your username or your e-mail.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -103,6 +103,6 @@ export default function LoginPage() {
           </p>
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }

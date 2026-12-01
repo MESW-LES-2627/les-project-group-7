@@ -77,7 +77,8 @@ function moveMap(area: typeof EUROPE) {
   act(() => map.props!.onMapMove!(area));
 }
 
-const heading = () => screen.getByRole("heading", { level: 2 }).textContent;
+const heading = () =>
+  screen.getByRole("heading", { level: 2, name: /^Place ranking/ }).textContent;
 
 function openHome(places = PLACES) {
   return render(

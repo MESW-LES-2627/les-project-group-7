@@ -38,6 +38,15 @@ describe("Login page (#187)", () => {
     }
   });
 
+  it("has a main region and a level 1 heading, like the other pages", () => {
+    render(<LoginPage />);
+
+    expect(screen.getByRole("main")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Log in" })
+    ).toBeTruthy();
+  });
+
   it("does not mark the fields before anything went wrong", () => {
     render(<LoginPage />);
 

@@ -111,7 +111,7 @@ export default function MapExplorerCard({
           cities with the search, the categories with the filters */}
       <CardHeader className="pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle className="flex items-center gap-2 text-lg">
+          <CardTitle as="h2" className="flex items-center gap-2 text-lg">
             <MapPin className="h-5 w-5 text-rose-500" />
             Explore on the map
           </CardTitle>
