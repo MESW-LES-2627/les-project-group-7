@@ -166,8 +166,9 @@ Terms are defined in the [glossary](GLOSSARY.md).
 | SavedList                      | List                | name                                                                                         | owned by a User, contains bookmarked SavedPlaces                                          |
 | Trip                           | Trip                | name, startDate, endDate                                                                     | owned by a User, goes to a City, has Days and one Itinerary                               |
 | Day                            | Trip                | dayNumber, date                                                                              | part of a Trip, one per date between the start and end date                               |
-| Itinerary                      | Trip                | mode (MANUAL / GENERATED), budgetLevel (optional, €, €€ or €€€: target average price of the whole trip), dayStart and dayEnd (optional hour limits), /averageCostPoints | part of a Trip (exactly one, created empty with it), schedules ItineraryStops |
-| ItineraryStop                  | Trip                | visitTime (optional), position, /outsideOpeningHours, /travelTimeFromPreviousStop            | on a Day, visits a Place                                                                  |
+| Itinerary                      | Trip                | mode (MANUAL / GENERATED), budgetLevel (optional, €, €€ or €€€: target average price of the whole trip), dayStart and dayEnd (optional hour limits; when both are set, the end is after the start), /averageCostPoints | part of a Trip (exactly one, created empty with it), schedules ItineraryStops |
+| ItineraryStop                  | Trip                | visitTime (optional), position, /outsideOpeningHours, /outsideHourLimits, /travelTimeFromPreviousStop | on a Day, visits a Place                                                                  |
+| NearbySuggestion (value object) | Place              | /distance, /walkingTime                                                                      | suggests a Place near an ItineraryStop, to add to the day of that stop; calculated when asked, never stored |
 | Reminder (post-MVP)            | Reminder            | sentAt                                                                                       | reminds of an ItineraryStop; created when the visit time is near                          |
 | PublishedItinerary (post-MVP)  | Published itinerary | title, publishedAt                                                                           | published by a User, bookmarked by Users, has PublishedStops (a copy of an itinerary)     |
 | PublishedStop (post-MVP)       | Published itinerary | dayNumber, visitTime (optional), position                                                    | visits a Place                                                                            |
@@ -187,6 +188,12 @@ Design notes:
 - Days are part of the Trip and follow its date range. Deleting a Trip deletes its
   Days, Itinerary and stops. This is inside the aggregate, not a policy.
 - A published itinerary is a copy, so it survives the deletion of the original trip.
+- A nearby suggestion is a value object calculated when the planner asks for it: the places
+  of the catalog within 1 km of a stop (2 km when fewer than 3 are that near), best rated
+  first by the weighted rating of ADR-008, without the places already in the trip.
+- A stop can be outside the opening hours of its place and outside the hour limits of the
+  itinerary. Both only warn. A time right on a limit is inside, and a limit that is not set
+  never warns.
 - _Top-rated places_ is a read model (a query), not a class. `/averageRating`,
   `/reviewCount` and `/priceLevel` are derived from the reviews of the place (the
   price level is free when OpenStreetMap says there is no fee, and it stays free
@@ -218,8 +225,8 @@ Design notes:
 - **Source:** [component-diagram.puml](design/component-diagram.puml) (PlantUML)
 
 The component diagram is **the solution**: how the system is built to solve the problem
-described by the [domain model](#22-domain-model). Green components are built (end of
-Iteration 2), light green ones are partly built (the label says what), yellow ones are
+described by the [domain model](#22-domain-model). Green components are built (1 December,
+Iteration 3), light green ones are partly built (the label says what), yellow ones are
 MVP and not built yet, grey ones are Stretch: designed, not in the MVP.
 
 **How to read the diagram** (the same legend is inside the diagram):
@@ -239,11 +246,11 @@ MVP and not built yet, grey ones are Stretch: designed, not in the MVP.
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Web App (built)      | Browser UI for users and admins, including the map and the place page                                                                                                         | Backend REST API, Map tiles (external)                                  |
 | Identity (built)     | Users, authentication (Better Auth, see ADR-009), roles                                                                                                                                                 | Database                                                                |
-| Place Catalog (built) | The whole Place aggregate: places, the city buttons, import, opening hours, visited marker, rating recalculation, the top-rated list and saving the places found on the map (ADR-011) (live discovery of places and search outside the catalog are built but outside the committed MVP; suggestions and moderation are post-MVP) | Database, Places data source (external), Geocoding service (external) |
+| Place Catalog (built) | The whole Place aggregate: places, the city buttons, import, opening hours, visited marker and the list of visited places, rating recalculation, the top-rated list, the best places near a point and saving the places found on the map (ADR-011) (live discovery of places and search outside the catalog are built but outside the committed MVP; suggestions and moderation are post-MVP) | Database, Places data source (external), Geocoding service (external) |
 | Reviews (built) | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011) | Place Catalog |
-| Saved Places (partly built) | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks. Not yet: the page and the lists. Saving a place found on the map would go through Place Catalog (ADR-011) | Place Catalog |
-| Trip Planner (partly built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, and the stops with their visit times and their order. Not yet: the optional budget level and hour limits, travel-time estimates, and the opening-hours, hour-limit and budget warnings. A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
-| Itinerary Generator  | Builds a basic itinerary from top-rated places, type filters, distance, the budget average, the wishlist, the hour limits given for the generation and known opening hours.                           | Place Catalog, Saved Places                                             |
+| Saved Places (partly built) | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks, the My places page and the saved places panel of the trip planner. Not yet: the lists. Saving a place found on the map would go through Place Catalog (ADR-011) | Place Catalog |
+| Trip Planner (partly built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the API for the optional budget level and hour limits, the warning when the average price of the trip is above its budget, and the places near a stop. The opening-hours and hour-limit checks are written and tested in `src/domain` but not shown yet. Not yet: the form for the budget and the hour limits, and travel-time estimates. A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
+| Itinerary Generator  | Builds a basic itinerary from top-rated places, type filters, distance, the budget average, the wishlist, the hour limits given for the generation and known opening hours. A first algorithm is in `src/domain/itinerary/itinerary.ts`, not connected to the app yet. | Place Catalog, Saved Places                                             |
 | Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, and loads the demo users, places and sample reviews. They are run by hand and reuse the rules of `src/domain` | Database, Geocoding service (external), Place Catalog rules |
 | Publishing (Stretch) | Published itineraries, sharing, bookmarks                                                                                                                                    | Trip Planner                                                            |
 | Reminders (Stretch)  | Scheduler that sends visit reminders                                                                                                                                         | Trip Planner, Notification service (external)                           |

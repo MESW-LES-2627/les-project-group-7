@@ -16,8 +16,8 @@ skinparam package {
 }
 
 legend right
-  |<#DDF3DD> Built (end of Iteration 2) |
-  |<#F0F4C3> Partly built (end of Iteration 2), see the label |
+  |<#DDF3DD> Built (1 December, Iteration 3) |
+  |<#F0F4C3> Partly built (1 December, Iteration 3), see the label |
   |<#FFF8E1> MVP component, not built yet |
   |<#EEEEEE> Stretch (designed, not in the MVP) |
   |<#F8C9D8> External system |
@@ -39,11 +39,11 @@ package "Backend" as backend {
   interface "REST API" as api
 
   component "Identity\n(users, auth, roles)\nBetter Auth library" as identity <<built>>
-  component "Place Catalog\n(places, city and place search,\nfilters, opening hours, visited,\nrating, top-rated,\nplaces of the map: ADR-011)" as catalog <<built>>
+  component "Place Catalog\n(places, city and place search,\nfilters, opening hours, visited\nplaces, rating, top-rated,\nplaces near a point,\nplaces of the map: ADR-011)" as catalog <<built>>
   component "Reviews\n(post, edit, delete;\nprice level)" as reviews <<built>>
-  component "Saved Places\n(wishlist, bookmarks: API built;\npage and lists: not yet)" as saved <<partial>>
-  component "Trip Planner\n(built: trips create, list,\nedit, delete; days; itinerary\neditor; stops with visit times.\nNot yet: optional budget and\nhour limits, travel time, warnings)" as planner <<partial>>
-  component "Itinerary Generator\n(basic: rating, distance,\nbudget average, wishlist,\nhour limits given,\nopening hours)" as generator
+  component "Saved Places\n(wishlist, bookmarks: API,\npage and planner panel built;\nlists: not yet)" as saved <<partial>>
+  component "Trip Planner\n(built: trips create, list,\nedit, delete; days; itinerary\neditor; stops with visit times;\nbudget and hour limits (API);\nbudget warning; places nearby.\nRules only: opening-hours and\nhour-limit checks. Not yet:\nsettings form, travel time)" as planner <<partial>>
+  component "Itinerary Generator\n(basic: rating, distance,\nbudget average, wishlist,\nhour limits given,\nopening hours).\nA first algorithm is in\nthe code, not connected)" as generator
   component "Publishing\n(published itineraries,\nsharing, bookmarks)" as publishing #EEEEEE
   component "Reminders\n(scheduler)" as reminders #EEEEEE
 }
@@ -72,7 +72,7 @@ api - publishing
 
 reviews ..> catalog : mark place visited,\nrecalculate rating,\nsave a place of the map
 saved ..> catalog : places,\nsave a place of the map\n(later)
-planner ..> catalog : find places,\nopening hours,\nsave a place of the map
+planner ..> catalog : find places,\nopening hours,\nplaces nearby,\nsave a place of the map
 planner ..> generator : generate
 generator ..> catalog : candidates\n(top-rated,\nopening hours)
 generator ..> saved : wishlist places
