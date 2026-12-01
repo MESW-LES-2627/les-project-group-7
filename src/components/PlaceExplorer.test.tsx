@@ -8,7 +8,11 @@ import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
 import PlaceExplorer, { type PlaceItem } from "./PlaceExplorer";
 import type { MapWrapperProps } from "./MapWrapper";
-import { forgetExplore, recallExplore } from "@/lib/explore-memory";
+import {
+  forgetExplore,
+  recallExplore,
+  rememberExplore,
+} from "@/lib/explore-memory";
 
 // The real map needs a browser with a layout; this one keeps what the page gives it, so a test can move it
 const { map } = vi.hoisted(() => ({
@@ -350,5 +354,47 @@ describe("PlaceExplorer: how far down the page was (#187)", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(scrolled).not.toHaveBeenCalled();
+  });
+});
+
+describe("PlaceExplorer: Cards on a phone, where the table does not fit (#187)", () => {
+  const phone = (matches: boolean) =>
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockImplementation(() => ({
+        matches,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }))
+    );
+
+  /** Opens the home page as a person who has not been here (nothing remembered), or who chose a view. */
+  function reopen(chosen?: { viewMode: "table" | "grid" }) {
+    cleanup();
+    forgetExplore();
+    if (chosen) rememberExplore(chosen);
+    map.props = null;
+    openHome();
+  }
+
+  it("shows the cards, not the table, on a phone when the person has not chosen", () => {
+    phone(true);
+    reopen();
+
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("keeps the table on a wider screen", () => {
+    phone(false);
+    reopen();
+
+    expect(screen.getByRole("table")).toBeTruthy();
+  });
+
+  it("keeps the view the person chose, also on a phone", () => {
+    phone(true);
+    reopen({ viewMode: "table" });
+
+    expect(screen.getByRole("table")).toBeTruthy();
   });
 });

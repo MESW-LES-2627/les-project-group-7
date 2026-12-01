@@ -56,6 +56,12 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
   // Lets the focus effect find this dialog's own content, not another dialog in the page.
   const rootRef = React.useRef<HTMLDivElement>(null);
   const titleId = React.useId();
+  // The latest onOpenChange, so the effect below runs on `open` only: a parent that passes a new function on
+  // every render must not move this dialog to the top of the stack again.
+  const onOpenChangeRef = React.useRef(onOpenChange);
+  React.useEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  });
   const [hasTitle, setHasTitle] = React.useState(false);
 
   // Escape closes the dialog; Tab and Shift+Tab stay inside it.
@@ -64,7 +70,7 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
     openDialogs.push(rootRef);
     const onKeyDown = (event: KeyboardEvent) => {
       if (openDialogs[openDialogs.length - 1] !== rootRef) return;
-      if (event.key === "Escape") onOpenChange?.(false);
+      if (event.key === "Escape") onOpenChangeRef.current?.(false);
       if (event.key === "Tab") trapTab(event, rootRef.current);
     };
     document.addEventListener("keydown", onKeyDown);
@@ -72,7 +78,7 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
       document.removeEventListener("keydown", onKeyDown);
       openDialogs.splice(openDialogs.indexOf(rootRef), 1);
     };
-  }, [open, onOpenChange]);
+  }, [open]);
 
   // The page behind does not scroll while the dialog is open (#187).
   React.useEffect(() => {

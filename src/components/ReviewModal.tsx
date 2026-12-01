@@ -221,9 +221,15 @@ export default function ReviewModal({
         )}
 
         {/* Review Form: one review per user and place, so a user who reviewed it sees a notice. While the
-            reviews load it is not known yet, so neither shows (the list below says it is loading). */}
-        {currentUsername && isLoadingReviews ? null : currentUsername &&
-          hasReviewedPlace(reviews, currentUsername) ? (
+            reviews load it is not known yet, so a grey block holds the place of the form: the form does not jump in
+            (the list below says it is loading). */}
+        {currentUsername && isLoadingReviews ? (
+          <div
+            data-testid="review-form-skeleton"
+            aria-hidden="true"
+            className="mt-5 h-80 animate-pulse rounded-xl bg-slate-100"
+          />
+        ) : currentUsername && hasReviewedPlace(reviews, currentUsername) ? (
           <p className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
             {ALREADY_REVIEWED_MESSAGE}
           </p>

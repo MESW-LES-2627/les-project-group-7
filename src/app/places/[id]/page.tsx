@@ -33,6 +33,7 @@ import StarBreakdown from "@/components/StarBreakdown";
 import FilterLinks from "@/components/FilterLinks";
 import PlaceMap from "@/components/PlaceMap";
 import PriceText from "@/components/PriceText";
+import { formatDay } from "@/lib/format-date";
 
 export const dynamic = "force-dynamic";
 
@@ -425,7 +426,7 @@ export default async function PlacePage({
                           dateTime={rev.createdAt.toISOString()}
                           className="text-xs text-slate-600"
                         >
-                          {rev.createdAt.toLocaleDateString("en-GB")}
+                          {formatDay(rev.createdAt)}
                         </time>
 
                         {isOwnReview && (

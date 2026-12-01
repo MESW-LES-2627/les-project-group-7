@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { getCategoryConfig } from "@/domain/catalog/categories";
 import FilterLinks from "@/components/FilterLinks";
 import PageLinks from "@/components/PageLinks";
+import { formatDay } from "@/lib/format-date";
 import { placeLocation } from "@/domain/catalog/place-location";
 import {
   citiesWithVisits,
@@ -184,12 +185,7 @@ export default async function VisitedPage({
                     <span>
                       Visited on{" "}
                       <time dateTime={visit.visitedAt.toISOString()}>
-                        {visit.visitedAt.toLocaleDateString("en-GB", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                          timeZone: "UTC",
-                        })}
+                        {formatDay(visit.visitedAt)}
                       </time>
                     </span>
                   </div>

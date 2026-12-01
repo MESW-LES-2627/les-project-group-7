@@ -281,6 +281,8 @@ describe("ReviewModal: while the review is posted (#187, AC1)", () => {
 describe("ReviewModal: the list of reviews (#187, AC1, AC2, AC3)", () => {
   it("gives no count and no form while the reviews load, so it never says 0 or shows a form it may take away", () => {
     renderModal({ isLoadingReviews: true });
+    expect(screen.getByTestId("review-form-skeleton")).toBeTruthy();
+    expect(screen.queryByLabelText(/Review text/)).toBeNull();
 
     expect(screen.getByText("Recent reviews").textContent).toBe(
       "Recent reviews"

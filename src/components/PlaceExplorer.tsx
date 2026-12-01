@@ -96,6 +96,18 @@ export default function PlaceExplorer({
     remembered.viewMode ?? "table"
   );
 
+  // The table is 818 px wide: on a phone the rating and the buttons are off the screen, so the cards are
+  // the first view there. After the page is drawn (the server cannot know the width), and only when the
+  // person has not chosen a view (#187).
+  useEffect(() => {
+    if (
+      remembered.viewMode === undefined &&
+      window.matchMedia?.("(max-width: 639px)")?.matches
+    ) {
+      setViewMode("grid");
+    }
+  }, [remembered.viewMode]);
+
   useEffect(() => {
     rememberExplore({
       cityId: selectedCityId,
