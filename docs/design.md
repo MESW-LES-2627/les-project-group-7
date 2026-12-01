@@ -754,5 +754,239 @@ Before and after:
 
 ## 5. Existing design pattern instances
 
+Pattern instances found in the code at the end of Iteration 3 (1 Dec 2026). The patterns are the ones of the
+Design Patterns book (Gamma et al.). The code is written with functions and React components rather than
+classes, so a "class" of a pattern is a module, a function or a component here; the mapping tables name them.
+
+### 5.1. One check of the caller for every endpoint — Facade
+
+#### Problem in context
+
+Every endpoint that reads or changes the data of a person (trips, stops, itinerary settings, reviews, saved
+places, visits) has to answer the same three questions before it does anything: who is calling (the session
+cookie, read through Better Auth, ADR-009), whether the request may change data at all (a request that changes
+data must come from the site itself, US-A1-02 AC4), and what to answer when one of them fails (401 or 403 with a
+message the page can show). The three pieces live in different places: the authentication library, the access
+policy in the domain, and the Web `Response`. There are 17 handlers in 9 route files. If each handler asked the
+three pieces itself, the order of the checks, the status codes and the messages would be repeated 17 times, and a
+change to any of them would touch all of
+them, and a handler that skipped one check would open a hole that no other handler shows.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** Facade: one simple entry point in front of a subsystem that the clients would otherwise
+have to drive step by step. A handler calls `requireUser(request)` and gets either the user or the response to send
+back; it never touches the session API or the access policy. The facade does not add rules of its own: the rules
+stay in `decideAccess`, which is pure and tested without the authentication library.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Facade | [`requireUser`](../src/lib/guard.ts) in `src/lib/guard.ts` | Reads the session, asks the policy, builds the refusal. Returns a tagged result: `{ ok: true, user }` or `{ ok: false, response }`. |
+| Subsystem classes | `auth.api.getSession` ([`src/lib/auth.ts`](../src/lib/auth.ts)), [`decideAccess`](../src/domain/identity/access.ts), [`isAllowedOrigin`](../src/domain/identity/origin.ts), `Response.json` | The session comes only from the cookie, never from the body. The policy decides 403 (wrong origin on a request that changes data) before 401 (not logged in). |
+| Clients | The handlers of `src/app/api/` for trips, stops, itinerary, reviews, saved places and visits, e.g. [`src/app/api/trips/[id]/route.ts`](../src/app/api/trips/[id]/route.ts) | Each starts with `const guard = await requireUser(request); if (!guard.ok) return guard.response;` and uses `guard.user.id` as the owner. |
+
+**Illustration:**
+
+![Facade: requireUser](design/pattern-facade-guard.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ the origin rule is written once in the policy and every endpoint applies it; the user id always
+  comes from the same place, which is what the ownership checks of trips and reviews rely on. The route tests replace
+  one module (`vi.mock("@/lib/guard")`, in 8 test files) instead of the authentication library.
+- _Costs and limits:_ the pages that render on the server (`/trips`, `/trips/[id]`, `/my-places`, `/visited`) still
+  call `auth.api.getSession` directly, because they redirect to the login page instead of answering 401. So the
+  facade covers the API, not the whole app; a second function for pages (`requireUserOrRedirect`) would close that
+  gap. A handler can still forget to call the facade: nothing forces it.
+- _Alternative: Next.js middleware_ in front of `/api/*`. It would make forgetting impossible, but the middleware
+  cannot hand the user to the handler without reading the session a second time, it runs for public endpoints too
+  (places, OSM search) and needs a list of exceptions, and the 401 and 403 rules would move away from the handlers
+  that are tested with them. _Alternative: a wrapper_ `withUser(handler)` (a Decorator of the handler) gives the same
+  single entry point with less code per handler, at the cost of a less direct reading of each route; it is a
+  reasonable next step if more endpoints are added.
+
+### 5.2. Two layouts of the same ranking — Strategy
+
+#### Problem in context
+
+The ranking of a city's places (US-B3-01, ADR-005) can be read as a table (rank, category, price, rating, actions in
+columns) or as cards, and the person switches between them on the home page. Both layouts show the same page of
+the same filtered and ordered list, with the same actions (show on the map, write a review, save). The switch must
+keep the filters, the order and the page, so the list logic cannot live in either layout, and adding a third layout
+(for example a compact list for phones, which the responsive check #78 may ask for) should not touch the filtering
+or the paging.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** Strategy: a family of interchangeable algorithms (here, ways to lay out a page of places)
+behind one interface, chosen at run time by a context that owns the data. `PlaceExplorer` computes the page once
+(`listProps`) and passes the same object to whichever layout `viewMode` selects.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Context | [`PlaceExplorer`](../src/components/PlaceExplorer.tsx), state `viewMode: "table" \| "grid"` | Owns filtering, ordering and paging; renders `viewMode === "table" ? <PlaceDataTable {...listProps} /> : <PlaceGrid {...listProps} />`. |
+| Strategy (interface) | `PlaceDataTableProps` and `PlaceGridProps` | The same eight members: the page of places, the counts, and the callbacks `onPageChange`, `onSelectMapCenter`, `onOpenReview`. |
+| Concrete strategies | [`PlaceDataTable`](../src/components/PlaceDataTable.tsx), [`PlaceGrid`](../src/components/PlaceGrid.tsx) | Each lays out what it receives and calls back for every action; neither filters, sorts or fetches. |
+
+**Illustration:**
+
+![Strategy: ranking views](design/pattern-strategy-ranking-views.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ switching keeps the filters and the page for free, because the state never leaves the context; each
+  layout can be tested with a fixed page of places; a third layout is a new component with the same props and one
+  more value of `viewMode`.
+- _Costs and limits:_ the interface is written twice (`PlaceDataTableProps` and `PlaceGridProps` are identical
+  copies), so a new action has to be added to both by hand; a shared `RankingViewProps` type would make the contract
+  explicit and let the compiler check both. The pagination controls are also drawn by each layout, so they are
+  duplicated too (see section 6 for this kind of smell).
+- _Alternative: one component with a `layout` flag_ and `if`s inside: less files, but every change to one layout
+  would be made next to the other, and the two layouts have little markup in common (a `<table>` against a grid of
+  cards). _Alternative: CSS only_ (one markup restyled as cards): not workable here, because the table needs header
+  cells and the cards a different order of the same information.
+
+### 5.3. Every save button on a page shows the same saved state — Observer
+
+#### Problem in context
+
+A place can be saved to the wishlist or bookmarked (US-D1-01) from many places of the interface: each row of the
+ranking table, each card, the popup of each map pin and the place page; the My places page and the Saved tab of the
+planner list the saved places and can remove them. On the home page the same place often has two buttons on screen at
+once (its row and its open popup). They must agree: saving from the popup must change the row at once, a removal
+on My places must remove the entry from the list, and while a request is running both buttons must show that it is
+busy and refuse a second click. If each button kept its own state and asked the server itself, the page would make
+one request per button and the buttons would disagree after any change.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** Observer: one subject holds the state and notifies every dependent object when it
+changes, so the dependents do not know about each other. `SavedPlacesProvider` loads the saved places once per page,
+applies every change through a pure reducer, and publishes the result; each button or list subscribes with
+`useSavedPlaces()` and reads `isSaved` and `isPending`. React's context is the notification mechanism (a change
+of the published value re-renders the subscribers); the design decision is the single subject with its rules, not
+the mechanism.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Subject | [`SavedPlacesProvider`](../src/components/SavedPlacesProvider.tsx) | Holds `SavedPlacesState` (status, saved entries, pending changes, message). `toggle` and `reload` are the only ways to change it. |
+| State and its rules | [`savedPlacesReducer`](../src/domain/saved-places/saved-places.ts) in the domain | Pure: `change-started` applies the change at once (optimistic), `change-done` keeps it, `change-failed` undoes it and sets the message. |
+| attach / getState | `useSavedPlaces()` | A component subscribes by calling it; it returns null outside a provider, so a button renders nothing there. |
+| Concrete observers | [`SavePlaceButtons`](../src/components/SavePlaceButtons.tsx) (table, cards, map popup, place page), [`MyPlacesView`](../src/components/MyPlacesView.tsx), [`PlannerSavedPlaces`](../src/components/PlannerSavedPlaces.tsx) | Each reads the state it shows and calls `toggle`; none of them calls the API. |
+| notify | A new context value after each dispatch | Every subscriber re-renders with the same state. |
+
+**Illustration:**
+
+![Observer: saved places](design/pattern-observer-saved-places.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ one request per page instead of one per button; two buttons of the same place always agree, also
+  while a change is pending; a failed save is undone in every button at once and explained once; the rules are in a
+  pure reducer with unit tests.
+- _Costs and limits:_ every subscriber re-renders on every change, also the rows of other places; with a page of 20
+  rows this is not visible, with hundreds of pins it could be (splitting the context per place, or a store with
+  selectors, would then be needed). The state is per page: another tab does not see a change until it reloads.
+- _Alternative: each button fetches and keeps its own state:_ simple, but it is exactly the disagreement described
+  above, with one request per button. _Alternative: a global store library_ (Redux, Zustand): the same pattern
+  with selectors, at the cost of a new dependency for one list; not justified at this size.
+
 ## 6. Existing code smells and possible refactorings
+
+Smells found in the code at the end of Iteration 3 (1 Dec 2026), named after the catalogue of _Refactoring:
+Improving the Design of Existing Code_ (Fowler, 2nd edition). None of them breaks behaviour today; each one makes
+a change that the backlog already plans harder than it needs to be.
+
+### 6.1. Large Class (and Long Function): the itinerary editor
+
+**Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 933 lines.
+The component `ItineraryEditor` alone runs from line 103 to line 672 (about 570 lines) and makes 13 React hook calls.
+It owns, at the same time: the stops of every day and their order, the visit times being typed (`timeDrafts`),
+the add-a-place search, the tabs of the side panel (Search, Saved, Map, Nearby), the HTTP calls for adding, moving,
+timing and removing a stop with their error messages, the leave-the-page guard, and since #70 the trip price summary.
+`StopCard`, `TabStrip` and `TimeField` are in the same file.
+
+**Design consequences.** Several stories of Iteration 3 change this one file at the same time: the walking time
+between stops (#72), the stop warnings (#67), the settings box (#145), the UI pass of the trip pages (#186) and the
+suggestions panel (#64). That is Divergent Change at the level of a file, and in practice it produced merge
+conflicts (the Nearby button of #189 against the UI pass in the component, the price summary of #180 against the
+suggestions panel in its test file).
+Reading one behaviour means scrolling past the others, and the tests of the editor (`ItineraryEditor.test.tsx`)
+have to render the whole editor to check one of them.
+
+**Possible refactoring.** In small steps, each one green:
+1. _Extract Function_ for the HTTP calls into a hook, `useItineraryStops(tripId, initialStops)`, that returns the
+   stops and `add`, `move`, `setTime`, `remove`; the component keeps only what it shows.
+2. _Move Function_ / extract component for the trip price summary (`TripPriceSummary`) and the side panel
+   (`PlannerPanel` with its tabs), each with its own props.
+3. _Move_ `StopCard`, `TabStrip` and `TimeField` to their own files.
+The behaviour to keep is the one the existing component tests check (add, move, time, remove, the messages, the
+summary); they stay unchanged and must pass after each step. Risk: the editor's state is shared by the parts, so
+the extraction has to pass it down explicitly; doing it in one big step would collide with the open work on the
+same file, so each step should be merged on its own.
+
+**Implementation status.** Not started.
+
+### 6.2. Divergent Change: `rating.ts`
+
+**Location and evidence.** [`src/domain/reviews/rating.ts`](../src/domain/reviews/rating.ts) (210 lines) holds four
+unrelated groups of code:
+- the price levels and how they are shown: `PRICE_LEVELS`, `isPriceLevel`, `formatPriceLevel` (imported by nine
+  files of the interface);
+- the average rating and the ranking score of ADR-008: `calculateAverageRating`, `ratingScore`, `RATING_SCORE_M`,
+  `RATING_SCORE_C`;
+- the price level of a place from its reviews: `calculatePriceLevelMode`, `calculatePlacePriceLevel`,
+  `PAID_REVIEWS_TO_LEAVE_FREE`;
+- the cost of a trip: `COST_POINTS` and `calculateAverageCostPoints`, used only by `src/domain/itinerary/`
+  (`trip-average.ts` and the generator).
+
+**Design consequences.** The module changes for four different reasons: a new label for a price (UI), a new
+ranking formula (catalog), a new rule for the price of a place (reviews), and a new budget rule (trip planner).
+The trip planner depends on the reviews module only to know how many points "€€" is worth, which is the kind of
+dependency the coupling analysis of section 4 tries to avoid (the itinerary is a different subdomain from the
+reviews). The name also misleads: a reader looking for how a trip is costed does not look in `reviews/rating.ts`.
+
+**Possible refactoring.** _Move Function_, applied group by group:
+1. Move `PRICE_LEVELS`, `PriceLevel`, `isPriceLevel` and `formatPriceLevel` to `src/domain/catalog/price-level.ts`
+   (a place has a price level whether or not it has reviews).
+2. Move `COST_POINTS` and `calculateAverageCostPoints` to `src/domain/itinerary/cost-points.ts`.
+3. Leave the rating and the place price rules in `rating.ts`, importing the price level.
+Each move is mechanical (the compiler finds every importer) and the unit tests of each function move with it.
+Risk: low; the imports of about fifteen files change, so it is best done when few branches are open on them.
+
+**Implementation status.** Not started.
+
+### 6.3. Duplicated Code: saving a place found on the map
+
+**Location and evidence.** Two endpoints save a place that OpenStreetMap knows and the catalog does not:
+[`POST /api/reviews`](../src/app/api/reviews/route.ts) (when the place is reviewed for the first time) and
+[`POST /api/trips/[id]/stops`](../src/app/api/trips/[id]/stops/route.ts) (when it is added to a trip). Both look the
+place up by its OSM id and then call `place.create` with the same fields (`osmId`, `name`, `address`, `category`,
+coordinates, `priceLevel`, `osmPriceLevel`, `cityId`, `source: "LAZY_OSM"`). The copies have already drifted: the
+stops route validates the payload with `parseDiscoveredPlace` and uses the city of the trip; the reviews route checks
+each field inline, falls back to "Discovered Place" and to the coordinates of Porto, and always assigns the city Porto
+(creating it if it is missing).
+
+**Design consequences.** This is the case that scenario 2 (section 4.2) analysed: the wishlist of places found on
+the map (#171) would add a third copy, and every change to what a place stores (the ticket price of #190 adds
+`osmCharge`) has to be made in each copy. The drift is a real defect: a place in Paris reviewed from the map is saved
+in Porto.
+
+**Possible refactoring.** The decision is already recorded as ADR-011: _Extract Function_ for the shared steps
+(`saveDiscoveredPlace(db, discovered)`), with _Parameterize Function_ for the city (`cityRule`, the city of the trip
+or the nearest city), then _Substitute Algorithm_ in the reviews route so it validates with `parseDiscoveredPlace`
+like the stops route. The tests to keep are the route tests of both endpoints; a new test checks that a place
+reviewed outside Porto is saved in its own city.
+
+**Implementation status.** Planned in #171 (not started). A smaller instance of the same smell was fixed on
+1 Dec 2026: the budget levels (`€`, `€€`, `€€€`) were defined twice, in `itinerary-settings.ts` and in
+`trip-average.ts`, and could drift so that a level saved by the settings API would never warn; #193 removed the
+second copy and made `trip-average.ts` import the original, with a test that the trip average accepts every level
+the settings accept.
 

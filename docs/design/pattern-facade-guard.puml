@@ -1,0 +1,47 @@
+@startuml pattern-facade-guard
+title Facade: requireUser hides the session, the access policy and the HTTP refusal
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam class {
+  BackgroundColor #FFF8E1
+  BorderColor #666666
+  BackgroundColor<<Facade>> #DDF3DD
+}
+hide empty members
+
+package "Clients (9 route files, 17 handlers)" {
+  class "POST /api/reviews" as R1 <<route handler>>
+  class "PATCH /api/trips/[id]" as R2 <<route handler>>
+  class "POST /api/trips/[id]/stops" as R3 <<route handler>>
+  class "... 14 more" as R4 <<route handler>>
+}
+
+class guard <<Facade>> {
+  +requireUser(request): {ok: true, user} | {ok: false, response}
+}
+
+package "Subsystem" {
+  class "auth.api" as Auth <<Better Auth>> {
+    +getSession({headers})
+  }
+  class access <<domain policy>> {
+    +decideAccess({method, originHeader, siteUrl, loggedIn}): AccessDecision
+  }
+  class origin <<domain policy>> {
+    +isAllowedOrigin(originHeader, siteUrl)
+  }
+  class Response <<Web API>> {
+    +json(body, {status})
+  }
+}
+
+R1 ..> guard
+R2 ..> guard
+R3 ..> guard
+R4 ..> guard
+guard ..> Auth : reads the session cookie
+guard ..> access : asks who may call
+access ..> origin
+guard ..> Response : builds 401 / 403
+@enduml
