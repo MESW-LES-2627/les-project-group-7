@@ -42,12 +42,21 @@ function trapTab(event: KeyboardEvent, root: HTMLElement | null) {
   }
 }
 
+/** The id of the title of the dialog, so the dialog is named by it; null while the dialog has no title. */
+const TitleContext = React.createContext<{
+  titleId: string;
+  hasTitle: boolean;
+  setHasTitle: (has: boolean) => void;
+}>({ titleId: "", hasTitle: false, setHasTitle: () => {} });
+
 /** The open dialogs, the last opened on top: only that one answers the keys, so a dialog over another is not closed with it. */
 const openDialogs: React.RefObject<HTMLDivElement | null>[] = [];
 
 function Dialog({ open, onOpenChange, children }: DialogProps) {
   // Lets the focus effect find this dialog's own content, not another dialog in the page.
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const titleId = React.useId();
+  const [hasTitle, setHasTitle] = React.useState(false);
 
   // Escape closes the dialog; Tab and Shift+Tab stay inside it.
   React.useEffect(() => {
@@ -97,7 +106,9 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
         onClick={() => onOpenChange?.(false)}
         aria-hidden="true"
       />
-      {children}
+      <TitleContext.Provider value={{ titleId, hasTitle, setHasTitle }}>
+        {children}
+      </TitleContext.Provider>
     </div>
   );
 }
@@ -105,32 +116,38 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
 const DialogContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & { onClose?: () => void }
->(({ className, children, onClose, ...props }, ref) => (
-  <div
-    ref={ref}
-    className={cn(
-      // overscroll-contain: at its end the dialog does not pass the scroll on to the page (#187)
-      "relative z-50 max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-6 shadow-xl outline-none",
-      className
-    )}
-    role="dialog"
-    aria-modal="true"
-    // So the dialog itself can take the focus when it opens.
-    tabIndex={-1}
-    {...props}
-  >
-    {onClose && (
-      <button
-        onClick={onClose}
-        className="absolute right-4 top-4 cursor-pointer rounded-lg p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-        aria-label="Close"
-      >
-        <X className="h-4 w-4" />
-      </button>
-    )}
-    {children}
-  </div>
-));
+>(({ className, children, onClose, ...props }, ref) => {
+  const { titleId, hasTitle } = React.useContext(TitleContext);
+
+  return (
+    <div
+      ref={ref}
+      className={cn(
+        // overscroll-contain: at its end the dialog does not pass the scroll on to the page (#187)
+        "relative z-50 max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-6 shadow-xl outline-none",
+        className
+      )}
+      role="dialog"
+      aria-modal="true"
+      // Named by its title when it has one, so a screen reader says what the dialog is (#187).
+      aria-labelledby={hasTitle ? titleId : undefined}
+      // So the dialog itself can take the focus when it opens.
+      tabIndex={-1}
+      {...props}
+    >
+      {onClose && (
+        <button
+          onClick={onClose}
+          className="absolute right-3 top-3 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          aria-label="Close"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
+      {children}
+    </div>
+  );
+});
 DialogContent.displayName = "DialogContent";
 
 const DialogHeader = React.forwardRef<
@@ -148,13 +165,23 @@ DialogHeader.displayName = "DialogHeader";
 const DialogTitle = React.forwardRef<
   HTMLHeadingElement,
   React.HTMLAttributes<HTMLHeadingElement>
->(({ className, ...props }, ref) => (
-  <h3
-    ref={ref}
-    className={cn("text-xl font-bold text-slate-900", className)}
-    {...props}
-  />
-));
+>(({ className, ...props }, ref) => {
+  const { titleId, setHasTitle } = React.useContext(TitleContext);
+
+  React.useEffect(() => {
+    setHasTitle(true);
+    return () => setHasTitle(false);
+  }, [setHasTitle]);
+
+  return (
+    <h3
+      ref={ref}
+      id={titleId}
+      className={cn("text-xl font-bold text-slate-900", className)}
+      {...props}
+    />
+  );
+});
 DialogTitle.displayName = "DialogTitle";
 
 const DialogDescription = React.forwardRef<

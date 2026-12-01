@@ -68,6 +68,46 @@ describe("Dialog focus trap", () => {
     expect(outerClosed).not.toHaveBeenCalled();
   });
 
+  it("is named by its title, so a screen reader says what the dialog is", () => {
+    render(<Open />);
+
+    expect(screen.getByRole("dialog", { name: "Title" })).toBeTruthy();
+  });
+
+  it("two dialogs open at once each keep their own name", async () => {
+    render(
+      <>
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>First</DialogTitle>
+          </DialogContent>
+        </Dialog>
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Second</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+
+    expect(screen.getByRole("dialog", { name: "First" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Second" })).toBeTruthy();
+  });
+
+  it("has no name of its own when it has no title (no pointer to nothing)", () => {
+    render(
+      <Dialog open>
+        <DialogContent>
+          <button>Only</button>
+        </DialogContent>
+      </Dialog>
+    );
+
+    expect(
+      screen.getByRole("dialog").getAttribute("aria-labelledby")
+    ).toBeNull();
+  });
+
   it("Shift+Tab from the first control goes to the last", async () => {
     render(<Open />);
     screen.getByRole("button", { name: "First" }).focus();
