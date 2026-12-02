@@ -13,13 +13,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { deleteTrip } from "@/lib/delete-trip";
+import { revalidateMyTrips } from "@/app/trips/actions";
 
 interface DeleteTripDialogProps {
   tripId: string;
   tripName: string;
 }
 
-/** A button that asks for confirmation, then deletes the trip and goes back to the home page (US-E3-01). */
+/** A button that asks for confirmation, then deletes the trip and goes back to My trips (US-E3-01). */
 export default function DeleteTripDialog({
   tripId,
   tripName,
@@ -36,7 +37,7 @@ export default function DeleteTripDialog({
   }
 
   // Escape, the backdrop, the X and "Keep trip" close it the same way, but not while the request
-  // is in flight: closing then would still end on the home page.
+  // is in flight: closing then would still end on My trips.
   function handleClose() {
     if (deleting) {
       return;
@@ -61,7 +62,9 @@ export default function DeleteTripDialog({
 
     if (result.ok) {
       // The button stays disabled so a double click cannot send a second request.
-      router.push("/");
+      // Back to My trips, as leaving the itinerary does, with the router's copy of the list cleared.
+      await revalidateMyTrips().catch(() => {});
+      router.push("/trips");
       router.refresh();
       return;
     }

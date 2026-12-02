@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,14 @@ export default function EditTripDialog({
   const [errors, setErrors] = useState<TripErrors>({});
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // A refused form puts the focus on its first field with an error, so a keyboard user lands on what to fix.
+  useEffect(() => {
+    formRef.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?.focus();
+  }, [errors]);
 
   function handleOpen() {
     setValues(initial);
@@ -179,6 +187,7 @@ export default function EditTripDialog({
               </DialogHeader>
 
               <form
+                ref={formRef}
                 onSubmit={handleSubmit}
                 noValidate
                 className="mt-5 space-y-4"
