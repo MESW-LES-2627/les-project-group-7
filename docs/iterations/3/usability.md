@@ -38,4 +38,6 @@ the demo: the teammate's rows go below them. Nothing was checked in a browser.
 
 | #   | Page / control | Step of the scenario | What got in the way | Which AC of #185 | Found by | Status | Fix or decision |
 | --- | -------------- | -------------------- | ------------------- | ---------------- | -------- | ------ | --------------- |
-|     |                |                      |                     |                  |          | Open   |                 |
+| 20  | Itinerary editor, error banner (for example adding a place that is already in the trip) | 6 | In dark mode the banner is a light pink box on a dark page, so it looks like a different style from the rest. | AC4 | Gonçalo (walk-through) | Open | |
+
+Walk-through of the trip pages on 2 Dec 2026 (My trips, create, edit and delete a trip, the itinerary editor with its tabs, Nearby and the visit times), with the mouse and then with the keyboard only. Row 20 is the only problem found: the keyboard walk-through found nothing else.
