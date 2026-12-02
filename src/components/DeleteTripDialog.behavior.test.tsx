@@ -53,4 +53,15 @@ describe("DeleteTripDialog", () => {
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/trips"));
   });
+
+  it("closes with Cancel, the same word as the other dialogs", async () => {
+    const user = userEvent.setup();
+    render(<DeleteTripDialog tripId="t1" tripName="Weekend in Porto" />);
+    await user.click(screen.getByRole("button", { name: "Delete trip" }));
+
+    expect(screen.queryByRole("button", { name: "Keep trip" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });

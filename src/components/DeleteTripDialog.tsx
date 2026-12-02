@@ -36,7 +36,7 @@ export default function DeleteTripDialog({
     setOpen(true);
   }
 
-  // Escape, the backdrop, the X and "Keep trip" close it the same way, but not while the request
+  // Escape, the backdrop, the X and "Cancel" close it the same way, but not while the request
   // is in flight: closing then would still end on My trips.
   function handleClose() {
     if (deleting) {
@@ -97,20 +97,20 @@ export default function DeleteTripDialog({
           </DialogHeader>
 
           {message && (
-            <p role="alert" className="mt-4 text-sm text-red-600">
+            <p role="alert" className="mt-4 text-sm text-rose-700">
               {message}
             </p>
           )}
 
           <DialogFooter className="mt-5 flex-col-reverse gap-2 sm:flex-row">
-            {/* The safe choice has the focus when the dialog opens. */}
+            {/* Cancel, as in the other dialogs; the safe choice has the focus when the dialog opens. */}
             <Button
               autoFocus
               variant="outline"
               onClick={handleClose}
               disabled={deleting}
             >
-              Keep trip
+              Cancel
             </Button>
 
             <Button variant="destructive" onClick={confirm} disabled={deleting}>

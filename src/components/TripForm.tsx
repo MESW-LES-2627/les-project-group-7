@@ -78,7 +78,7 @@ export default function TripForm({
       className="space-y-4"
     >
       {message && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-rose-700">
           {message}
         </p>
       )}
@@ -176,7 +176,7 @@ function fillEndDate(event: React.ChangeEvent<HTMLInputElement>) {
 
 function FieldError({ id, text }: { id: string; text?: string }) {
   return text ? (
-    <p id={id} role="alert" className="text-sm text-red-600">
+    <p id={id} role="alert" className="text-sm text-rose-700">
       {text}
     </p>
   ) : null;

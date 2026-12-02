@@ -80,7 +80,7 @@ export default function EditTripDialog({
       // The router keeps the "My trips" it showed: clear that copy so the list shows the new name.
       await revalidateMyTrips().catch(() => {});
       router.refresh();
-      // `sending` stays true until the dialog is closed, so a second click cannot send it again.
+      // The dialog closes with the result, so a second click has nothing to press.
       setOpen(false);
       setSending(false);
       return;
@@ -141,7 +141,7 @@ export default function EditTripDialog({
               <RemovalList days={removal} />
 
               {message && (
-                <p role="alert" className="mt-4 text-sm text-red-600">
+                <p role="alert" className="mt-4 text-sm text-rose-700">
                   {message}
                 </p>
               )}
@@ -193,7 +193,7 @@ export default function EditTripDialog({
                 className="mt-5 space-y-4"
               >
                 {message && (
-                  <p role="alert" className="text-sm text-red-600">
+                  <p role="alert" className="text-sm text-rose-700">
                     {message}
                   </p>
                 )}
@@ -293,7 +293,7 @@ function Field({
       <Label htmlFor={id}>{label}</Label>
       {children}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-red-600">
+        <p id={`${id}-error`} role="alert" className="text-sm text-rose-700">
           {error}
         </p>
       )}
