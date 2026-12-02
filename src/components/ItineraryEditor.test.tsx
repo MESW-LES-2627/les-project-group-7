@@ -995,3 +995,93 @@ describe("removing a stop asks first (#186)", () => {
     );
   });
 });
+
+describe("after a refused change (#186, review)", () => {
+  const refuse = () =>
+    fetchMock.mockImplementation(async () => json({ error: "x" }, 500));
+
+  it("says Leave anyway instead of Done while the last change is not saved", async () => {
+    refuse();
+    render(<ItineraryEditor {...base} />);
+
+    await removeStop("Place A");
+
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Leave anyway" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+  });
+
+  it("forgets the error when another day is chosen", async () => {
+    refuse();
+    render(<ItineraryEditor {...base} />);
+    await removeStop("Place A");
+    await screen.findByRole("alert");
+
+    await chooseDay(2);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+  });
+
+  it("forgets the error when another place finder is chosen", async () => {
+    refuse();
+    render(<ItineraryEditor {...base} />);
+    await removeStop("Place A");
+    await screen.findByRole("alert");
+
+    await openSearch();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("gives the focus back to the trash button when the confirmed removal is refused", async () => {
+    refuse();
+    render(<ItineraryEditor {...base} />);
+
+    await removeStop("Place A");
+
+    await screen.findByRole("alert");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Remove Place A" })
+      )
+    );
+  });
+});
+
+describe("the question before a removal closes (#186, review)", () => {
+  it("closes with Escape and the focus goes back to the trash button", async () => {
+    render(<ItineraryEditor {...base} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(
+      screen.queryByRole("button", { name: "Confirm remove Place A" })
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
+  });
+
+  it("closes when another change starts, so it cannot be answered later by mistake", async () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    render(<ItineraryEditor {...base} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
+
+    await userEvent.type(
+      screen.getByLabelText("Visit time of Place B"),
+      "1030{Enter}"
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Confirm remove Place A" })
+      ).toBeNull()
+    );
+  });
+});

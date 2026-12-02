@@ -262,6 +262,7 @@ export default function ItineraryEditor({
   }
 
   function openNearby(stop: EditorStop) {
+    setError(null);
     setNearbyStopId(stop.id);
     setFinder("nearby");
     setFocusTarget(NEARBY_TYPE_FILTER_ID);
@@ -292,6 +293,7 @@ export default function ItineraryEditor({
 
   // "Add a place" in a day: the search opens in the panel next to the plan, with the focus in its box.
   function openSearch() {
+    setError(null);
     setFinder("search");
     setFocusTarget(SEARCH_INPUT_ID);
   }
@@ -401,7 +403,7 @@ export default function ItineraryEditor({
           onMouseDown={(event) => event.preventDefault()}
           disabled={busy || leaving}
         >
-          Done
+          {error ? "Leave anyway" : "Done"}
         </Button>
       </div>
 
@@ -458,7 +460,10 @@ export default function ItineraryEditor({
             label="Days of the trip"
             idPrefix="day"
             value={activeDayId}
-            onChange={setTargetDayId}
+            onChange={(id) => {
+              setError(null);
+              setTargetDayId(id);
+            }}
             className="flex flex-wrap gap-1.5"
             tabs={days.map((day) => {
               const count = byDay.get(day.id)?.length ?? 0;
@@ -568,7 +573,10 @@ export default function ItineraryEditor({
             label="Where to find places"
             idPrefix="finder"
             value={shownFinder}
-            onChange={(id) => setFinder(id as FinderTab)}
+            onChange={(id) => {
+              setError(null);
+              setFinder(id as FinderTab);
+            }}
             className="flex gap-1.5"
             tabs={finderTabs}
           />
@@ -792,15 +800,19 @@ function StopCard({
   const removeId = `remove-${stop.id}`;
   // Removing asks first: a stray click must not delete a stop, and there is no undo.
   const [confirming, setConfirming] = useState(false);
-  const cancelled = useRef(false);
+  const returnFocus = useRef(false);
 
-  // Cancel gives the focus back to the trash button the person pressed.
+  // The question goes away with Cancel, Escape, or another change starting, and the focus goes back to the
+  // trash button once it is enabled again (a refused removal keeps the stop, a removal that worked has none).
   useEffect(() => {
-    if (!confirming && cancelled.current) {
-      cancelled.current = false;
+    if (busy) setConfirming(false);
+  }, [busy]);
+  useEffect(() => {
+    if (!confirming && !busy && returnFocus.current) {
+      returnFocus.current = false;
       document.getElementById(removeId)?.focus();
     }
-  }, [confirming, removeId]);
+  }, [confirming, busy, removeId]);
 
   return (
     <li className="flex gap-3 border-b border-slate-100 py-3.5 last:border-b-0">
@@ -899,7 +911,15 @@ function StopCard({
             })}
           </div>
 
-          <div className="flex items-center gap-0.5">
+          <div
+            className="flex items-center gap-0.5"
+            onKeyDown={(event) => {
+              if (confirming && event.key === "Escape") {
+                returnFocus.current = true;
+                setConfirming(false);
+              }
+            }}
+          >
             <Button
               variant="ghost"
               size="sm"
@@ -920,7 +940,7 @@ function StopCard({
                   className="h-7 px-2 text-xs [@media(pointer:coarse)]:h-11"
                   aria-label={`Cancel remove ${stop.place.name}`}
                   onClick={() => {
-                    cancelled.current = true;
+                    returnFocus.current = true;
                     setConfirming(false);
                   }}
                 >
@@ -933,6 +953,7 @@ function StopCard({
                   aria-label={`Confirm remove ${stop.place.name}`}
                   disabled={busy}
                   onClick={() => {
+                    returnFocus.current = true;
                     setConfirming(false);
                     onRemove();
                   }}
