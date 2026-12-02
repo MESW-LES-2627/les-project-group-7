@@ -5,6 +5,14 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { createTrip } from "@/lib/create-trip";
 import { revalidateMyTrips } from "@/app/trips/actions";
 import type { TripErrors } from "@/domain/trips/trip-validation";
@@ -30,6 +38,10 @@ export default function TripForm({
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  // The calendar and the list are not native fields: their values are kept here and sent as hidden inputs.
+  const [cityId, setCityId] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   // A refused form puts the focus on its first field with an error, so a keyboard user lands on what to fix.
   useEffect(() => {
@@ -98,32 +110,40 @@ export default function TripForm({
 
       <div className="space-y-1">
         <Label htmlFor="cityId">City</Label>
-        <select
-          id="cityId"
-          name="cityId"
-          defaultValue=""
-          aria-invalid={!!errors.cityId}
-          aria-describedby={errors.cityId ? "cityId-error" : undefined}
-          className="shadow-xs flex h-9 w-full rounded-xl border border-slate-200 bg-white px-3 py-1 text-sm text-slate-800 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-indigo-500"
-        >
-          <option value="">Choose a city</option>
-          {cities.map((city) => (
-            <option key={city.id} value={city.id}>
-              {city.name}, {city.country}
-            </option>
-          ))}
-        </select>
+        <Select value={cityId} onValueChange={setCityId}>
+          <SelectTrigger
+            id="cityId"
+            aria-invalid={!!errors.cityId}
+            aria-describedby={errors.cityId ? "cityId-error" : undefined}
+          >
+            <SelectValue placeholder="Choose a city" />
+          </SelectTrigger>
+          <SelectContent>
+            {cities.map((city) => (
+              <SelectItem key={city.id} value={city.id}>
+                {city.name}, {city.country}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <input type="hidden" name="cityId" value={cityId} />
         <FieldError id="cityId-error" text={errors.cityId} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1">
-          <Label htmlFor="startDate">Start date</Label>
-          <Input
+          <Label id="startDate-label" htmlFor="startDate">
+            Start date
+          </Label>
+          <DatePicker
             id="startDate"
             name="startDate"
-            type="date"
-            onChange={fillEndDate}
+            value={startDate}
+            onChange={(next) => {
+              setStartDate(next);
+              // A new start date fills an empty end date, or one before it: a one-day trip needs a single pick.
+              if (!endDate || endDate < next) setEndDate(next);
+            }}
             aria-invalid={!!errors.startDate}
             aria-describedby={errors.startDate ? "startDate-error" : undefined}
           />
@@ -131,11 +151,14 @@ export default function TripForm({
         </div>
 
         <div className="space-y-1">
-          <Label htmlFor="endDate">End date</Label>
-          <Input
+          <Label id="endDate-label" htmlFor="endDate">
+            End date
+          </Label>
+          <DatePicker
             id="endDate"
             name="endDate"
-            type="date"
+            value={endDate}
+            onChange={setEndDate}
             aria-invalid={!!errors.endDate}
             aria-describedby={errors.endDate ? "endDate-error" : undefined}
           />
@@ -160,18 +183,6 @@ export default function TripForm({
       </div>
     </form>
   );
-}
-
-// A new start date fills an empty end date, or one before it: a one-day trip needs a single pick.
-function fillEndDate(event: React.ChangeEvent<HTMLInputElement>) {
-  const start = event.currentTarget;
-  const end = start.form?.elements.namedItem("endDate");
-  if (
-    end instanceof HTMLInputElement &&
-    (!end.value || end.value < start.value)
-  ) {
-    end.value = start.value;
-  }
 }
 
 function FieldError({ id, text }: { id: string; text?: string }) {

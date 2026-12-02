@@ -12,6 +12,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
+import "@/test-support/dom";
+import { chooseOption } from "@/test-support/select";
 import ItineraryEditor from "./ItineraryEditor";
 import type {
   EditorDay,
@@ -866,11 +868,13 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
   it("starts with All types when Nearby is opened for another stop", async () => {
     render(<ItineraryEditor {...props} />);
     await openNearby("Place A");
-    await userEvent.selectOptions(screen.getByLabelText("Type"), "CAFE");
+    await chooseOption("Type", "Cafe");
 
     await openNearby("Place B");
 
-    expect((screen.getByLabelText("Type") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByRole("combobox", { name: "Type" }).textContent).toBe(
+      "All types"
+    );
   });
 
   it("cannot add a second time while the first add is saving", async () => {

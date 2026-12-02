@@ -12,6 +12,13 @@ import type { BoundingBox, MapPlace } from "./MapComponent";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import CitySelector, { type CityOption } from "./CitySelector";
 import PlaceSearchAutocomplete from "./PlaceSearchAutocomplete";
@@ -29,6 +36,9 @@ import {
 } from "@/domain/catalog/filters";
 import type { PlaceCategory } from "@prisma/client";
 import { EXPLORE_MAP_ID } from "@/lib/show-map";
+
+/** The value of "Any" in the filters: a list item cannot have an empty value. */
+const ANY = "any";
 import type { OpenPinRequest } from "@/lib/open-pin";
 
 export interface CategoryOption {
@@ -178,26 +188,32 @@ export default function MapExplorerCard({
                 >
                   Price
                 </Label>
-                <select
-                  id="price-level-filter"
-                  aria-label="Price level"
-                  value={filters.priceLevel ?? ""}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                <Select
+                  value={filters.priceLevel ?? ANY}
+                  onValueChange={(val) =>
                     onFiltersChange({
                       ...filters,
                       priceLevel: isPriceLevel(val) ? val : null,
-                    });
-                  }}
-                  className="shadow-xs h-7 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    })
+                  }
                 >
-                  <option value="">Any</option>
-                  {PRICE_LEVELS.map((level) => (
-                    <option key={level} value={level}>
-                      {formatPriceLevel(level)}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    id="price-level-filter"
+                    aria-label="Price level"
+                    size="sm"
+                    className="w-auto"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ANY}>Any</SelectItem>
+                    {PRICE_LEVELS.map((level) => (
+                      <SelectItem key={level} value={level}>
+                        {formatPriceLevel(level)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="flex items-center gap-1.5">
@@ -207,24 +223,32 @@ export default function MapExplorerCard({
                 >
                   Rating
                 </Label>
-                <select
-                  id="min-rating-filter"
-                  aria-label="Minimum rating"
-                  value={filters.minRating ?? ""}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                <Select
+                  value={
+                    filters.minRating === null ? ANY : String(filters.minRating)
+                  }
+                  onValueChange={(val) =>
                     onFiltersChange({
                       ...filters,
-                      minRating: val ? Number(val) : null,
-                    });
-                  }}
-                  className="shadow-xs h-7 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      minRating: val === ANY ? null : Number(val),
+                    })
+                  }
                 >
-                  <option value="">Any</option>
-                  <option value="3">3+</option>
-                  <option value="4">4+</option>
-                  <option value="4.5">4.5+</option>
-                </select>
+                  <SelectTrigger
+                    id="min-rating-filter"
+                    aria-label="Minimum rating"
+                    size="sm"
+                    className="w-auto"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ANY}>Any</SelectItem>
+                    <SelectItem value="3">3+</SelectItem>
+                    <SelectItem value="4">4+</SelectItem>
+                    <SelectItem value="4.5">4.5+</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               {hasPlaceFilters(filters) && (

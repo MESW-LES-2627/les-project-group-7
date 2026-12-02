@@ -6,6 +6,7 @@ import { Pencil, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -227,11 +228,13 @@ export default function EditTripDialog({
                     label="Start date"
                     error={errors.startDate}
                   >
-                    <Input
+                    <DatePicker
                       id="startDate"
                       name="startDate"
-                      type="date"
-                      defaultValue={values.startDate}
+                      value={values.startDate}
+                      onChange={(startDate) =>
+                        setValues((current) => ({ ...current, startDate }))
+                      }
                       aria-invalid={!!errors.startDate}
                       aria-describedby={
                         errors.startDate ? "startDate-error" : undefined
@@ -240,11 +243,13 @@ export default function EditTripDialog({
                   </Field>
 
                   <Field id="endDate" label="End date" error={errors.endDate}>
-                    <Input
+                    <DatePicker
                       id="endDate"
                       name="endDate"
-                      type="date"
-                      defaultValue={values.endDate}
+                      value={values.endDate}
+                      onChange={(endDate) =>
+                        setValues((current) => ({ ...current, endDate }))
+                      }
                       aria-invalid={!!errors.endDate}
                       aria-describedby={
                         errors.endDate ? "endDate-error" : undefined
@@ -302,7 +307,9 @@ function Field({
 }) {
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{label}</Label>
+      <Label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </Label>
       {children}
       {error && (
         <p id={`${id}-error`} role="alert" className="text-sm text-rose-700">
