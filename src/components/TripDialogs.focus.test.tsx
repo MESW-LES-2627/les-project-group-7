@@ -68,4 +68,28 @@ describe("a trip form that the server refuses", () => {
     const field = await screen.findByLabelText("Name");
     expect(document.activeElement).toBe(field);
   });
+
+  it("Edit trip: Go back from the removed days puts the focus on the form, not on the page", async () => {
+    editTrip.mockResolvedValue({
+      status: "confirm",
+      days: [{ dayNumber: 3, date: "2030-05-12", stops: 2 }],
+    });
+    const user = userEvent.setup();
+    render(
+      <EditTripDialog
+        tripId="t1"
+        name="Porto"
+        startDate="2030-05-10"
+        endDate="2030-05-12"
+      />
+    );
+    await user.click(screen.getByRole("button", { name: "Edit trip" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    const goBack = await screen.findByRole("button", { name: "Go back" });
+    expect(document.activeElement).toBe(goBack);
+
+    await user.click(goBack);
+
+    expect(document.activeElement).toBe(screen.getByLabelText("Name"));
+  });
 });

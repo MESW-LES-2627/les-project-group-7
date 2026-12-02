@@ -48,6 +48,15 @@ export default function EditTripDialog({
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const backToForm = useRef(false);
+
+  // "Go back" mounts the form again and the button that had the focus is gone: the focus goes to the first field.
+  useEffect(() => {
+    if (!removal && backToForm.current) {
+      backToForm.current = false;
+      formRef.current?.querySelector<HTMLElement>("input")?.focus();
+    }
+  }, [removal]);
 
   // A refused form puts the focus on its first field with an error, so a keyboard user lands on what to fix.
   useEffect(() => {
@@ -151,7 +160,10 @@ export default function EditTripDialog({
                 <Button
                   autoFocus
                   variant="outline"
-                  onClick={() => setRemoval(null)}
+                  onClick={() => {
+                    backToForm.current = true;
+                    setRemoval(null);
+                  }}
                   disabled={sending}
                 >
                   Go back
