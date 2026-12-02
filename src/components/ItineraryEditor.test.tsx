@@ -3,7 +3,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
 import ItineraryEditor from "./ItineraryEditor";
@@ -119,6 +125,14 @@ afterEach(() => {
 
 const move = (label: string, name: string) =>
   screen.getByRole("button", { name: `${label}: ${name}` });
+
+// Removing asks first: the trash button, then the confirmation of that stop.
+async function removeStop(name: string) {
+  await userEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
+  await userEvent.click(
+    screen.getByRole("button", { name: `Confirm remove ${name}` })
+  );
+}
 
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 const chooseDay = (n: number) => userEvent.click(tab(new RegExp(`^Day ${n}`)));
@@ -373,9 +387,7 @@ describe("ItineraryEditor: removing a stop and saving a time", () => {
     render(<ItineraryEditor {...base} />);
     await chooseDay(2);
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Remove Place D" })
-    );
+    await removeStop("Place D");
 
     await waitFor(() =>
       expect(document.activeElement).toBe(
@@ -622,9 +634,7 @@ describe("ItineraryEditor: trip price summary", () => {
     ).toBeTruthy();
 
     // Remove the expensive stop.
-    await userEvent.click(
-      screen.getByRole("button", { name: "Remove Place B" })
-    );
+    await removeStop("Place B");
 
     // Remaining average: 1.0, equal to the budget.
     await waitFor(() => {
@@ -910,5 +920,78 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
 
     expect(screen.queryByRole("tab", { name: "Nearby" })).toBeNull();
     expect(tab("Map").getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("where an error is shown (#186, AC3 of #185)", () => {
+  it("shows the error of a stop inside the plan, next to the stop", async () => {
+    fetchMock.mockImplementation(async () => json({ error: "x" }, 500));
+    render(<ItineraryEditor {...base} />);
+
+    await removeStop("Place A");
+
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(screen.getByRole("region", { name: "Plan" })).getByRole("alert")
+    ).toBe(alert);
+  });
+
+  it("shows the error of the finder inside the finder", async () => {
+    render(<ItineraryEditor {...base} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to Day 1 (p-A)" })
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(screen.getByRole("region", { name: "Find places" })).getByRole(
+        "alert"
+      )
+    ).toBe(alert);
+  });
+
+  it("does not say all changes are saved while an error is shown", async () => {
+    fetchMock.mockImplementation(async () => json({ error: "x" }, 500));
+    render(<ItineraryEditor {...base} />);
+
+    await removeStop("Place A");
+
+    await screen.findByRole("alert");
+    expect(screen.queryByText("All changes saved")).toBeNull();
+  });
+});
+
+describe("the button that leaves the editor", () => {
+  it("is called Done: the changes are saved one by one, so it does not save the trip", () => {
+    render(<ItineraryEditor {...base} />);
+
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save trip" })).toBeNull();
+  });
+});
+
+describe("removing a stop asks first (#186)", () => {
+  it("does not remove on the first click, and Cancel gives the focus back to the trash button", async () => {
+    render(<ItineraryEditor {...base} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Cancel remove Place A" })
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cancel remove Place A" })
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("Place A")).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
   });
 });
