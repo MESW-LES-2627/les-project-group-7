@@ -866,7 +866,7 @@ function StopCard({
                   target="_blank"
                   rel="noreferrer"
                   aria-label={`Details and reviews of ${stop.place.name} (opens in a new tab)`}
-                  className="ml-auto inline-flex items-center gap-0.5 text-indigo-600 underline-offset-2 hover:underline"
+                  className="ml-auto inline-flex items-center gap-0.5 rounded text-indigo-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
                 >
                   Details
                   <ExternalLink aria-hidden className="h-3 w-3" />
