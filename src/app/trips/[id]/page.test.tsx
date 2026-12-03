@@ -50,7 +50,7 @@ function mockTrip() {
       dayStart: null,
       dayEnd: null,
     },
-    city: { name: "Porto", country: "Portugal" },
+    city: { name: "Porto", country: "Portugal", timezone: "Europe/Lisbon" },
   };
 }
 
@@ -91,6 +91,9 @@ describe("TripPage", () => {
 
     expect(html).toContain("Porto weekend");
     expect(html).toContain("Porto, Portugal");
+    // Same wording as the list of trips: the range of dates and the duration
+    expect(html).toContain("1 Dec 2026 – 3 Dec 2026");
+    expect(html).toContain("3 days");
     expect(html).toContain("Delete trip");
     expect(html).toContain("Edit trip");
     const tabs = [
@@ -114,8 +117,11 @@ describe("TripPage", () => {
     );
     expect(html).toContain('value="10:00"');
     expect(html).toContain("Remove Serralves");
-    expect(html).toContain("Save trip");
-    expect(html).toContain("All changes saved");
+    expect(html).toContain("Done");
+    expect(html).toMatch(
+      /href="\/trips"[^>]*>(<svg.*?<\/svg>)?Back to My trips/
+    );
+    expect(html).toContain("All stops saved");
     // the page opens on the first day that has stops, Day 2 here
     expect(html).toContain("Wed 2 Dec 2026");
     expect(html).toContain('aria-label="Day 2, 2 places"');

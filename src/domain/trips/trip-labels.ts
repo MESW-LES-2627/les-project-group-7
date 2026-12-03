@@ -33,3 +33,15 @@ export function formatTripDateRange(
 export function formatTripDuration(daysCount: number): string {
   return daysCount === 1 ? "1 day" : `${daysCount} days`;
 }
+
+export type TripStatus = "upcoming" | "now" | "past";
+
+/** Where a trip stands today. The three dates are "YYYY-MM-DD", so comparing the text compares the dates. */
+export function tripStatus(
+  startDateOnly: string,
+  endDateOnly: string,
+  todayDateOnly: string
+): TripStatus {
+  if (todayDateOnly < startDateOnly) return "upcoming";
+  return todayDateOnly > endDateOnly ? "past" : "now";
+}

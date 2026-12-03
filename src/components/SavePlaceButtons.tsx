@@ -49,13 +49,13 @@ export default function SavePlaceButtons({
 
   const compact = variant === "compact";
   const base = cn(
-    "inline-flex items-center justify-center gap-1.5 rounded-md border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
+    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md border text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50",
     FOCUS,
     compact ? "h-7 w-7" : "h-9 px-3 text-sm"
   );
 
   return (
-    <div className={cn("flex items-center gap-1.5", className)}>
+    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
       {(["WISHLIST", "BOOKMARK"] as const).map((type) => {
         const Icon = ICONS[type];
         const labels = SAVED_PLACE_LABELS[type];
