@@ -3,7 +3,14 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
 import ItineraryEditor from "./ItineraryEditor";
@@ -123,6 +130,184 @@ const move = (label: string, name: string) =>
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 const chooseDay = (n: number) => userEvent.click(tab(new RegExp(`^Day ${n}`)));
 const openSearch = () => userEvent.click(tab("Search"));
+
+describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
+  const limitsCard = () =>
+    within(screen.getByRole("region", { name: "Limits" }));
+  const openLimits = () =>
+    userEvent.click(screen.getByRole("button", { name: "Edit limits" }));
+  const dialog = () => within(screen.getByRole("dialog", { name: "Limits" }));
+  const setTime = (label: string, value: string) =>
+    fireEvent.change(dialog().getByLabelText(label), { target: { value } });
+  const priceSummary = () =>
+    within(screen.getByRole("region", { name: "Trip price summary" }));
+
+  it("shows the saved limits on the card", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        budgetLevel="€€"
+        dayStart="09:00"
+        dayEnd="20:00"
+      />
+    );
+    expect(limitsCard().getByText("€€")).toBeTruthy();
+    expect(limitsCard().getByText("09:00–20:00")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+
+    render(<ItineraryEditor {...base} dayEnd="18:00" />);
+    expect(limitsCard().getByText("No limit")).toBeTruthy();
+    expect(limitsCard().getByText("Until 18:00")).toBeTruthy();
+    cleanup();
+
+    render(<ItineraryEditor {...base} />);
+    expect(limitsCard().getByText("Any time")).toBeTruthy();
+  });
+
+  it("saves optional limits and clears them from the itinerary", async () => {
+    const saved = { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" };
+    const cleared = { budgetLevel: null, dayStart: null, dayEnd: null };
+    fetchMock
+      .mockResolvedValueOnce(json(saved))
+      .mockResolvedValueOnce(json(cleared));
+    render(<ItineraryEditor {...base} />);
+
+    await openLimits();
+    await userEvent.click(dialog().getByRole("button", { name: "€€" }));
+    expect(
+      dialog().getByRole("button", { name: "€€" }).getAttribute("aria-pressed")
+    ).toBe("true");
+    setTime("Day start", "09:00");
+    setTime("Day end", "20:00");
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(priceSummary().getByText("€€")).toBeTruthy();
+    expect(limitsCard().getByText("09:00–20:00")).toBeTruthy();
+    expect(limitsCard().getByRole("status").textContent).toBe("Limits saved.");
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/trips/t1/itinerary");
+    expect(request.method).toBe("PUT");
+    expect(JSON.parse(request.body)).toEqual(saved);
+
+    await openLimits();
+    await userEvent.click(dialog().getByRole("button", { name: "No limit" }));
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Clear hours" })
+    );
+    expect(dialog().queryByRole("button", { name: "Clear hours" })).toBeNull();
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(priceSummary().getByText("Not set")).toBeTruthy();
+    expect(limitsCard().getByText("Any time")).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(cleared);
+  });
+
+  it("can save only after a change, and Cancel drops the changes", async () => {
+    render(<ItineraryEditor {...base} budgetLevel="€" dayStart="09:00" />);
+    await openLimits();
+    const save = dialog().getByRole<HTMLButtonElement>("button", {
+      name: "Save limits",
+    });
+    expect(save.disabled).toBe(true);
+
+    await userEvent.click(dialog().getByRole("button", { name: "€€€" }));
+    setTime("Day start", "10:30");
+    expect(save.disabled).toBe(false);
+
+    await userEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(limitsCard().getByText("From 09:00")).toBeTruthy();
+
+    await openLimits();
+    expect(
+      dialog().getByRole("button", { name: "€" }).getAttribute("aria-pressed")
+    ).toBe("true");
+    expect(dialog().getByLabelText<HTMLInputElement>("Day start").value).toBe(
+      "09:00"
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses an end that is not after the start, without sending a write", async () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        budgetLevel="€"
+        dayStart="09:00"
+        dayEnd="20:00"
+      />
+    );
+    await openLimits();
+    await userEvent.click(dialog().getByRole("button", { name: "€€€" }));
+    setTime("Day start", "20:00");
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
+
+    expect(dialog().getByRole("alert").textContent).toBe(
+      "The end of the day has to be after its start"
+    );
+    expect(
+      dialog().getByLabelText("Day end").getAttribute("aria-invalid")
+    ).toBe("true");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(priceSummary().getByText("€", { exact: true })).toBeTruthy();
+  });
+
+  it("refuses a half-typed time instead of clearing the limit", async () => {
+    render(<ItineraryEditor {...base} dayStart="09:00" />);
+    await openLimits();
+    const start = dialog().getByLabelText<HTMLInputElement>("Day start");
+    Object.defineProperty(start, "validity", { value: { badInput: true } });
+    fireEvent.change(start, { target: { value: "" } });
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
+
+    expect(dialog().getByRole("alert").textContent).toBe(
+      "Finish the time, like 09:30, or clear it"
+    );
+    expect(start.getAttribute("aria-invalid")).toBe("true");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog and the draft after a failed save, to retry", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ error: "Could not save" }, 503))
+      .mockResolvedValueOnce(
+        json({ budgetLevel: null, dayStart: "00:00", dayEnd: null })
+      );
+    render(<ItineraryEditor {...base} />);
+    await openLimits();
+    setTime("Day start", "00:00");
+
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
+    expect((await dialog().findByRole("alert")).textContent).toMatch(
+      /Try again/
+    );
+    expect(dialog().getByLabelText<HTMLInputElement>("Day start").value).toBe(
+      "00:00"
+    );
+
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(limitsCard().getByText("From 00:00")).toBeTruthy();
+    expect(fetchMock.mock.calls[1][1].body).toBe(
+      fetchMock.mock.calls[0][1].body
+    );
+  });
+});
 
 describe("ItineraryEditor: the strip of days", () => {
   it("has one tab for each day, with the number of places, and Day 1 is chosen", () => {
@@ -257,7 +442,7 @@ describe("ItineraryEditor: the move buttons keep the focus and say why they do n
     });
 
     await waitFor(() =>
-      expect(screen.getByText(/All changes saved|was/i)).toBeTruthy()
+      expect(screen.getByText(/All stops saved|was/i)).toBeTruthy()
     );
     expect(document.activeElement).toBe(up);
   });
