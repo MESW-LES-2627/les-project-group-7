@@ -19,9 +19,6 @@ pull requests that deliver them. A story counts as done only when all its issues
 | US-P1-01 Use the app on any browser and phone (#77) | #78 Responsive check and fixes for the existing pages | #195 |
 | US-P1-02 Clear feedback and the same behavior on every page (#185) | #186 Trip pages, #187 Place, review and account pages. The findings are in [usability.md](usability.md) | #198, #192 |
 
-The issues #65, #67, #71 and #185 are still open on GitHub although their pull requests are merged: the pull requests
-target `dev`, so the issues are closed by hand.
-
 ## Started, not done
 
 | Story | Done | Missing |
