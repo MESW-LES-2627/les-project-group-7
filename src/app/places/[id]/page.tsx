@@ -158,7 +158,7 @@ export default async function PlacePage({
   // browser take you back (#187)
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
-      <main className="space-y-8">
+      <main className="space-y-8 [overflow-wrap:anywhere]">
         {/* The place (up to 480 px), its map (the rest) and its opening hours side by side from 1024 px (a
             laptop, also with a browser sidebar); on a phone and a tablet all one under the other (#187) */}
         <section className="grid gap-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm lg:grid-cols-[minmax(0,26rem)_minmax(14rem,1fr)_18rem] xl:grid-cols-[minmax(0,30rem)_minmax(18rem,1fr)_22rem]">
@@ -401,7 +401,7 @@ export default async function PlacePage({
                 return (
                   <li key={rev.id} className="py-4 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-slate-900">
                           {author}
                         </span>

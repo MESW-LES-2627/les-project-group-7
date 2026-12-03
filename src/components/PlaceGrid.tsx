@@ -129,7 +129,7 @@ export default function PlaceGrid({
               </div>
 
               {/* Six a row are narrower: the rating on one line, the buttons on the next */}
-              <CardFooter className="flex items-center justify-between border-t border-slate-100 p-4 pt-3 min-[1800px]:flex-col min-[1800px]:items-start min-[1800px]:gap-2">
+              <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 p-4 pt-3 min-[1800px]:flex-col min-[1800px]:items-start min-[1800px]:gap-2">
                 <div>
                   <div className="flex items-center gap-1.5 text-xs">
                     <span className="inline-flex items-center gap-0.5 font-bold text-amber-600">

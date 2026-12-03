@@ -86,20 +86,20 @@ export default async function TripPage({ params }: TripPageProps) {
         <ArrowLeft aria-hidden className="h-4 w-4" />
         Back to My trips
       </Link>
-      <div className="flex items-start justify-between gap-4">
-        <div>
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="break-words text-2xl font-bold">{trip.name}</h1>
             <TripStatusChip status={status} />
           </div>
-          <p className="mb-6 text-sm text-slate-600">
+          <p className="text-sm text-slate-600">
             {record.city.name}, {record.city.country} ·{" "}
             {formatTripDateRange(trip.startDate, trip.endDate)} ·{" "}
             {formatTripDuration(trip.days.length)}
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
           <EditTripDialog
             tripId={trip.id}
             name={trip.name}
@@ -112,12 +112,15 @@ export default async function TripPage({ params }: TripPageProps) {
 
       <SavedPlacesProvider loggedIn>
         <ItineraryEditor
+          key={trip.id}
           tripId={trip.id}
           cityName={record.city.name}
           days={trip.days}
           initialStops={stops.map(toStopResponse)}
           cityPlaces={cityPlaces}
           budgetLevel={itinerary.budgetLevel}
+          dayStart={itinerary.dayStart}
+          dayEnd={itinerary.dayEnd}
         />
       </SavedPlacesProvider>
     </main>

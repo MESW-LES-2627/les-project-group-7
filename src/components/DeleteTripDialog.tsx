@@ -90,9 +90,9 @@ export default function DeleteTripDialog({
             <DialogTitle>Delete this trip?</DialogTitle>
 
             <DialogDescription className="text-balance text-sm">
-              <strong>{tripName}</strong> and everything planned in it (days and
-              stops) will be deleted. This can&apos;t be undone. Places and
-              reviews are not affected.
+              <strong className="break-words">{tripName}</strong> and everything
+              planned in it (days and stops) will be deleted. This can&apos;t be
+              undone. Places and reviews are not affected.
             </DialogDescription>
           </DialogHeader>
 

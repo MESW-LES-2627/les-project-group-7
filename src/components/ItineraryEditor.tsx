@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import ItinerarySettingsBox from "@/components/ItinerarySettingsBox";
 import MapWrapper from "@/components/MapWrapper";
 import NearbySuggestions, {
   NEARBY_TYPE_FILTER_ID,
@@ -61,7 +62,10 @@ import {
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
-import { isBudgetLevel } from "@/domain/itinerary/itinerary-settings";
+import {
+  isBudgetLevel,
+  type ItinerarySettings,
+} from "@/domain/itinerary/itinerary-settings";
 import { formatPriceLevel, isPriceLevel } from "@/domain/reviews/rating";
 
 interface ItineraryEditorProps {
@@ -71,6 +75,8 @@ interface ItineraryEditorProps {
   initialStops: EditorStop[];
   cityPlaces: PlaceItem[];
   budgetLevel: string | null;
+  dayStart?: string | null;
+  dayEnd?: string | null;
 }
 
 const SEARCH_INPUT_ID = "itinerary-place-search";
@@ -113,11 +119,19 @@ export default function ItineraryEditor({
   initialStops,
   cityPlaces,
   budgetLevel,
+  dayStart = null,
+  dayEnd = null,
 }: ItineraryEditorProps) {
   const router = useRouter();
   const [stops, setStops] = useState(initialStops);
   // A budget is only €, €€ or €€€ (US-E4-01); anything else counts as not set.
-  const tripBudget = isBudgetLevel(budgetLevel) ? budgetLevel : null;
+  const initialBudget = isBudgetLevel(budgetLevel) ? budgetLevel : null;
+  const [limits, setLimits] = useState<ItinerarySettings>({
+    budgetLevel: initialBudget,
+    dayStart,
+    dayEnd,
+  });
+  const tripBudget = limits.budgetLevel;
   const tripAverage = calculateTripAverage(
     stops.map((stop) => ({
       priceLevel: stop.place.priceLevel,
@@ -159,6 +173,10 @@ export default function ItineraryEditor({
   const center = mapCenter(stops.length > 0 ? stopMapPins(stops) : cityPlaces);
   const plannedCount = new Set(stops.map((stop) => stop.placeId)).size;
   const unsavedTimes = stops.filter((stop) => stop.id in timeDrafts);
+
+  useEffect(() => {
+    setLimits({ budgetLevel: initialBudget, dayStart, dayEnd });
+  }, [initialBudget, dayStart, dayEnd]);
 
   // The page reads the stops again when something else changes the trip (router.refresh): take them, and
   // forget the unsaved times of stops that are gone.
@@ -393,7 +411,7 @@ export default function ItineraryEditor({
           ) : (
             <>
               <CircleCheck aria-hidden className="h-4 w-4 text-emerald-600" />
-              All changes saved
+              All stops saved
             </>
           )}
         </p>
@@ -411,47 +429,55 @@ export default function ItineraryEditor({
         {busy ? "Saving…" : status}
       </p>
 
-      <section
-        aria-label="Trip price summary"
-        className="rounded-2xl border border-slate-200 bg-white p-4"
-      >
-        <h2 className="font-semibold text-slate-900">Trip price summary</h2>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        <section
+          aria-label="Trip price summary"
+          className="rounded-2xl border border-slate-200 bg-white p-4"
+        >
+          <h2 className="font-semibold text-slate-900">Trip price summary</h2>
 
-        <div className="mt-3 flex flex-wrap gap-6 text-sm">
-          <div>
-            <p className="text-slate-500">Average price</p>
-            <p className="text-lg font-semibold">
-              {tripAverage.averageCostPoints === null
-                ? "Unknown"
-                : `${tripAverage.averageCostPoints.toFixed(1)} / 3`}
+          <div className="mt-3 flex flex-wrap gap-6 text-sm">
+            <div>
+              <p className="text-slate-500">Average price</p>
+              <p className="text-lg font-semibold">
+                {tripAverage.averageCostPoints === null
+                  ? "Unknown"
+                  : `${tripAverage.averageCostPoints.toFixed(1)} / 3`}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-slate-500">Trip budget</p>
+              <p className="text-lg font-semibold">{tripBudget ?? "Not set"}</p>
+            </div>
+          </div>
+
+          {tripAverage.unknownPriceCount > 0 && (
+            <p className="mt-3 text-sm text-slate-600">
+              {tripAverage.unknownPriceCount}{" "}
+              {tripAverage.unknownPriceCount === 1 ? "stop has" : "stops have"}{" "}
+              an unknown price and{" "}
+              {tripAverage.unknownPriceCount === 1 ? "is" : "are"} excluded from
+              the average.
             </p>
-          </div>
+          )}
 
-          <div>
-            <p className="text-slate-500">Trip budget</p>
-            <p className="text-lg font-semibold">{tripBudget ?? "Not set"}</p>
-          </div>
-        </div>
+          {tripAverage.isOverBudget && (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+            >
+              Warning: the average trip price exceeds your budget.
+            </p>
+          )}
+        </section>
 
-        {tripAverage.unknownPriceCount > 0 && (
-          <p className="mt-3 text-sm text-slate-600">
-            {tripAverage.unknownPriceCount}{" "}
-            {tripAverage.unknownPriceCount === 1 ? "stop has" : "stops have"} an
-            unknown price and{" "}
-            {tripAverage.unknownPriceCount === 1 ? "is" : "are"} excluded from
-            the average.
-          </p>
-        )}
-
-        {tripAverage.isOverBudget && (
-          <p
-            role="alert"
-            className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
-          >
-            Warning: the average trip price exceeds your budget.
-          </p>
-        )}
-      </section>
+        <ItinerarySettingsBox
+          tripId={tripId}
+          settings={limits}
+          onSaved={setLimits}
+        />
+      </div>
 
       {/* The plan leads and the places to pick from support it. On a phone the panel goes under the plan. */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
