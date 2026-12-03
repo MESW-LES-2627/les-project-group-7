@@ -137,3 +137,50 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 - GitHub Copilot (asked to review pull requests; its review did not run on #158)
 - ChatGPT
 
+## Iteration 3 (20 Nov to 4 Dec 2026)
+
+**To complete before the tag `iter-3`:** each member adds how they used AI in this iteration (uses, problems found,
+tools). This section has so far what was done with Claude Code by one member.
+
+### What the team used it for
+
+- Reviewing pull requests: the merged tree of `dev` and the pull request was built and tested with a real database and a
+  real browser before a comment was written ([#194](https://github.com/MESW-LES-2627/les-project-group-7/pull/194),
+  [#195](https://github.com/MESW-LES-2627/les-project-group-7/pull/195), [#196](https://github.com/MESW-LES-2627/les-project-group-7/pull/196),
+  [#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198), [#199](https://github.com/MESW-LES-2627/les-project-group-7/pull/199)).
+  When the team asked for it, the fixes were pushed to the branch of the author (on #198 with a comment that says what was done)
+  ([#194](https://github.com/MESW-LES-2627/les-project-group-7/pull/194), [#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198), [#199](https://github.com/MESW-LES-2627/les-project-group-7/pull/199)).
+- The fix of the city of a reviewed place ([#197](https://github.com/MESW-LES-2627/les-project-group-7/pull/197)), with its tests.
+- Checks of the layout and of the colours in a real browser (Playwright in Docker): widths, contrast and the number of
+  announcements for a screen reader.
+
+### Problems found in pull requests by reviewing them with AI
+
+Whether the authors of these pull requests used AI is for each author to say in this log.
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| The walking estimate between stops left the street detour out, so the same distance read as fewer minutes in the day view than in the suggestions (18, 78, 60 and 11 min against 24, 101, 78 and 14 on the demo trip) ([#194](https://github.com/MESW-LES-2627/les-project-group-7/pull/194)). | Comparing the numbers of the day view with the ones of Nearby on the demo trip in a browser. | The estimate uses the shared function with its defaults, with tests; two stops at the same spot read "< 1 min". |
+| The delete button lost its hover after the change of colours ([#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198)). | A browser test of the button in dark and in light mode. | A hover and an active colour for the destructive variant. |
+| The warnings of a stop used the hour limits of the last page load, so they did not appear after the limits were saved in the dialog and stayed after they were cleared. Every warning was also announced as an error ([#199](https://github.com/MESW-LES-2627/les-project-group-7/pull/199)). | A browser test that sets and clears the limits in the dialog: 5 of 26 checks failed. | The warnings read the limits of the editor, with two tests, and they are announced as status messages. |
+| A place from the map that was reviewed in Paris or Berlin was saved in Porto ([#197](https://github.com/MESW-LES-2627/les-project-group-7/pull/197)). | Reading the code of the review route while testing another pull request. | The city is the one whose area holds the place; a place outside the three cities is refused. |
+
+### Problems with the AI tool itself
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| Three times a review reported "lint passes" although the project had no lint script. | The exit code was not read: the output was cut with `tail`, and `npm run -s` says nothing when a script does not exist. | Each check is run on its own and its exit code is read; a script that does not exist is reported as "not run". |
+| A conflict between two branches was resolved by hand and left a missing closing line in a test file. | `tsc` and the tests failed on the merged tree. | The resolution was redone and the whole suite was run again before the push. |
+
+### How we checked the work
+
+- Every pull request was tested before it was reviewed with the merged tree, a local PostgreSQL and Chromium (Playwright in
+  Docker): 25 checks for [#194](https://github.com/MESW-LES-2627/les-project-group-7/pull/194) and 26 for [#199](https://github.com/MESW-LES-2627/les-project-group-7/pull/199), and the type check,
+  the unit tests (1,387 on the last tree) and the format check on every tree.
+- A request to review a pull request still means reading it, testing it and reporting. A comment, a push to the branch of
+  somebody else and a merge are done only after an explicit decision for that pull request.
+
+### Tools
+
+- Claude Code (Anthropic)
+
