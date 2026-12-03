@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -130,57 +131,111 @@ const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 const chooseDay = (n: number) => userEvent.click(tab(new RegExp(`^Day ${n}`)));
 const openSearch = () => userEvent.click(tab("Search"));
 
-it("saves optional limits and clears them from the itinerary", async () => {
-  const saved = { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" };
-  const cleared = { budgetLevel: null, dayStart: null, dayEnd: null };
-  fetchMock
-    .mockResolvedValueOnce(json(saved))
-    .mockResolvedValueOnce(json(cleared));
-  render(<ItineraryEditor {...base} />);
+describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
+  const limitsCard = () =>
+    within(screen.getByRole("region", { name: "Limits" }));
+  const openLimits = () =>
+    userEvent.click(screen.getByRole("button", { name: "Edit limits" }));
+  const dialog = () => within(screen.getByRole("dialog", { name: "Limits" }));
+  const setTime = (label: string, value: string) =>
+    fireEvent.change(dialog().getByLabelText(label), { target: { value } });
+  const priceSummary = () =>
+    within(screen.getByRole("region", { name: "Trip price summary" }));
 
-  await userEvent.click(screen.getByText("Limits", { exact: true }));
-  const budget = screen.getByRole("combobox", { name: "Budget level" });
-  const start = screen.getByLabelText("Day start");
-  const end = screen.getByLabelText("Day end");
-  const save = screen.getByRole("button", { name: "Save limits" });
-  const priceSummary = within(
-    screen.getByRole("region", { name: "Trip price summary" })
-  );
+  it("shows the saved limits on the card", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        budgetLevel="€€"
+        dayStart="09:00"
+        dayEnd="20:00"
+      />
+    );
+    expect(limitsCard().getByText("€€")).toBeTruthy();
+    expect(limitsCard().getByText("09:00–20:00")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
 
-  await userEvent.selectOptions(budget, "€€");
-  await userEvent.type(start, "09:00");
-  await userEvent.type(end, "20:00");
-  await userEvent.click(save);
+    render(<ItineraryEditor {...base} dayEnd="18:00" />);
+    expect(limitsCard().getByText("No limit")).toBeTruthy();
+    expect(limitsCard().getByText("Until 18:00")).toBeTruthy();
+    cleanup();
 
-  expect(await priceSummary.findByText("€€")).toBeTruthy();
-  const [url, request] = fetchMock.mock.calls[0];
-  expect(url).toBe("/api/trips/t1/itinerary");
-  expect(request.method).toBe("PUT");
-  expect(JSON.parse(request.body)).toEqual(saved);
+    render(<ItineraryEditor {...base} />);
+    expect(limitsCard().getByText("Any time")).toBeTruthy();
+  });
 
-  await userEvent.selectOptions(budget, "");
-  await userEvent.clear(start);
-  await userEvent.clear(end);
-  await userEvent.click(save);
+  it("saves optional limits and clears them from the itinerary", async () => {
+    const saved = { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" };
+    const cleared = { budgetLevel: null, dayStart: null, dayEnd: null };
+    fetchMock
+      .mockResolvedValueOnce(json(saved))
+      .mockResolvedValueOnce(json(cleared));
+    render(<ItineraryEditor {...base} />);
 
-  expect(await priceSummary.findByText("Not set")).toBeTruthy();
-  expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(cleared);
-});
+    await openLimits();
+    await userEvent.click(dialog().getByRole("button", { name: "€€" }));
+    expect(
+      dialog().getByRole("button", { name: "€€" }).getAttribute("aria-pressed")
+    ).toBe("true");
+    setTime("Day start", "09:00");
+    setTime("Day end", "20:00");
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
 
-it.each([
-  {
-    start: "20:00",
-    errorField: "Day end",
-    message: "The end of the day has to be after its start",
-  },
-  {
-    start: "24:00",
-    errorField: "Day start",
-    message: "Use a time of the day like 09:30 (00:00 to 23:59)",
-  },
-])(
-  "refuses $start against the saved limits without sending a write",
-  async ({ start, errorField, message }) => {
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(priceSummary().getByText("€€")).toBeTruthy();
+    expect(limitsCard().getByText("09:00–20:00")).toBeTruthy();
+    expect(limitsCard().getByRole("status").textContent).toBe("Limits saved.");
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/trips/t1/itinerary");
+    expect(request.method).toBe("PUT");
+    expect(JSON.parse(request.body)).toEqual(saved);
+
+    await openLimits();
+    await userEvent.click(dialog().getByRole("button", { name: "No limit" }));
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Clear hours" })
+    );
+    expect(dialog().queryByRole("button", { name: "Clear hours" })).toBeNull();
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(priceSummary().getByText("Not set")).toBeTruthy();
+    expect(limitsCard().getByText("Any time")).toBeTruthy();
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(cleared);
+  });
+
+  it("can save only after a change, and Cancel drops the changes", async () => {
+    render(<ItineraryEditor {...base} budgetLevel="€" dayStart="09:00" />);
+    await openLimits();
+    const save = dialog().getByRole<HTMLButtonElement>("button", {
+      name: "Save limits",
+    });
+    expect(save.disabled).toBe(true);
+
+    await userEvent.click(dialog().getByRole("button", { name: "€€€" }));
+    setTime("Day start", "10:30");
+    expect(save.disabled).toBe(false);
+
+    await userEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(limitsCard().getByText("From 09:00")).toBeTruthy();
+
+    await openLimits();
+    expect(
+      dialog().getByRole("button", { name: "€" }).getAttribute("aria-pressed")
+    ).toBe("true");
+    expect(dialog().getByLabelText<HTMLInputElement>("Day start").value).toBe(
+      "09:00"
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses an end that is not after the start, without sending a write", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -189,53 +244,70 @@ it.each([
         dayEnd="20:00"
       />
     );
-    await userEvent.click(screen.getByText("Limits", { exact: true }));
-    const startInput = screen.getByLabelText<HTMLInputElement>("Day start");
-    expect(startInput.value).toBe("09:00");
-    expect(screen.getByLabelText<HTMLInputElement>("Day end").value).toBe(
-      "20:00"
+    await openLimits();
+    await userEvent.click(dialog().getByRole("button", { name: "€€€" }));
+    setTime("Day start", "20:00");
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
     );
 
-    await userEvent.selectOptions(
-      screen.getByRole("combobox", { name: "Budget level" }),
-      "€€€"
+    expect(dialog().getByRole("alert").textContent).toBe(
+      "The end of the day has to be after its start"
     );
-    await userEvent.clear(startInput);
-    await userEvent.type(startInput, start);
-    await userEvent.click(screen.getByRole("button", { name: "Save limits" }));
-
-    expect(screen.getByRole("alert").textContent).toBe(message);
-    expect(screen.getByLabelText(errorField).getAttribute("aria-invalid")).toBe(
-      "true"
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
     expect(
-      within(
-        screen.getByRole("region", { name: "Trip price summary" })
-      ).getByText("€", { exact: true })
-    ).toBeTruthy();
-  }
-);
+      dialog().getByLabelText("Day end").getAttribute("aria-invalid")
+    ).toBe("true");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(priceSummary().getByText("€", { exact: true })).toBeTruthy();
+  });
 
-it("keeps a failed limits draft available to retry", async () => {
-  fetchMock
-    .mockResolvedValueOnce(json({ error: "Could not save" }, 503))
-    .mockResolvedValueOnce(
-      json({ budgetLevel: null, dayStart: "00:00", dayEnd: null })
+  it("refuses a half-typed time instead of clearing the limit", async () => {
+    render(<ItineraryEditor {...base} dayStart="09:00" />);
+    await openLimits();
+    const start = dialog().getByLabelText<HTMLInputElement>("Day start");
+    // The browser gives "" for 09:-- and marks it as bad input.
+    Object.defineProperty(start, "validity", { value: { badInput: true } });
+    fireEvent.change(start, { target: { value: "" } });
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
     );
-  render(<ItineraryEditor {...base} />);
-  await userEvent.click(screen.getByText("Limits", { exact: true }));
-  const start = screen.getByLabelText<HTMLInputElement>("Day start");
-  const save = screen.getByRole("button", { name: "Save limits" });
-  await userEvent.type(start, "00:00");
 
-  await userEvent.click(save);
-  expect((await screen.findByRole("alert")).textContent).toMatch(/Try again/);
-  expect(start.value).toBe("00:00");
+    expect(dialog().getByRole("alert").textContent).toBe(
+      "Finish the time, like 09:30, or clear it"
+    );
+    expect(start.getAttribute("aria-invalid")).toBe("true");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 
-  await userEvent.click(save);
-  expect(await screen.findByText("Limits saved.")).toBeTruthy();
-  expect(fetchMock.mock.calls[1][1].body).toBe(fetchMock.mock.calls[0][1].body);
+  it("keeps the dialog and the draft after a failed save, to retry", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json({ error: "Could not save" }, 503))
+      .mockResolvedValueOnce(
+        json({ budgetLevel: null, dayStart: "00:00", dayEnd: null })
+      );
+    render(<ItineraryEditor {...base} />);
+    await openLimits();
+    setTime("Day start", "00:00");
+
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
+    expect((await dialog().findByRole("alert")).textContent).toMatch(
+      /Try again/
+    );
+    expect(dialog().getByLabelText<HTMLInputElement>("Day start").value).toBe(
+      "00:00"
+    );
+
+    await userEvent.click(
+      dialog().getByRole("button", { name: "Save limits" })
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(limitsCard().getByText("From 00:00")).toBeTruthy();
+    expect(fetchMock.mock.calls[1][1].body).toBe(
+      fetchMock.mock.calls[0][1].body
+    );
+  });
 });
 
 describe("ItineraryEditor: the strip of days", () => {
@@ -602,6 +674,9 @@ describe("the saved places panel", () => {
   });
 });
 
+const OVER_BUDGET =
+  /^Over budget: the average price of the stops is above your/;
+
 describe("ItineraryEditor: trip price summary", () => {
   it("shows the average price, unknown prices and over-budget warning", () => {
     const pricedStops = stops.map((item, index) => ({
@@ -620,7 +695,9 @@ describe("ItineraryEditor: trip price summary", () => {
     expect(screen.getByText("Trip budget")).toBeTruthy();
 
     expect(
-      screen.getByText("Warning: the average trip price exceeds your budget.")
+      screen.getByText(
+        "Over budget: the average price of the stops is above your € budget."
+      )
     ).toBeTruthy();
 
     expect(
@@ -657,9 +734,7 @@ describe("ItineraryEditor: trip price summary", () => {
 
     expect(screen.getByText("1.5 / 3")).toBeTruthy();
 
-    expect(
-      screen.queryByText("Warning: the average trip price exceeds your budget.")
-    ).toBeNull();
+    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
   });
 
   it("shows an unknown average when no stops have known prices", () => {
@@ -673,9 +748,7 @@ describe("ItineraryEditor: trip price summary", () => {
       )
     ).toBeTruthy();
 
-    expect(
-      screen.queryByText("Warning: the average trip price exceeds your budget.")
-    ).toBeNull();
+    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
 
     expect(screen.getAllByText("Price unknown")).toHaveLength(3);
     expect(screen.queryByText(/Price: Price unknown/)).toBeNull();
@@ -698,9 +771,7 @@ describe("ItineraryEditor: trip price summary", () => {
     );
 
     expect(screen.getByText("Not set")).toBeTruthy();
-    expect(
-      screen.queryByText("Warning: the average trip price exceeds your budget.")
-    ).toBeNull();
+    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
   });
 
   it("updates the average and warning when a stop is removed", async () => {
@@ -731,9 +802,7 @@ describe("ItineraryEditor: trip price summary", () => {
 
     // Initially: (1 + 3) / 2 = 2.0, above the budget.
     expect(screen.getByText("2.0 / 3")).toBeTruthy();
-    expect(
-      screen.getByText("Warning: the average trip price exceeds your budget.")
-    ).toBeTruthy();
+    expect(screen.getByText(OVER_BUDGET)).toBeTruthy();
 
     // Remove the expensive stop.
     await userEvent.click(
@@ -745,9 +814,7 @@ describe("ItineraryEditor: trip price summary", () => {
       expect(screen.getByText("1.0 / 3")).toBeTruthy();
     });
 
-    expect(
-      screen.queryByText("Warning: the average trip price exceeds your budget.")
-    ).toBeNull();
+    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
   });
 
   it("updates the average and warning when a stop is added", async () => {
@@ -791,9 +858,7 @@ describe("ItineraryEditor: trip price summary", () => {
 
     // Initially: 1.0, equal to the budget.
     expect(screen.getByText("1.0 / 3")).toBeTruthy();
-    expect(
-      screen.queryByText("Warning: the average trip price exceeds your budget.")
-    ).toBeNull();
+    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
 
     // Add the expensive place from the map.
     await userEvent.click(
@@ -807,9 +872,7 @@ describe("ItineraryEditor: trip price summary", () => {
       expect(screen.getByText("2.0 / 3")).toBeTruthy();
     });
 
-    expect(
-      screen.getByText("Warning: the average trip price exceeds your budget.")
-    ).toBeTruthy();
+    expect(screen.getByText(OVER_BUDGET)).toBeTruthy();
   });
 });
 
