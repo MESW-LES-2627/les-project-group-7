@@ -33,9 +33,3 @@ pull requests that deliver them. A story counts as done only when all its issues
 - A place found on the map and reviewed is saved in the city it is in, and refused outside Porto, Paris and Berlin
   (#197). Before, it was always saved in Porto.
 - The budget levels are defined once (#193), so a level that the settings accept always works in the trip average.
-- The pull requests of the last days were built together with `dev` and tested in a real browser before they were
-  merged: the walking estimate was made equal to the one of the suggestions near a stop (#194), the delete button
-  kept its hover after the colour change (#198), and the warnings of a stop follow the limits as soon as they are saved
-  (#199).
-- Design report (DOO) of the iteration: three pattern instances and three code smells with refactorings, the domain
-  model and the component diagram brought up to date ([design.md](../../design.md)).
