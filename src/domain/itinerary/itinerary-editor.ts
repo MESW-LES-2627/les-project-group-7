@@ -50,6 +50,23 @@ export function walkingMinutesBetweenStops(
   return estimateWalkingMinutes(distanceKm);
 }
 
+/**
+ * What the day view says about a walk of `minutes`: "≈ 12 min walk", and "< 1 min walk" when the stops
+ * are so close that the estimate rounds to 0. `spoken` is the text for screen readers.
+ */
+export function walkingEstimateLabel(minutes: number): {
+  visible: string;
+  spoken: string;
+} {
+  if (minutes < 1) {
+    return { visible: "< 1 min walk", spoken: "Less than 1 min walk" };
+  }
+  return {
+    visible: `≈ ${minutes} min walk`,
+    spoken: `Approximately ${minutes} min walk`,
+  };
+}
+
 export type StopMove = "up" | "down" | "previous-day" | "next-day";
 
 /** The body of a PATCH that moves a stop. */

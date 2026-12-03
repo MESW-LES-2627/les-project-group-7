@@ -45,6 +45,7 @@ import {
   moveOption,
   stopMapPins,
   stopsByDay,
+  walkingEstimateLabel,
   walkingMinutesBetweenStops,
   type AddablePlace,
   type EditorDay,
@@ -855,9 +856,11 @@ function StopCard({
     <li className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
       {walkingMinutes !== null && (
         <p className="col-start-2 mb-2 text-xs text-slate-600">
-          <span aria-hidden="true">≈ {walkingMinutes} min walk</span>
+          <span aria-hidden="true">
+            {walkingEstimateLabel(walkingMinutes).visible}
+          </span>
           <span className="sr-only">
-            Approximately {walkingMinutes} min walk
+            {walkingEstimateLabel(walkingMinutes).spoken}
           </span>
         </p>
       )}

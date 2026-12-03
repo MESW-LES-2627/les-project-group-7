@@ -11,6 +11,7 @@ import {
   moveOption,
   stopRequestError,
   stopsByDay,
+  walkingEstimateLabel,
   walkingMinutesBetweenStops,
   type EditorDay,
   type EditorStop,
@@ -79,6 +80,23 @@ describe("walkingMinutesBetweenStops", () => {
       walkingMinutesBetweenStops(b, a)
     );
     expect(walkingMinutesBetweenStops(a, a)).toBe(0);
+  });
+});
+
+describe("walkingEstimateLabel", () => {
+  it("says the walk is approximate, in words for screen readers too", () => {
+    expect(walkingEstimateLabel(17)).toEqual({
+      visible: "≈ 17 min walk",
+      spoken: "Approximately 17 min walk",
+    });
+  });
+
+  it("says less than a minute instead of 0 min when the stops are almost at the same spot", () => {
+    expect(walkingEstimateLabel(0)).toEqual({
+      visible: "< 1 min walk",
+      spoken: "Less than 1 min walk",
+    });
+    expect(walkingEstimateLabel(1).visible).toBe("≈ 1 min walk");
   });
 });
 

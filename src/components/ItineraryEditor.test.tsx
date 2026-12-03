@@ -163,6 +163,20 @@ it("shows approximate walking times only between consecutive stops of the select
   expect(screen.queryByText(/min walk/)).toBeNull();
 });
 
+it("says less than a minute, not 0 min, between stops at almost the same spot", () => {
+  render(
+    <ItineraryEditor
+      {...base}
+      initialStops={[stop("A", "d1", 1), stop("B", "d1", 2)]}
+    />
+  );
+
+  const [, second] = screen.getAllByRole("listitem");
+  expect(within(second).getByText("< 1 min walk")).toBeTruthy();
+  expect(within(second).getByText("Less than 1 min walk")).toBeTruthy();
+  expect(screen.queryByText(/≈ 0 min/)).toBeNull();
+});
+
 it("recalculates walking times after a reorder saves", async () => {
   const [first, second, third, otherDayStop] = walkingStops;
   fetchMock
