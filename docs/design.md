@@ -374,7 +374,7 @@ board and in section 2.1.
 #### ADR-007: Deployment on Vercel and Neon
 
 - **Status:** Accepted
-- **Context:** The project needs two separate environments (dev and prod) that teachers can open, at no cost. The repository is private in the course organisation, and Vercel's free plan cannot connect to private organisation repositories.
+- **Context:** The project needs two separate environments (dev and prod) that teachers can open, at no cost. The repository was private in the course organisation, and Vercel's free plan cannot connect to private organisation repositories (it is public now, checked on 3 Dec 2026, and the pipeline below did not change).
 - **Decision:**
   - _App hosting:_ Vercel Hobby (non-commercial use), with two projects, one per environment: branch `dev` and branch `main`. Each is deployed to its own production environment, which gives it a fixed public address (see [deployment.md](deployment.md)).
   - _Database:_ Neon Free, one project per environment. The app uses the pooled connection string and migrations use the direct one.

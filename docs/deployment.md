@@ -13,8 +13,9 @@ How the app gets from the repository to the two sites teachers can open.
 | When | every push to `dev` | the day before each review (see the [Definition of Done](definition-of-done.md)) |
 
 Both free plans are enough for a class project: Vercel Hobby (non-commercial use) and
-Neon Free (no card, 1 GB per project). The repository is private in the course
-organisation, and Vercel's free plan cannot connect to private organisation repositories.
+Neon Free (no card, 1 GB per project). The repository was private in the course
+organisation, and Vercel's free plan cannot connect to private organisation repositories. It is public now (checked on 3 Dec 2026),
+but the deploy still goes through GitHub Actions and the Vercel command line tool, so nothing else changed.
 So a GitHub Action ([deploy.yml](../.github/workflows/deploy.yml)) builds the app and uploads
 the result with the Vercel command line tool. Vercel never connects to the repository.
 
