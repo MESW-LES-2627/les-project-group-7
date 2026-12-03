@@ -31,7 +31,7 @@ export default function TripError({
         <div className="mt-4 flex justify-center gap-2">
           <Button onClick={reset}>Try again</Button>
           <Button asChild variant="outline">
-            <Link href="/trips">Back to my trips</Link>
+            <Link href="/trips">Back to My trips</Link>
           </Button>
         </div>
       </div>

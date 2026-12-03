@@ -11,6 +11,8 @@ import {
   moveOption,
   stopRequestError,
   stopsByDay,
+  walkingEstimateLabel,
+  walkingMinutesBetweenStops,
   type EditorDay,
   type EditorStop,
 } from "./itinerary-editor";
@@ -55,6 +57,47 @@ describe("stopsByDay", () => {
     expect(byDay.get("d1")?.map((item) => item.id)).toEqual(["a", "b"]);
     expect(byDay.get("d2")?.map((item) => item.id)).toEqual(["c"]);
     expect(byDay.get("d3")).toEqual([]);
+  });
+});
+
+describe("walkingMinutesBetweenStops", () => {
+  const at = (latitude: number, longitude: number): EditorStop => {
+    const base = stop("x", "d1", 1);
+    return { ...base, place: { ...base.place, latitude, longitude } };
+  };
+
+  it("converts the distance with the walking speed and the street detour of the nearby suggestions", () => {
+    // 0.009 degrees of latitude is about 1 km: 1.3 km of streets at 4.5 km/h is 17 minutes.
+    expect(walkingMinutesBetweenStops(at(41.1, -8.6), at(41.109, -8.6))).toBe(
+      17
+    );
+  });
+
+  it("is the same in both directions and 0 for the same position", () => {
+    const a = at(41.1, -8.6);
+    const b = at(41.127, -8.6);
+
+    expect(walkingMinutesBetweenStops(a, b)).toBe(
+      walkingMinutesBetweenStops(b, a)
+    );
+    expect(walkingMinutesBetweenStops(a, a)).toBe(0);
+  });
+});
+
+describe("walkingEstimateLabel", () => {
+  it("says the walk is approximate, in words for screen readers too", () => {
+    expect(walkingEstimateLabel(17)).toEqual({
+      visible: "≈ 17 min walk",
+      spoken: "Approximately 17 min walk",
+    });
+  });
+
+  it("says less than a minute instead of 0 min when the stops are almost at the same spot", () => {
+    expect(walkingEstimateLabel(0)).toEqual({
+      visible: "< 1 min walk",
+      spoken: "Less than 1 min walk",
+    });
+    expect(walkingEstimateLabel(1).visible).toBe("≈ 1 min walk");
   });
 });
 

@@ -49,6 +49,15 @@ const TitleContext = React.createContext<{
   setHasTitle: (has: boolean) => void;
 }>({ titleId: "", hasTitle: false, setHasTitle: () => {} });
 
+/**
+ * The element of the open dialog. A dropdown or a calendar opened from inside it renders there and not in
+ * the body, so Tab stays between the controls of the dialog and a click on it is not a click outside.
+ */
+const PortalContainerContext = React.createContext<HTMLElement | null>(null);
+function usePortalContainer(): HTMLElement | undefined {
+  return React.useContext(PortalContainerContext) ?? undefined;
+}
+
 /** The open dialogs, the last opened on top: only that one answers the keys, so a dialog over another is not closed with it. */
 const openDialogs: React.RefObject<HTMLDivElement | null>[] = [];
 
@@ -70,6 +79,8 @@ function Dialog({ open, onOpenChange, children }: DialogProps) {
     openDialogs.push(rootRef);
     const onKeyDown = (event: KeyboardEvent) => {
       if (openDialogs[openDialogs.length - 1] !== rootRef) return;
+      // A dropdown or a calendar that is open took the key (Escape closes it, not the dialog).
+      if (event.defaultPrevented) return;
       if (event.key === "Escape") onOpenChangeRef.current?.(false);
       if (event.key === "Tab") trapTab(event, rootRef.current);
     };
@@ -124,34 +135,41 @@ const DialogContent = React.forwardRef<
   React.HTMLAttributes<HTMLDivElement> & { onClose?: () => void }
 >(({ className, children, onClose, ...props }, ref) => {
   const { titleId, hasTitle } = React.useContext(TitleContext);
+  const [element, setElement] = React.useState<HTMLDivElement | null>(null);
 
   return (
-    <div
-      ref={ref}
-      className={cn(
-        // overscroll-contain: at its end the dialog does not pass the scroll on to the page (#187)
-        "relative z-50 max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-6 shadow-xl outline-none",
-        className
-      )}
-      role="dialog"
-      aria-modal="true"
-      // Named by its title when it has one, so a screen reader says what the dialog is (#187).
-      aria-labelledby={hasTitle ? titleId : undefined}
-      // So the dialog itself can take the focus when it opens.
-      tabIndex={-1}
-      {...props}
-    >
-      {onClose && (
-        <button
-          onClick={onClose}
-          className="absolute right-3 top-3 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-          aria-label="Close"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      )}
-      {children}
-    </div>
+    <PortalContainerContext.Provider value={element}>
+      <div
+        ref={(node) => {
+          setElement(node);
+          if (typeof ref === "function") ref(node);
+          else if (ref) ref.current = node;
+        }}
+        className={cn(
+          // overscroll-contain: at its end the dialog does not pass the scroll on to the page (#187)
+          "relative z-50 max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-slate-200 bg-white p-6 shadow-xl outline-none",
+          className
+        )}
+        role="dialog"
+        aria-modal="true"
+        // Named by its title when it has one, so a screen reader says what the dialog is (#187).
+        aria-labelledby={hasTitle ? titleId : undefined}
+        // So the dialog itself can take the focus when it opens.
+        tabIndex={-1}
+        {...props}
+      >
+        {onClose && (
+          <button
+            onClick={onClose}
+            className="absolute right-3 top-3 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+        {children}
+      </div>
+    </PortalContainerContext.Provider>
   );
 });
 DialogContent.displayName = "DialogContent";
@@ -211,6 +229,7 @@ const DialogFooter = React.forwardRef<
 DialogFooter.displayName = "DialogFooter";
 
 export {
+  usePortalContainer,
   Dialog,
   DialogContent,
   DialogHeader,

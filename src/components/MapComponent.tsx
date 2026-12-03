@@ -245,11 +245,11 @@ const PlacePin = memo(function PlacePin({
             </span>
           )}
 
-          <h4 className="text-sm font-bold leading-tight text-slate-900">
+          <h4 className="break-words text-sm font-bold leading-tight text-slate-900">
             {place.name}
           </h4>
 
-          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-600">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-600">
             <span className="inline-flex items-center gap-0.5 font-semibold text-amber-600">
               <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
               {place.rating ? place.rating.toFixed(1) : "—"}
@@ -408,9 +408,11 @@ export default function MapComponent({
     <div
       className={`relative z-0 ${heightClassName} w-full overflow-hidden rounded-2xl shadow-sm ring-1 ring-slate-200`}
     >
+      {/* Leaflet 1.9 can finish an animated zoom after the map has been removed. */}
       <MapContainer
         center={center}
         zoom={zoom}
+        zoomAnimation={false}
         scrollWheelZoom={true}
         preferCanvas={true}
         className="h-full w-full"

@@ -33,6 +33,9 @@ html {
   --amber-800: 146 64 14;
   --indigo-50: 238 242 255;
   --indigo-200: 199 210 254;
+  --rose-50: 255 241 242;
+  --rose-200: 254 205 211;
+  --rose-700: 190 18 60;
 }
 
 /* Dark is the default (class on <html>). The slate scale is flipped, with the muted greys kept
@@ -63,6 +66,10 @@ html {
   --amber-800: 253 230 138;
   --indigo-50: 30 27 75;
   --indigo-200: 55 48 163;
+  /* The error boxes and texts: a dark red box with light text, not a light pink box (#186, row 20) */
+  --rose-50: 76 5 25;
+  --rose-200: 136 19 55;
+  --rose-700: 253 164 175;
 }
 
 body {
