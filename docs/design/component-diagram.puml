@@ -16,8 +16,8 @@ skinparam package {
 }
 
 legend right
-  |<#DDF3DD> Built (1 December, Iteration 3) |
-  |<#F0F4C3> Partly built (1 December, Iteration 3), see the label |
+  |<#DDF3DD> Built (3 December, Iteration 3) |
+  |<#F0F4C3> Partly built (3 December, Iteration 3), see the label |
   |<#FFF8E1> MVP component, not built yet |
   |<#EEEEEE> Stretch (designed, not in the MVP) |
   |<#F8C9D8> External system |
@@ -42,7 +42,7 @@ package "Backend" as backend {
   component "Place Catalog\n(places, city and place search,\nfilters, opening hours, visited\nplaces, rating, top-rated,\nplaces near a point,\nplaces from the map: ADR-011)" as catalog <<built>>
   component "Reviews\n(post, edit, delete;\nprice level)" as reviews <<built>>
   component "Saved Places\n(wishlist, bookmarks: API,\npage and planner panel built;\nlists: not yet)" as saved <<partial>>
-  component "Trip Planner\n(built: trips create, list,\nedit, delete; days; itinerary\neditor; stops with visit times;\nbudget and hour limits (API);\nbudget warning; places nearby.\nRules only: opening-hours and\nhour-limit checks. Not yet:\nsettings form, travel time)" as planner <<partial>>
+  component "Trip Planner\n(trips create, list, edit,\ndelete; days; itinerary editor;\nstops with visit times;\nsettings box: budget and\nhour limits; budget warning;\nopening-hours and hour-limit\nwarnings; walking time\nbetween stops; places nearby)" as planner <<built>>
   component "Itinerary Generator\n(basic: rating, distance,\nbudget average, wishlist,\nhour limits given,\nopening hours).\nA first algorithm is in\nthe code, not connected)" as generator
   component "Publishing\n(published itineraries,\nsharing, bookmarks)" as publishing #EEEEEE
   component "Reminders\n(scheduler)" as reminders #EEEEEE
@@ -84,7 +84,7 @@ scripts --> db : places, demo users,\nsample reviews
 scripts ..> catalog : same rules\n(categories, ratings)
 catalog ..> places : live discovery
 catalog ..> geocoding : search outside\nthe catalog
-planner ..> routing : real travel times
+planner ..> routing : real travel times\n(Stretch)
 reminders --> notif : send reminder
 
 

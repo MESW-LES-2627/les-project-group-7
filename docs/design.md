@@ -205,7 +205,7 @@ Design notes:
   catalog until it becomes one. The rule for its city depends on who saves it: a trip
   takes it in the city of the trip, only if its position is inside that city (a trip
   never holds a place of another city), and a review should take it in the nearest city of the
-  catalog (S19). Today a review always assigns Porto (see ADR-002). The two rules are one decision in [ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument).
+  catalog (S19). A review saves the place in the city whose area holds it and refuses a place outside the three cities (#197, 2 Dec); the nearest city of S19 is not built (see ADR-002). The two rules are one decision in [ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument).
 - What OpenStreetMap says about the price (free, or nothing) is kept apart from what the
   reviews say and no review changes it. When the reviews no longer give a price, the price
   level of the place goes back to it.
@@ -222,7 +222,7 @@ Design notes:
 - **Source:** [component-diagram.puml](design/component-diagram.puml) (PlantUML)
 
 The component diagram is **the solution**: how the system is built to solve the problem
-described by the [domain model](#22-domain-model). Green components are built (1 December,
+described by the [domain model](#22-domain-model). Green components are built (3 December,
 Iteration 3), light green ones are partly built (the label says what), yellow ones are
 MVP and not built yet, grey ones are Stretch: designed, not in the MVP.
 
@@ -246,7 +246,7 @@ MVP and not built yet, grey ones are Stretch: designed, not in the MVP.
 | Place Catalog (built) | The whole Place aggregate: places, the city buttons, import, opening hours, the visited marker and the list of visited places, rating recalculation, the top-rated list, the best places near a point, and saving the places found on the map (ADR-011). Live discovery of places and search outside the catalog are built but outside the committed MVP. Suggestions and moderation are post-MVP | Database, Places data source (external), Geocoding service (external) |
 | Reviews (built) | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011) | Place Catalog |
 | Saved Places (partly built) | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks, the My places page and the saved places panel of the trip planner. Not yet: the lists. Saving a place found on the map would go through Place Catalog (ADR-011) | Place Catalog |
-| Trip Planner (partly built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the API for the optional budget level and hour limits, the warning when the average price of the trip is above its budget, and the places near a stop. The opening-hours and hour-limit checks are written and tested in `src/domain` but not shown yet. Not yet: the form for the budget and the hour limits, and travel-time estimates. A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
+| Trip Planner (built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the settings box for the optional budget level and hour limits (form and API), the warning when the average price of the trip is above its budget, the warnings when a visit is outside the opening hours of the place or outside the hour limits (and a note when the hours of the place are not known), the walking time estimated between two stops of a day, and the places near a stop. Not in the MVP: real travel times from a routing service (Stretch). A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
 | Itinerary Generator  | Builds a basic itinerary from top-rated places, type filters, distance, the budget average, the wishlist, the hour limits given for the generation and known opening hours. A first algorithm is in `src/domain/itinerary/itinerary.ts`, not connected to the app yet. | Place Catalog, Saved Places                                             |
 | Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, and loads the demo users, places and sample reviews. They are run by hand and reuse the rules of `src/domain` | Database, Geocoding service (external), Place Catalog rules |
 | Publishing (Stretch) | Published itineraries, sharing, bookmarks                                                                                                                                    | Trip Planner                                                            |
@@ -320,7 +320,7 @@ board and in section 2.1.
 - **Alternatives considered:** only the import script, with no live calls. It was the first version of this decision: the demos then need no external network, but a place that was not imported cannot be reviewed.
 - **Consequences:**
   - _Positive:_ with live discovery any place on the map can be reviewed or added to a trip, the catalog still works when Overpass is down (it falls back to the database), and relational integrity is kept for all reviews and trips because only saved places can be reviewed.
-  - _Trade-offs:_ the map depends on public Overpass servers for places that are not yet saved, and they can be slow or rate-limited. A place saved by `POST /api/reviews` is always assigned to the city Porto, so this must be fixed before live discovery is used in other cities. The trip route does not have this problem: it uses the city of the trip and the city areas. [ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument) decides how the two are brought together.
+  - _Trade-offs:_ the map depends on public Overpass servers for places that are not yet saved, and they can be slow or rate-limited. Until #197 (2 Dec 2026) a place saved by `POST /api/reviews` was always assigned to the city Porto, so a place in Paris reviewed from the map was saved in the wrong city. That is fixed: the reviews route now saves the place in the city whose area holds it, like the trip route (the city of the trip and the city areas), and refuses a place outside the three cities. Two copies of the code that saves the place remain. [ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument) decides how the two are brought together.
 
 #### ADR-003: Soft budget metric based on cost points
 
@@ -447,7 +447,7 @@ board and in section 2.1.
 
 #### ADR-011: One function saves a place found on the map, and the rule for its city is an argument
 
-- **Status:** Accepted. It is built with the first story that needs it: S19 (live discovery, AC2) or saving a place found on the map to a wishlist or bookmarks, as its first step. The issue is #171, under S19.
+- **Status:** Accepted. It is built with the first story that needs it: S19 (live discovery, AC2) or saving a place found on the map to a wishlist or bookmarks, as its first step. The issue is #171, under S19. Update, 3 Dec 2026: the bug that motivated it is fixed in the reviews route (#197: the city by area, `parseDiscoveredPlace`, the place saved in the transaction of the review with an insert that skips duplicates, a refusal outside Porto, Paris and Berlin), but the two copies of the saving code and the two rules for the city are still there, so the decision stands and is not built.
 - **Context:** A place found on the map becomes a `Place` the first time it is reviewed or added to a trip. Two handlers do it, each with its own copy of the sequence. Saving a place from the map to a wishlist or bookmarks would add a third copy, and a second source of places would change all of them. The copies already disagree: `POST /api/reviews` assigns the city Porto without checking the position, `POST /api/trips/[id]/stops` assigns the city of the trip, checks the position against the city areas and saves only after the stop is accepted, and S19 asks for a third rule, the nearest city of the catalog. The rules change often (the place-creation block of the reviews route changed 6 times between 1 and 19 Nov 2026, and the stories to come, S19 and ticket prices, touch it again) and the column `osmPriceLevel` (#157) had to be added in both. The full analysis is in section 4.2 ([change scenarios](#4-future-change-scenarios-coupling-cohesion-and-design-decisions)).
 - **Decision:** Two steps, because a refusal must save nothing. `parseDiscoveredPlace(placeId, raw, cityRule)` (pure, `src/domain/osm/discovered-place.ts`) checks the data and applies a city rule. `saveDiscoveredPlace(db, discovered)` (new, `src/lib/discovered-places.ts`) finds the place by id or OpenStreetMap id or creates it with `source = LAZY_OSM` and the price baseline, and the caller calls it after its own checks, inside its own transaction. A city rule is a function from a position to a city or a refusal, in `src/domain/osm/city-rules.ts`: `cityOfTrip(cityId)` for trips and `nearestCity(cities)` for reviews and saved places (the Strategy pattern, in function form).
 - **Alternatives considered:**
@@ -626,6 +626,12 @@ step are volatile.
 | `POST /api/reviews` (about 80 lines)     | Before the review. City: the first city whose name contains "Porto", created if it does not exist. A missing position becomes the centre of Porto. The position is not checked. Name, address and category fall back to defaults. No handling of two requests creating the same place. |
 | `POST /api/trips/[id]/stops` (about 60 lines) | After the stop is accepted, so a refusal saves nothing (#60). City: the city of the trip, and only if the position is inside its area (`city-areas.ts`). The data is checked by `parseDiscoveredPlace`. A lost race on the unique OpenStreetMap id answers 409. |
 
+**Update, 3 December.** The table above is the state when the scenario was written (19 Nov). PR #197 (2 Dec) changed the first row: the reviews route now
+checks the data with `parseDiscoveredPlace`, takes the city whose area holds the position (`cityContaining`), refuses a place outside Porto, Paris
+and Berlin, and saves the place in the transaction of the review with an insert that skips duplicates. The Porto assignment is gone, so the evidence of the
+drift is smaller. The functional coupling of R1 is not: each route still has its own sequence (look up, check, find the city, insert), and now the
+two rules for the city are written in two different forms. The decision (ADR-011) is therefore unchanged and still waits for #171.
+
 Both write `source = LAZY_OSM`, set the price baseline with `osmPriceLevelOf` and reuse a place that has the same OpenStreetMap
 id. The two rules differ, and neither is the one that the story S19 (live discovery) asks for, "the nearest city
 of the catalog". The copies have already drifted, as a rule written twice tends to do (ADR-002 records the
@@ -671,8 +677,8 @@ import, the seed and the backfill script.
 - **R3. Strength:** the stops route spreads the object returned by `parseDiscoveredPlace` into `place.create`
   (`...discovered`), so it must know the fields of `DiscoveredPlace`, which are columns of `Place`: model coupling.
   **Distance:** `app` and `domain` (D4). **Volatility:** the type is new, but it follows the columns of `Place`, which got a
-  new one on 19 Nov (#157) and a time zone on `City` on 12 Nov: several times in a few weeks, V3. The reviews route does not
-  use `parseDiscoveredPlace` at all: it reads the same fields by hand.
+  new one on 19 Nov (#157) and a time zone on `City` on 12 Nov: several times in a few weeks, V3. Until #197 (2 Dec) the reviews route
+  did not use `parseDiscoveredPlace` at all: it read the same fields by hand.
 - **R4.** If saving a place from the map to a wishlist copies the steps, three handlers must change together whenever the rule
   changes. They would sit in `app/api/reviews`, `app/api/trips/[id]/stops` and `app/api/saved-places` (D3), and the rule is V4.
   The relationship does not exist yet: it is the scenario.
@@ -748,12 +754,12 @@ Before and after:
 **Costs and risks.**
 
 - One more module and one more level of indirection, and two small rules to test (one with a list of cities).
-- The behaviour of the reviews route changes on purpose: it stops assigning Porto and follows S19. S19 says "the nearest city
+- The behaviour of the reviews route changes on purpose: it stops using the city whose area holds the place (#197 replaced Porto with that) and follows S19. S19 says "the nearest city
   that is in the catalog" and does not say what to do with a place that is far from every city. That has to be decided with the story.
 - The reviews handler must save the place inside the transaction of the review, as the stops handler already does, so that a
-  refused review saves no place.
-- Two users who save the same new place at the same moment race on the unique OpenStreetMap id. Today the stops route answers 409 and the
-  reviews route has no handling for it (not tested against the running app). The function inserts the place ignoring duplicates (`ON CONFLICT DO NOTHING`) and then reads it, because a plain
+  refused review saves no place (done in #197).
+- Two users who save the same new place at the same moment race on the unique OpenStreetMap id. When the scenario was written the stops route answered 409 and the
+  reviews route had no handling for it (not tested against the running app); since #197 the reviews route skips the duplicate insert. The function inserts the place ignoring duplicates (`ON CONFLICT DO NOTHING`) and then reads it, because a plain
   insert that fails would abort the transaction of the caller (checked on the local database). The second request then gets the place
   that the first one saved.
 
@@ -858,6 +864,10 @@ behind one interface, chosen at run time by a context that owns the data. `Place
   copies), so a new action has to be added to both by hand. A shared `RankingViewProps` type would make the contract
   explicit and let the compiler check both. The pagination controls are also drawn by each layout, so they are
   duplicated too (see section 6 for this kind of smell).
+- _Limit of the example:_ the two strategies differ in markup, not in an algorithm, so this is a light instance of the pattern
+  (the same idea as the layout managers of Swing, which the course uses as its example). A stronger instance is planned,
+  not built: the city rules of ADR-011 (`cityOfTrip` and `nearestCity`, functions from a position to a city) behind one
+  call. It will be described here once #171 is merged.
 - _Alternative: one component with a `layout` flag_ and `if`s inside: fewer files, but every change to one layout
   would be made next to the other, and the two layouts have little markup in common (a `<table>` against a grid of
   cards). _Alternative: CSS only_ (one markup restyled as cards): not workable here, because the table needs header
@@ -912,24 +922,28 @@ the mechanism.
 
 ## 6. Existing code smells and possible refactorings
 
-Smells found in the code at the end of Iteration 3 (1 Dec 2026), named after the catalogue of _Refactoring:
+Smells found in the code in Iteration 3 (measured again on 3 Dec 2026), named after the catalogue of _Refactoring:
 Improving the Design of Existing Code_ (Fowler, 2nd edition). Each one makes a change that the backlog already plans
-harder than it needs to be, and the third one already causes a bug.
+harder than it needs to be, and the third one caused a bug (fixed in #197, the duplicated code remains).
 
 ### 6.1. Large Class (and Long Function): the itinerary editor
 
-**Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 933 lines.
-The component `ItineraryEditor` alone runs from line 103 to line 672 (about 570 lines) and makes 13 React hook calls.
+**Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 1112 lines (933 on 1 Dec).
+The component `ItineraryEditor` alone runs from line 119 to line 725 (about 607 lines) and makes 13 React hook calls.
 It owns, at the same time: the stops of every day and their order, the visit times being typed (`timeDrafts`),
 the add-a-place search, the tabs of the side panel (Search, Saved, Map, Nearby), the HTTP calls for adding, moving,
-timing and removing a stop with their error messages, the leave-the-page guard, and since #70 the trip price summary.
+timing and removing a stop with their error messages, the leave-the-page guard, the trip price summary (#70), the limits of the day and their dialog (#145) and, in `StopCard`, the removal question (#186) and the warnings of a stop (#67).
 `StopCard`, `TabStrip` and `TimeField` are in the same file.
 
-**Design consequences.** Several stories of Iteration 3 change this one file at the same time: the walking time
+**Design consequences.** Several stories of Iteration 3 changed this one file at the same time: the walking time
 between stops (#72), the stop warnings (#67), the settings box (#145), the UI pass of the trip pages (#186) and the
 suggestions panel (#64). That is Divergent Change at the level of a file, and in practice it produced merge
 conflicts (the Nearby button of #189 against the UI pass in the component, the price summary of #180 against the
-suggestions panel in its test file).
+suggestions panel in its test file, and on 3 Dec the merges of #194, #198 and #199, which all had to be reconciled in
+`ItineraryEditor.tsx` or its test file). It also produced a defect: #67 read the hour limits from the props of the
+page, while #145 keeps the live limits in the state of the editor, so the warnings stayed stale after the limits were
+saved. The review of #199 caught it and it was fixed before the merge; one owner of the limits would have made it
+impossible.
 Reading one behaviour means scrolling past the others, and the tests of the editor (`ItineraryEditor.test.tsx`)
 have to render the whole editor to check one of them.
 
@@ -986,23 +1000,26 @@ Risk: low. The imports of about fifteen files change, so it is best done when fe
 [`POST /api/reviews`](../src/app/api/reviews/route.ts) (when the place is reviewed for the first time) and
 [`POST /api/trips/[id]/stops`](../src/app/api/trips/[id]/stops/route.ts) (when it is added to a trip). Both look the
 place up by its OpenStreetMap id and then call `place.create` with the same fields (`osmId`, `name`, `address`, `category`,
-coordinates, `priceLevel`, `osmPriceLevel`, `cityId`, `source: "LAZY_OSM"`). The copies have already drifted: the
-stops route validates the payload with `parseDiscoveredPlace` and uses the city of the trip. The reviews route checks
-each field inline, falls back to "Discovered Place" and to the coordinates of Porto, and always assigns the city Porto
-(creating it if it is missing).
+coordinates, `priceLevel`, `osmPriceLevel`, `cityId`, `source: "LAZY_OSM"`). The copies drifted: until 2 Dec the
+stops route validated the payload with `parseDiscoveredPlace` and used the city of the trip, while the reviews route
+checked each field inline, fell back to "Discovered Place" and to the coordinates of Porto, and always assigned the city
+Porto. PR #197 aligned the reviews route (it validates with `parseDiscoveredPlace`, takes the city whose area holds the
+position, refuses other places and saves inside the transaction of the review), but the two inserts remain, one with
+`create` and one with `createMany`, and the rule for the city is still two different pieces of code.
 
 **Design consequences.** This is the case that scenario 2 (section 4.2) analysed: the wishlist of places found on
 the map (#171) would add a third copy, and every change to what a place stores (the ticket price of #190 adds
-`osmCharge`) has to be made in each copy. The drift is a real defect: a place in Paris reviewed from the map is saved
-in Porto.
+`osmCharge`) has to be made in each copy. The drift was a real defect: a place in Paris reviewed from the map was saved
+in Porto, until #197.
 
 **Possible refactoring.** The decision is already recorded as ADR-011: _Extract Function_ for the shared steps
 (`saveDiscoveredPlace(db, discovered)`), with _Parameterize Function_ for the city (`cityRule`, the city of the trip
-or the nearest city), then _Substitute Algorithm_ in the reviews route so it validates with `parseDiscoveredPlace`
-like the stops route. The tests to keep are the route tests of both endpoints. A new test checks that a place
-reviewed outside Porto is saved in its own city.
+or the nearest city). The _Substitute Algorithm_ step, making the reviews route validate with `parseDiscoveredPlace`
+like the stops route, was done in #197, together with a test that a place reviewed outside Porto is saved in its own
+city. The tests to keep are the route tests of both endpoints.
 
-**Implementation status.** Planned in #171 (not started). A smaller instance of the same smell was fixed on
+**Implementation status.** Planned in #171 (not started). The bug was fixed on 2 Dec in #197, without removing the copies.
+A smaller instance of the same smell was fixed on
 1 Dec 2026: the budget levels (`€`, `€€`, `€€€`) were defined twice, in `itinerary-settings.ts` and in
 `trip-average.ts`, and could drift so that a level saved by the settings API would never warn. PR #193 removed the
 second copy and made `trip-average.ts` import the original, with a test that the trip average accepts every level
