@@ -674,9 +674,6 @@ describe("the saved places panel", () => {
   });
 });
 
-const OVER_BUDGET =
-  /^Over budget: the average price of the stops is above your/;
-
 describe("ItineraryEditor: trip price summary", () => {
   it("shows the average price, unknown prices and over-budget warning", () => {
     const pricedStops = stops.map((item, index) => ({
@@ -695,9 +692,7 @@ describe("ItineraryEditor: trip price summary", () => {
     expect(screen.getByText("Trip budget")).toBeTruthy();
 
     expect(
-      screen.getByText(
-        "Over budget: the average price of the stops is above your € budget."
-      )
+      screen.getByText("Warning: the average trip price exceeds your budget.")
     ).toBeTruthy();
 
     expect(
@@ -734,7 +729,9 @@ describe("ItineraryEditor: trip price summary", () => {
 
     expect(screen.getByText("1.5 / 3")).toBeTruthy();
 
-    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
   });
 
   it("shows an unknown average when no stops have known prices", () => {
@@ -748,7 +745,9 @@ describe("ItineraryEditor: trip price summary", () => {
       )
     ).toBeTruthy();
 
-    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
 
     expect(screen.getAllByText("Price unknown")).toHaveLength(3);
     expect(screen.queryByText(/Price: Price unknown/)).toBeNull();
@@ -771,7 +770,9 @@ describe("ItineraryEditor: trip price summary", () => {
     );
 
     expect(screen.getByText("Not set")).toBeTruthy();
-    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
   });
 
   it("updates the average and warning when a stop is removed", async () => {
@@ -802,7 +803,9 @@ describe("ItineraryEditor: trip price summary", () => {
 
     // Initially: (1 + 3) / 2 = 2.0, above the budget.
     expect(screen.getByText("2.0 / 3")).toBeTruthy();
-    expect(screen.getByText(OVER_BUDGET)).toBeTruthy();
+    expect(
+      screen.getByText("Warning: the average trip price exceeds your budget.")
+    ).toBeTruthy();
 
     // Remove the expensive stop.
     await userEvent.click(
@@ -814,7 +817,9 @@ describe("ItineraryEditor: trip price summary", () => {
       expect(screen.getByText("1.0 / 3")).toBeTruthy();
     });
 
-    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
   });
 
   it("updates the average and warning when a stop is added", async () => {
@@ -858,7 +863,9 @@ describe("ItineraryEditor: trip price summary", () => {
 
     // Initially: 1.0, equal to the budget.
     expect(screen.getByText("1.0 / 3")).toBeTruthy();
-    expect(screen.queryByText(OVER_BUDGET)).toBeNull();
+    expect(
+      screen.queryByText("Warning: the average trip price exceeds your budget.")
+    ).toBeNull();
 
     // Add the expensive place from the map.
     await userEvent.click(
@@ -872,7 +879,9 @@ describe("ItineraryEditor: trip price summary", () => {
       expect(screen.getByText("2.0 / 3")).toBeTruthy();
     });
 
-    expect(screen.getByText(OVER_BUDGET)).toBeTruthy();
+    expect(
+      screen.getByText("Warning: the average trip price exceeds your budget.")
+    ).toBeTruthy();
   });
 });
 

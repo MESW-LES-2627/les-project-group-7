@@ -14,7 +14,6 @@ import {
   Plus,
   Star,
   Trash2,
-  TriangleAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -432,12 +431,7 @@ export default function ItineraryEditor({
           <div className="mt-3 flex flex-wrap gap-6 text-sm">
             <div>
               <p className="text-slate-500">Average price</p>
-              <p
-                className={cn(
-                  "text-lg font-semibold",
-                  tripAverage.isOverBudget && "text-amber-700"
-                )}
-              >
+              <p className="text-lg font-semibold">
                 {tripAverage.averageCostPoints === null
                   ? "Unknown"
                   : `${tripAverage.averageCostPoints.toFixed(1)} / 3`}
@@ -451,7 +445,7 @@ export default function ItineraryEditor({
           </div>
 
           {tripAverage.unknownPriceCount > 0 && (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-sm text-slate-600">
               {tripAverage.unknownPriceCount}{" "}
               {tripAverage.unknownPriceCount === 1 ? "stop has" : "stops have"}{" "}
               an unknown price and{" "}
@@ -463,13 +457,9 @@ export default function ItineraryEditor({
           {tripAverage.isOverBudget && (
             <p
               role="alert"
-              className="mt-3 flex items-start gap-2 text-sm font-medium text-amber-700"
+              className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
             >
-              <TriangleAlert
-                aria-hidden
-                className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
-              />
-              <span>{`Over budget: the average price of the stops is above your ${tripBudget} budget.`}</span>
+              Warning: the average trip price exceeds your budget.
             </p>
           )}
         </section>
