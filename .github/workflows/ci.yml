@@ -8,10 +8,16 @@ concurrency:
   group: ci-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
+# The jobs only read the code; a PR cannot use the token to push or change the repository.
+permissions:
+  contents: read
+
 jobs:
   static-and-unit:
     name: Lint, Types, Tests & Build
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    # A stuck job stops here instead of spending Actions minutes for 6 hours (the default).
+    timeout-minutes: 15
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
@@ -58,6 +64,7 @@ jobs:
   integration:
     name: Integration Tests (PostgreSQL)
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:16-alpine
