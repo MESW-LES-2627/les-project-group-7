@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown,
@@ -135,7 +141,11 @@ export default function ItineraryEditor({
   const [timeDrafts, setTimeDrafts] = useState<Record<string, string>>({});
   const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  // The error is shown next to what failed: in the plan (a stop) or in the finder (adding a place).
+  const [error, setError] = useState<{
+    message: string;
+    area: "plan" | "find";
+  } | null>(null);
   const [status, setStatus] = useState("");
 
   // The page opens on the first day that has stops: a trip planned from Day 2 on should not open on an empty day.
@@ -210,10 +220,11 @@ export default function ItineraryEditor({
       | { ok: false; message: string; reload: boolean }
     >,
     done: string,
-    onSuccess?: () => void
+    onSuccess?: () => void,
+    area: "plan" | "find" = "plan"
   ): Promise<boolean> {
     setBusy(true);
-    setError("");
+    setError(null);
     setStatus("");
 
     const result = await action();
@@ -223,7 +234,7 @@ export default function ItineraryEditor({
       onSuccess?.();
       setStatus(done);
     } else {
-      setError(result.message);
+      setError({ message: result.message, area });
       if (result.reload) {
         const fresh = await fetchStops(tripId);
         if (fresh.ok) setStops(fresh.stops);
@@ -244,7 +255,8 @@ export default function ItineraryEditor({
         setSearchQuery("");
         setAddTime("");
         setFocusTarget(SEARCH_INPUT_ID);
-      }
+      },
+      "find"
     );
   }
 
@@ -262,11 +274,13 @@ export default function ItineraryEditor({
       () =>
         addStop(tripId, addStopBody(nearbyStop.dayId, toAddable(place), null)),
       `${place.name} was added to ${dayLabel(nearbyStop.dayId)}.`,
-      () => setFocusTarget(NEARBY_TYPE_FILTER_ID)
+      () => setFocusTarget(NEARBY_TYPE_FILTER_ID),
+      "find"
     );
   }
 
   function openNearby(stop: EditorStop) {
+    setError(null);
     setNearbyStopId(stop.id);
     setFinder("nearby");
     setFocusTarget(NEARBY_TYPE_FILTER_ID);
@@ -276,7 +290,7 @@ export default function ItineraryEditor({
     const place = cityPlaces.find((item) => item.id === placeId);
     // A pin that is not in the catalog is a place found on OpenStreetMap, and it is on the trip already.
     if (place) addLocalPlace(place);
-    else setError(ALREADY_PLANNED_MESSAGE);
+    else setError({ message: ALREADY_PLANNED_MESSAGE, area: "find" });
   }
 
   function addSavedPlace(placeId: string) {
@@ -297,6 +311,7 @@ export default function ItineraryEditor({
 
   // "Add a place" in a day: the search opens in the panel next to the plan, with the focus in its box.
   function openSearch() {
+    setError(null);
     setFinder("search");
     setFocusTarget(SEARCH_INPUT_ID);
   }
@@ -391,6 +406,8 @@ export default function ItineraryEditor({
             ) : (
               `${unsavedTimes.length} visit times are not saved yet`
             )
+          ) : error ? (
+            "The last change was not saved"
           ) : (
             <>
               <CircleCheck aria-hidden className="h-4 w-4 text-emerald-600" />
@@ -404,18 +421,10 @@ export default function ItineraryEditor({
           onMouseDown={(event) => event.preventDefault()}
           disabled={busy || leaving}
         >
-          Save trip
+          {error ? "Leave anyway" : "Done"}
         </Button>
       </div>
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
-        >
-          {error}
-        </p>
-      )}
       <p role="status" aria-live="polite" className="sr-only">
         {busy ? "Saving…" : status}
       </p>
@@ -477,7 +486,10 @@ export default function ItineraryEditor({
             label="Days of the trip"
             idPrefix="day"
             value={activeDayId}
-            onChange={setTargetDayId}
+            onChange={(id) => {
+              setError(null);
+              setTargetDayId(id);
+            }}
             className="flex flex-wrap gap-1.5"
             tabs={days.map((day) => {
               const count = byDay.get(day.id)?.length ?? 0;
@@ -500,6 +512,8 @@ export default function ItineraryEditor({
               };
             })}
           />
+
+          {error?.area === "plan" && <ErrorBanner message={error.message} />}
 
           {selectedDay && (
             <div
@@ -579,11 +593,16 @@ export default function ItineraryEditor({
           aria-label="Find places"
           className="min-w-0 space-y-3 lg:sticky lg:top-4"
         >
+          {error?.area === "find" && <ErrorBanner message={error.message} />}
+
           <TabStrip
             label="Where to find places"
             idPrefix="finder"
             value={shownFinder}
-            onChange={(id) => setFinder(id as FinderTab)}
+            onChange={(id) => {
+              setError(null);
+              setFinder(id as FinderTab);
+            }}
             className="flex gap-1.5"
             tabs={finderTabs}
           />
@@ -690,6 +709,17 @@ export default function ItineraryEditor({
   );
 }
 
+function ErrorBanner({ message }: { message: string }) {
+  return (
+    <p
+      role="alert"
+      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+    >
+      {message}
+    </p>
+  );
+}
+
 interface TabItem {
   id: string;
   label: ReactNode;
@@ -793,6 +823,22 @@ function StopCard({
 }: StopCardProps) {
   const config = getCategoryConfig(stop.place.category);
   const timeId = `stop-time-${stop.id}`;
+  const removeId = `remove-${stop.id}`;
+  // Removing asks first: a stray click must not delete a stop, and there is no undo.
+  const [confirming, setConfirming] = useState(false);
+  const returnFocus = useRef(false);
+
+  // The question goes away with Cancel, Escape, or another change starting, and the focus goes back to the
+  // trash button once it is enabled again (a refused removal keeps the stop, a removal that worked has none).
+  useEffect(() => {
+    if (busy) setConfirming(false);
+  }, [busy]);
+  useEffect(() => {
+    if (!confirming && !busy && returnFocus.current) {
+      returnFocus.current = false;
+      document.getElementById(removeId)?.focus();
+    }
+  }, [confirming, busy, removeId]);
 
   return (
     <li className="flex gap-3 border-b border-slate-100 py-3.5 last:border-b-0">
@@ -846,7 +892,7 @@ function StopCard({
                   target="_blank"
                   rel="noreferrer"
                   aria-label={`Details and reviews of ${stop.place.name} (opens in a new tab)`}
-                  className="ml-auto inline-flex items-center gap-0.5 text-indigo-600 underline-offset-2 hover:underline"
+                  className="ml-auto inline-flex items-center gap-0.5 rounded text-indigo-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
                 >
                   Details
                   <ExternalLink aria-hidden className="h-3 w-3" />
@@ -891,28 +937,70 @@ function StopCard({
             })}
           </div>
 
-          <div className="flex items-center gap-0.5">
+          <div
+            className="flex items-center gap-0.5"
+            onKeyDown={(event) => {
+              if (confirming && event.key === "Escape") {
+                returnFocus.current = true;
+                setConfirming(false);
+              }
+            }}
+          >
             <Button
               variant="ghost"
               size="sm"
               className="h-7 gap-1 px-2 text-xs [@media(pointer:coarse)]:h-11"
               aria-label={`Nearby places for ${stop.place.name}`}
+              disabled={busy}
               onClick={onNearby}
             >
               <MapPin />
               Nearby
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 px-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
-              aria-label={`Remove ${stop.place.name}`}
-              title="Remove"
-              disabled={busy}
-              onClick={onRemove}
-            >
-              <Trash2 />
-            </Button>
+            {confirming ? (
+              <>
+                <Button
+                  autoFocus
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2 text-xs [@media(pointer:coarse)]:h-11"
+                  aria-label={`Cancel remove ${stop.place.name}`}
+                  onClick={() => {
+                    returnFocus.current = true;
+                    setConfirming(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="h-7 px-2 text-xs [@media(pointer:coarse)]:h-11"
+                  aria-label={`Confirm remove ${stop.place.name}`}
+                  disabled={busy}
+                  onClick={() => {
+                    returnFocus.current = true;
+                    setConfirming(false);
+                    onRemove();
+                  }}
+                >
+                  Remove
+                </Button>
+              </>
+            ) : (
+              <Button
+                id={removeId}
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 px-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                aria-label={`Remove ${stop.place.name}`}
+                title="Remove"
+                disabled={busy}
+                onClick={() => setConfirming(true)}
+              >
+                <Trash2 />
+              </Button>
+            )}
           </div>
         </div>
       </div>

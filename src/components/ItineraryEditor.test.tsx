@@ -13,6 +13,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
+import "@/test-support/dom";
+import { chooseOption } from "@/test-support/select";
 import ItineraryEditor from "./ItineraryEditor";
 import type {
   EditorDay,
@@ -126,6 +128,14 @@ afterEach(() => {
 
 const move = (label: string, name: string) =>
   screen.getByRole("button", { name: `${label}: ${name}` });
+
+// Removing asks first: the trash button, then the confirmation of that stop.
+async function removeStop(name: string) {
+  await userEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
+  await userEvent.click(
+    screen.getByRole("button", { name: `Confirm remove ${name}` })
+  );
+}
 
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 const chooseDay = (n: number) => userEvent.click(tab(new RegExp(`^Day ${n}`)));
@@ -558,9 +568,7 @@ describe("ItineraryEditor: removing a stop and saving a time", () => {
     render(<ItineraryEditor {...base} />);
     await chooseDay(2);
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Remove Place D" })
-    );
+    await removeStop("Place D");
 
     await waitFor(() =>
       expect(document.activeElement).toBe(
@@ -807,9 +815,7 @@ describe("ItineraryEditor: trip price summary", () => {
     ).toBeTruthy();
 
     // Remove the expensive stop.
-    await userEvent.click(
-      screen.getByRole("button", { name: "Remove Place B" })
-    );
+    await removeStop("Place B");
 
     // Remaining average: 1.0, equal to the budget.
     await waitFor(() => {
@@ -1041,11 +1047,13 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
   it("starts with All types when Nearby is opened for another stop", async () => {
     render(<ItineraryEditor {...props} />);
     await openNearby("Place A");
-    await userEvent.selectOptions(screen.getByLabelText("Type"), "CAFE");
+    await chooseOption("Type", "Cafe");
 
     await openNearby("Place B");
 
-    expect((screen.getByLabelText("Type") as HTMLSelectElement).value).toBe("");
+    expect(screen.getByRole("combobox", { name: "Type" }).textContent).toBe(
+      "All types"
+    );
   });
 
   it("cannot add a second time while the first add is saving", async () => {
@@ -1095,5 +1103,168 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
 
     expect(screen.queryByRole("tab", { name: "Nearby" })).toBeNull();
     expect(tab("Map").getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+describe("where an error is shown (#186, AC3 of #185)", () => {
+  it("shows the error of a stop inside the plan, next to the stop", async () => {
+    fetchMock.mockImplementation(async () => json({ error: "x" }, 500));
+    render(<ItineraryEditor {...base} />);
+
+    await removeStop("Place A");
+
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(screen.getByRole("region", { name: "Plan" })).getByRole("alert")
+    ).toBe(alert);
+  });
+
+  it("shows the error of the finder inside the finder", async () => {
+    render(<ItineraryEditor {...base} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Add to Day 1 (p-A)" })
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(screen.getByRole("region", { name: "Find places" })).getByRole(
+        "alert"
+      )
+    ).toBe(alert);
+  });
+
+  it("does not say all changes are saved while an error is shown", async () => {
+    fetchMock.mockImplementation(async () => json({ error: "x" }, 500));
+    render(<ItineraryEditor {...base} />);
+
+    await removeStop("Place A");
+
+    await screen.findByRole("alert");
+    expect(screen.queryByText("All stops saved")).toBeNull();
+  });
+});
+
+describe("the button that leaves the editor", () => {
+  it("is called Done: the changes are saved one by one, so it does not save the trip", () => {
+    render(<ItineraryEditor {...base} />);
+
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save trip" })).toBeNull();
+  });
+});
+
+describe("removing a stop asks first (#186)", () => {
+  it("does not remove on the first click, and Cancel gives the focus back to the trash button", async () => {
+    render(<ItineraryEditor {...base} />);
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Cancel remove Place A" })
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Cancel remove Place A" })
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("Place A")).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
+  });
+});
+
+describe("after a refused change (#186, review)", () => {
+  const refuse = () =>
+    fetchMock.mockImplementation(async () => json({ error: "x" }, 500));
+
+  it("says Leave anyway instead of Done while the last change is not saved", async () => {
+    refuse();
+    render(<ItineraryEditor {...base} />);
+
+    await removeStop("Place A");
+
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Leave anyway" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+  });
+
+  it("forgets the error when another day is chosen", async () => {
+    refuse();
+    render(<ItineraryEditor {...base} />);
+    await removeStop("Place A");
+    await screen.findByRole("alert");
+
+    await chooseDay(2);
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
+  });
+
+  it("forgets the error when another place finder is chosen", async () => {
+    refuse();
+    render(<ItineraryEditor {...base} />);
+    await removeStop("Place A");
+    await screen.findByRole("alert");
+
+    await openSearch();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("gives the focus back to the trash button when the confirmed removal is refused", async () => {
+    refuse();
+    render(<ItineraryEditor {...base} />);
+
+    await removeStop("Place A");
+
+    await screen.findByRole("alert");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Remove Place A" })
+      )
+    );
+  });
+});
+
+describe("the question before a removal closes (#186, review)", () => {
+  it("closes with Escape and the focus goes back to the trash button", async () => {
+    render(<ItineraryEditor {...base} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(
+      screen.queryByRole("button", { name: "Confirm remove Place A" })
+    ).toBeNull();
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
+  });
+
+  it("closes when another change starts, so it cannot be answered later by mistake", async () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    render(<ItineraryEditor {...base} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove Place A" })
+    );
+
+    await userEvent.type(
+      screen.getByLabelText("Visit time of Place B"),
+      "1030{Enter}"
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Confirm remove Place A" })
+      ).toBeNull()
+    );
   });
 });

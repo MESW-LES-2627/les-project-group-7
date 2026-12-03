@@ -1,5 +1,7 @@
 import { headers } from "next/headers";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { toTripResponse } from "@/domain/trips/trip-response";
@@ -77,6 +79,13 @@ export default async function TripPage({ params }: TripPageProps) {
 
   return (
     <main className="px-4 py-8 sm:px-6 lg:px-8">
+      <Link
+        href="/trips"
+        className="mb-3 inline-flex items-center gap-1 rounded py-1 text-sm text-slate-600 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
+      >
+        <ArrowLeft aria-hidden className="h-4 w-4" />
+        Back to My trips
+      </Link>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

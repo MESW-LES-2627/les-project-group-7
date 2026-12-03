@@ -24,6 +24,7 @@ const config: Config = {
         emerald: themed("emerald", [50, 200, 700, 800]),
         amber: themed("amber", [50, 100, 200, 700, 800]),
         indigo: themed("indigo", [50, 200]),
+        rose: themed("rose", [50, 200, 700]),
       },
       backgroundColor: { white: "rgb(var(--surface) / <alpha-value>)" },
     },
