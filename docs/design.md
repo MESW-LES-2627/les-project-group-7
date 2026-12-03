@@ -296,7 +296,7 @@ board and in section 2.1.
 | ADR-009 | Authentication with Better Auth                           | Accepted              |
 | ADR-010 | One function recomputes the stored values of a place      | Accepted              |
 | ADR-011 | One function saves a place found on the map, and the rule for its city is an argument | Accepted (built with S19 or the first story that needs it) |
-| ADR-012 | Automated CI Pipeline, Real Postgres Integration Tests, and SonarCloud Quality Gate | Accepted              |
+| ADR-012 | CI on every pull request, with integration tests on a real PostgreSQL and the SonarCloud quality gate | Accepted              |
 
 #### ADR-001: Full-stack architecture with Next.js 15 App Router
 
@@ -460,20 +460,20 @@ board and in section 2.1.
   - _Trade-offs:_ one more module and one more level of indirection. The reviews route stops assigning Porto, so S19 has to say what happens to a place that is far from every city. The function inserts the place ignoring duplicates and then reads it, so two requests for the same new place do not collide (a plain insert that fails would abort the transaction of the caller).
   - _Revisit:_ when a second source of places is added (`Place.osmId` and `source = LAZY_OSM` name the provider), or when the city rules need more than a position.
 
-#### ADR-012: Automated CI Pipeline, Real Postgres Integration Tests, and SonarCloud Quality Gate
+#### ADR-012: CI on every pull request, with integration tests on a real PostgreSQL and the SonarCloud quality gate
 
 - **Status:** Accepted (built with US-P2-01 / #80)
-- **Context:** Previously, pull requests relied exclusively on manual local execution of tests and format checks, and CD (`deploy.yml`) only ran upon direct push to `dev` or `main`. The team needed automated continuous integration on every pull request to enforce code quality, run integration tests against a real PostgreSQL instance (AC5), generate code coverage, and enforce SonarCloud Quality Gates (AC4) prior to merging.
+- **Context:** Tests and format checks of a pull request only ran when someone ran them by hand, and `deploy.yml` only runs on a push to `dev` or `main`. Before a merge, each pull request has to pass the quality checks, run integration tests against a real PostgreSQL (AC5), produce coverage and pass the SonarCloud quality gate (AC4).
 - **Decision:**
-  1. _Separate CI from CD:_ `.github/workflows/ci.yml` is dedicated strictly to pull requests targeting `dev` and `main`, running static checks and automated tests in parallel. `deploy.yml` remains dedicated exclusively to deployment upon merge to `dev` and `main`.
-  2. _Linting parity:_ Add `eslint` and `eslint-config-next` with the `"lint": "next lint"` script in `package.json`, integrated into CI alongside `tsc --noEmit`, `knip` and `format:check`.
-  3. _Isolated ephemeral database for integration tests:_ Run integration tests in CI against an ephemeral `postgres:16` service container on the GitHub Actions runner. Migrations (`prisma migrate deploy`) and `seed` are executed locally in the container, testing API routes end-to-end without mocking Prisma and without consuming cloud (Neon) quotas.
-  4. _Separation of test suites:_ Keep `npm test` focused on fast, in-memory unit and domain logic tests (running in ~2 seconds without requiring a local database running). Add `"test:integration"` to run the real database test suite.
-  5. _Selective JSDOM for component tests:_ Retain `node` as the default fast test runner environment, configuring JSDOM and `@testing-library/react` per test file (`// @vitest-environment jsdom`) where real DOM browser interactions are validated.
-  6. _SonarCloud integration:_ Instrument Vitest with `@vitest/coverage-v8` to generate LCOV coverage reports (`coverage/lcov.info`) and invoke the official SonarCloud scanner with `sonar-project.properties`.
+  1. _CI apart from deployment:_ `.github/workflows/ci.yml` runs only on pull requests into `dev` and `main`, with the static checks and the tests in two parallel jobs. `deploy.yml` still only deploys, after a merge into `dev` or `main`.
+  2. _Lint:_ `eslint` and `eslint-config-next`, with the script `"lint": "next lint"` in `package.json`. CI runs it with `tsc --noEmit`, `knip` and `format:check`.
+  3. _A temporary database for the integration tests:_ a `postgres:16` service container on the GitHub Actions runner. CI runs `prisma migrate deploy` and `seed` against it, then tests the API routes end to end without mocking Prisma and without spending the Neon quota.
+  4. _Two test suites:_ `npm test` keeps the fast unit and domain tests, which run in about 2 seconds without a database. `npm run test:integration` runs the tests that need the database.
+  5. _JSDOM only where needed:_ `node` stays the default test environment. A component test that needs a DOM sets JSDOM in its own file (`// @vitest-environment jsdom`) and uses `@testing-library/react`.
+  6. _SonarCloud:_ Vitest writes an LCOV report (`coverage/lcov.info`) with `@vitest/coverage-v8`, and the SonarCloud scanner reads it through `sonar-project.properties`.
 - **Consequences:**
-  - _Positive:_ Every PR is verified automatically against compilation, lint, style, and integration constraints; the migrations are applied to an empty database on every PR, so a migration that cannot run fails before it reaches the dev or prod database; fast local test loops remain intact for developers.
-  - _Trade-offs:_ CI execution takes slightly longer (~45-60s) due to PostgreSQL container provisioning; requires maintaining ESLint rules aligned with Prettier. The checks only block a merge when a ruleset or branch protection requires them, and the SonarCloud scan only runs when the `SONAR_TOKEN` secret exists; both are set by a repository admin ([deployment.md](deployment.md#ci-on-pull-requests)).
+  - _Positive:_ every pull request is checked for types, lint, format, tests and the build without anyone running them. Each run applies the migrations to an empty database, so a migration that cannot run fails before it reaches the dev or prod database. The local test loop stays fast.
+  - _Trade-offs:_ starting the PostgreSQL container adds about 45 to 60 seconds, and the ESLint rules have to stay compatible with Prettier. The checks only block a merge when a ruleset or branch protection requires them, and the SonarCloud scan only runs when the `SONAR_TOKEN` secret exists. A repository admin sets both ([deployment.md](deployment.md#ci-on-pull-requests)).
 
 ## 4. Future change scenarios: coupling, cohesion, and design decisions
 
