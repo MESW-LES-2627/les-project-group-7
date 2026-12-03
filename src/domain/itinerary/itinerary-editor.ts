@@ -45,8 +45,9 @@ export function walkingMinutesBetweenStops(
     next.place.longitude
   );
 
-  // Use the default walking speed with the full straight-line distance.
-  return estimateWalkingMinutes(distanceKm, undefined, 1);
+  // The same walking speed and street detour as the nearby suggestions, so a distance
+  // reads as the same number of minutes everywhere in the app.
+  return estimateWalkingMinutes(distanceKm);
 }
 
 export type StopMove = "up" | "down" | "previous-day" | "next-day";

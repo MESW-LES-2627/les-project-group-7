@@ -145,8 +145,8 @@ it("shows approximate walking times only between consecutive stops of the select
 
   const [first, second, third] = screen.getAllByRole("listitem");
   expect(within(first).queryByText(/min walk/)).toBeNull();
-  expect(within(second).getByText("≈ 13 min walk")).toBeTruthy();
-  expect(within(third).getByText("≈ 27 min walk")).toBeTruthy();
+  expect(within(second).getByText("≈ 17 min walk")).toBeTruthy();
+  expect(within(third).getByText("≈ 35 min walk")).toBeTruthy();
 
   await chooseDay(2);
   expect(screen.queryByText(/min walk/)).toBeNull();
@@ -171,11 +171,11 @@ it("recalculates walking times after a reorder saves", async () => {
   const moveUp = move("Move up", "Place B");
   await userEvent.click(moveUp);
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.getByText("≈ 27 min walk")).toBeTruthy();
+  expect(screen.getByText("≈ 35 min walk")).toBeTruthy();
 
   await userEvent.click(moveUp);
-  expect(await screen.findByText("≈ 40 min walk")).toBeTruthy();
-  expect(screen.queryByText("≈ 27 min walk")).toBeNull();
+  expect(await screen.findByText("≈ 52 min walk")).toBeTruthy();
+  expect(screen.queryByText("≈ 35 min walk")).toBeNull();
   expect(
     within(screen.getAllByRole("listitem")[0]).queryByText(/min walk/)
   ).toBeNull();

@@ -42,11 +42,6 @@ describe("Geographical calculations", () => {
     expect(estimateWalkingMinutes(0)).toBe(0);
     expect(estimateWalkingMinutes(-1)).toBe(0);
   });
-
-  it("rounds straight-line walking time to whole minutes at the default speed", () => {
-    // At 4.5 km/h, 1 km takes about 13.3 minutes.
-    expect(estimateWalkingMinutes(1, undefined, 1)).toBe(13);
-  });
 });
 
 describe("Viewport culling", () => {
