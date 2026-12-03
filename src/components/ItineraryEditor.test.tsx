@@ -1406,6 +1406,75 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
     expect(screen.queryByText("Opening hours unknown.")).toBeNull();
   });
 
+  describe("when the limits are changed in the Limits dialog", () => {
+    const saveLimits = async (
+      start: string | null,
+      end: string | null,
+      clear = false
+    ) => {
+      await userEvent.click(
+        screen.getByRole("button", { name: "Edit limits" })
+      );
+      const dialog = within(screen.getByRole("dialog", { name: "Limits" }));
+      if (clear) {
+        await userEvent.click(
+          dialog.getByRole("button", { name: "Clear hours" })
+        );
+      }
+      if (start !== null) {
+        fireEvent.change(dialog.getByLabelText("Day start"), {
+          target: { value: start },
+        });
+      }
+      if (end !== null) {
+        fireEvent.change(dialog.getByLabelText("Day end"), {
+          target: { value: end },
+        });
+      }
+      await userEvent.click(
+        dialog.getByRole("button", { name: "Save limits" })
+      );
+    };
+
+    it("warns at once, without a reload, once the limits are saved", async () => {
+      fetchMock.mockResolvedValueOnce(
+        json({ budgetLevel: null, dayStart: "09:00", dayEnd: "20:00" })
+      );
+      render(
+        <ItineraryEditor
+          {...base}
+          initialStops={[scheduledStop("21:30", "09:00-23:30")]}
+        />
+      );
+      expect(screen.queryByText(personalWarning)).toBeNull();
+
+      await saveLimits("09:00", "20:00");
+
+      expect(await screen.findByText(personalWarning)).toBeTruthy();
+    });
+
+    it("stops warning at once when the limits are cleared", async () => {
+      fetchMock.mockResolvedValueOnce(
+        json({ budgetLevel: null, dayStart: null, dayEnd: null })
+      );
+      render(
+        <ItineraryEditor
+          {...base}
+          dayStart="09:00"
+          dayEnd="20:00"
+          initialStops={[scheduledStop("21:30", "09:00-23:30")]}
+        />
+      );
+      expect(screen.getByText(personalWarning)).toBeTruthy();
+
+      await saveLimits(null, null, true);
+
+      await waitFor(() =>
+        expect(screen.queryByText(personalWarning)).toBeNull()
+      );
+    });
+  });
+
   it("warns when a visit is outside the preferred daily hours", () => {
     render(
       <ItineraryEditor

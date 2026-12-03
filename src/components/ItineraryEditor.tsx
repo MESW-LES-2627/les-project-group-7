@@ -572,8 +572,8 @@ export default function ItineraryEditor({
                             )
                       }
                       visitDate={selectedDay.date}
-                      dayStart={dayStart}
-                      dayEnd={dayEnd}
+                      dayStart={limits.dayStart}
+                      dayEnd={limits.dayEnd}
                       catalogPlace={cityPlaces.find(
                         (place) => place.id === stop.placeId
                       )}
@@ -925,7 +925,7 @@ function StopCard({
             </p>
 
             {opening === "outside" && (
-              <p role="alert" className="mt-1 text-xs text-amber-700">
+              <p role="status" className="mt-1 text-xs text-amber-700">
                 Warning: visit is outside the place&apos;s opening hours.
               </p>
             )}
@@ -937,7 +937,7 @@ function StopCard({
             )}
 
             {outsidePersonalHours && (
-              <p role="alert" className="mt-1 text-xs text-amber-700">
+              <p role="status" className="mt-1 text-xs text-amber-700">
                 Warning: visit is outside your preferred daily hours.
               </p>
             )}
