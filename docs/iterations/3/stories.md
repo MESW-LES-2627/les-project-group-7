@@ -30,7 +30,6 @@ pull requests that deliver them. A story counts as done only when all its issues
 - US-E8-01 (the basic generator, #73 with #74, #75, #76 and #147) and the lists of saved places (US-D2, #47 to #52) moved
   whole to Iteration 4, as the plan says. The first algorithm of the generator is in `src/domain/itinerary/itinerary.ts`
   and is not connected to the app.
-- US-S11-01 Show the ticket price from OpenStreetMap (#190, Stretch): pull request #191 is open.
 
 ## Other work in the iteration
 
