@@ -151,7 +151,7 @@ export default function ReviewModal({
       {/* Wider on bigger screens, up to 768 px (#187) */}
       <DialogContent
         onClose={onClose}
-        className="p-5 sm:max-w-xl sm:p-6 lg:max-w-2xl 2xl:max-w-3xl"
+        className="p-5 [overflow-wrap:anywhere] sm:max-w-xl sm:p-6 lg:max-w-2xl 2xl:max-w-3xl"
       >
         <DialogHeader>
           <div className="flex items-center gap-2">
@@ -200,7 +200,7 @@ export default function ReviewModal({
         {currentUsername && (
           <Card className="mt-4 border-slate-200/80 bg-slate-50">
             <CardContent className="flex items-center gap-2 p-2.5 text-xs text-slate-700">
-              <User className="h-4 w-4 text-indigo-600" />
+              <User className="h-4 w-4 shrink-0 text-indigo-600" />
               <span>
                 Posting as:{" "}
                 <strong className="text-slate-900">@{currentUsername}</strong>
@@ -365,8 +365,8 @@ export default function ReviewModal({
               {ownReviewsFirst(reviews, isOwnReview).map((review) => (
                 <Card key={review.id} className="border-slate-100 bg-slate-50">
                   <CardContent className="p-2.5 text-xs">
-                    <div className="mb-1 flex items-center justify-between text-xs text-slate-500">
-                      <span className="font-semibold text-slate-800">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 text-xs text-slate-500">
+                      <span className="min-w-0 break-all font-semibold text-slate-800">
                         @{review.user?.username || "anonymous"}
                       </span>
                       <div className="flex items-center gap-1.5">
@@ -385,7 +385,9 @@ export default function ReviewModal({
                       </div>
                     </div>
                     {review.text && (
-                      <p className="mt-1 text-slate-600">{review.text}</p>
+                      <p className="mt-1 break-words text-slate-600">
+                        {review.text}
+                      </p>
                     )}
                   </CardContent>
                 </Card>
