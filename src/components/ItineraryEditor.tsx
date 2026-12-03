@@ -64,6 +64,8 @@ import {
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
+import { openingStatus } from "@/domain/osm/opening-hours";
+import { isOutsideHourLimits } from "@/domain/itinerary/hour-limits";
 import {
   isBudgetLevel,
   type ItinerarySettings,
@@ -569,6 +571,9 @@ export default function ItineraryEditor({
                               stop
                             )
                       }
+                      visitDate={selectedDay.date}
+                      dayStart={limits.dayStart}
+                      dayEnd={limits.dayEnd}
                       catalogPlace={cityPlaces.find(
                         (place) => place.id === stop.placeId
                       )}
@@ -803,6 +808,9 @@ function TabStrip({
 interface StopCardProps {
   stop: EditorStop;
   walkingMinutes: number | null;
+  visitDate: string;
+  dayStart: string | null;
+  dayEnd: string | null;
   busy: boolean;
   moves: {
     move: StopMove;
@@ -823,6 +831,9 @@ interface StopCardProps {
 function StopCard({
   stop,
   walkingMinutes,
+  visitDate,
+  dayStart,
+  dayEnd,
   busy,
   moves,
   onMove,
@@ -851,6 +862,18 @@ function StopCard({
       document.getElementById(removeId)?.focus();
     }
   }, [confirming, busy, removeId]);
+
+  const savedTime = stop.visitTime;
+
+  const opening = savedTime
+    ? openingStatus(
+        stop.place.openingHours,
+        new Date(`${visitDate}T00:00:00Z`),
+        savedTime
+      )
+    : null;
+
+  const outsidePersonalHours = isOutsideHourLimits(dayStart, dayEnd, savedTime);
 
   return (
     <li className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
@@ -900,6 +923,24 @@ function StopCard({
                 ? `Price: ${formatPriceLevel(stop.place.priceLevel)}`
                 : "Price unknown"}
             </p>
+
+            {opening === "outside" && (
+              <p role="status" className="mt-1 text-xs text-amber-700">
+                Warning: visit is outside the place&apos;s opening hours.
+              </p>
+            )}
+
+            {opening === "unknown" && (
+              <p className="mt-1 text-xs text-slate-500">
+                Opening hours unknown.
+              </p>
+            )}
+
+            {outsidePersonalHours && (
+              <p role="status" className="mt-1 text-xs text-amber-700">
+                Warning: visit is outside your preferred daily hours.
+              </p>
+            )}
 
             {catalogPlace && (
               <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600">
