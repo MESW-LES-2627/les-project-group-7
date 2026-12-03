@@ -117,8 +117,11 @@ describe("TripPage", () => {
     );
     expect(html).toContain('value="10:00"');
     expect(html).toContain("Remove Serralves");
-    expect(html).toContain("Save trip");
-    expect(html).toContain("All changes saved");
+    expect(html).toContain("Done");
+    expect(html).toMatch(
+      /href="\/trips"[^>]*>(<svg.*?<\/svg>)?Back to My trips/
+    );
+    expect(html).toContain("All stops saved");
     // the page opens on the first day that has stops, Day 2 here
     expect(html).toContain("Wed 2 Dec 2026");
     expect(html).toContain('aria-label="Day 2, 2 places"');

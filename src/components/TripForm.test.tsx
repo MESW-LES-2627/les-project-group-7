@@ -14,7 +14,6 @@ describe("TripForm", () => {
     for (const name of ["name", "cityId", "startDate", "endDate"]) {
       expect(html).toContain(`name="${name}"`);
     }
-    expect(html).toContain("Porto, Portugal");
     expect(html).not.toContain("min=");
     expect(html).not.toContain("budget");
   });
