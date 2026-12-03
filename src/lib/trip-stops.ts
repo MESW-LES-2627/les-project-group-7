@@ -51,6 +51,7 @@ export const STOP_SELECT = {
       latitude: true,
       longitude: true,
       priceLevel: true,
+      openingHours: true,
     },
   },
 } as const;

@@ -41,6 +41,7 @@ function stop(
       latitude: 41.1,
       longitude: -8.6,
       priceLevel: null,
+      openingHours: null,
     },
   };
 }
@@ -264,6 +265,7 @@ describe("stopMapPins and mapCenter", () => {
         latitude: lat,
         longitude: -8,
         priceLevel: null,
+        openingHours: null,
       },
     }) as EditorStop;
 

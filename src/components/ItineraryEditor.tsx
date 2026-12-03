@@ -55,6 +55,8 @@ import {
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
+import { openingStatus } from "@/domain/osm/opening-hours";
+import { isOutsideHourLimits } from "@/domain/itinerary/hour-limits";
 import { isBudgetLevel } from "@/domain/itinerary/itinerary-settings";
 import { formatPriceLevel, isPriceLevel } from "@/domain/reviews/rating";
 
@@ -65,6 +67,8 @@ interface ItineraryEditorProps {
   initialStops: EditorStop[];
   cityPlaces: PlaceItem[];
   budgetLevel: string | null;
+  dayStart: string | null;
+  dayEnd: string | null;
 }
 
 const SEARCH_INPUT_ID = "itinerary-place-search";
@@ -107,6 +111,8 @@ export default function ItineraryEditor({
   initialStops,
   cityPlaces,
   budgetLevel,
+  dayStart,
+  dayEnd,
 }: ItineraryEditorProps) {
   const router = useRouter();
   const [stops, setStops] = useState(initialStops);
@@ -519,6 +525,9 @@ export default function ItineraryEditor({
                     <StopCard
                       key={stop.id}
                       stop={stop}
+                      visitDate={selectedDay.date}
+                      dayStart={dayStart}
+                      dayEnd={dayEnd}
                       catalogPlace={cityPlaces.find(
                         (place) => place.id === stop.placeId
                       )}
@@ -736,6 +745,9 @@ function TabStrip({
 
 interface StopCardProps {
   stop: EditorStop;
+  visitDate: string;
+  dayStart: string | null;
+  dayEnd: string | null;
   busy: boolean;
   moves: {
     move: StopMove;
@@ -755,6 +767,9 @@ interface StopCardProps {
 
 function StopCard({
   stop,
+  visitDate,
+  dayStart,
+  dayEnd,
   busy,
   moves,
   onMove,
@@ -767,6 +782,22 @@ function StopCard({
 }: StopCardProps) {
   const config = getCategoryConfig(stop.place.category);
   const timeId = `stop-time-${stop.id}`;
+
+  const savedTime = stop.visitTime;
+
+  const opening = savedTime
+    ? openingStatus(
+        stop.place.openingHours,
+        new Date(`${visitDate}T00:00:00Z`),
+        savedTime
+      )
+    : null;
+
+  const outsidePersonalHours = isOutsideHourLimits(
+    dayStart,
+    dayEnd,
+    savedTime
+  );
 
   return (
     <li className="flex gap-3 border-b border-slate-100 py-3.5 last:border-b-0">
@@ -806,6 +837,24 @@ function StopCard({
                 ? `Price: ${formatPriceLevel(stop.place.priceLevel)}`
                 : "Price unknown"}
             </p>
+
+            {opening === "outside" && (
+              <p role="alert" className="mt-1 text-xs text-amber-700">
+                Warning: visit is outside the place&apos;s opening hours.
+              </p>
+            )}
+
+            {opening === "unknown" && (
+              <p className="mt-1 text-xs text-slate-500">
+                Opening hours unknown.
+              </p>
+            )}
+
+            {outsidePersonalHours && (
+              <p role="alert" className="mt-1 text-xs text-amber-700">
+                Warning: visit is outside your preferred daily hours.
+              </p>
+            )}
 
             {catalogPlace && (
               <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600">

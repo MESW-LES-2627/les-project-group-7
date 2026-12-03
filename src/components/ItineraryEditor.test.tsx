@@ -67,6 +67,7 @@ function stop(
       latitude: 41.1,
       longitude: -8.6,
       priceLevel: null,
+      openingHours: null,
     },
   };
 }
@@ -99,6 +100,8 @@ const base = {
   initialStops: stops,
   cityPlaces,
   budgetLevel: null,
+  dayStart: null,
+  dayEnd: null,
 };
 
 const json = (body: unknown, status = 200) =>
@@ -910,5 +913,258 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
 
     expect(screen.queryByRole("tab", { name: "Nearby" })).toBeNull();
     expect(tab("Map").getAttribute("aria-selected")).toBe("true");
+  });
+});
+
+
+describe("ItineraryEditor: stop warnings (#67)", () => {
+  const openingWarning =
+    "Warning: visit is outside the place's opening hours.";
+
+  const personalWarning =
+    "Warning: visit is outside your preferred daily hours.";
+
+  function scheduledStop(
+    time: string | null,
+    openingHours: string | null = "09:00-18:00"
+  ): EditorStop {
+    const original = stop("A", "d1", 1, time);
+
+    return {
+      ...original,
+      place: {
+        ...original.place,
+        openingHours,
+      },
+    };
+  }
+
+  it("warns when a visit is outside the place's opening hours", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("20:00")]}
+      />
+    );
+
+    expect(screen.getByText(openingWarning)).toBeTruthy();
+  });
+
+  it("does not warn when a visit is within opening hours", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("10:00")]}
+      />
+    );
+
+    expect(screen.queryByText(openingWarning)).toBeNull();
+    expect(screen.queryByText("Opening hours unknown.")).toBeNull();
+  });
+
+  it("shows unknown opening hours without claiming the place is closed", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("20:00", null)]}
+      />
+    );
+
+    expect(screen.getByText("Opening hours unknown.")).toBeTruthy();
+    expect(screen.queryByText(openingWarning)).toBeNull();
+  });
+
+  it("shows unknown opening hours when the hours cannot be interpreted", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("20:00", "not available")]}
+      />
+    );
+
+    expect(screen.getByText("Opening hours unknown.")).toBeTruthy();
+    expect(screen.queryByText(openingWarning)).toBeNull();
+  });
+
+  it("does not show opening hours warnings without a visit time", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop(null)]}
+      />
+    );
+
+    expect(screen.queryByText(openingWarning)).toBeNull();
+    expect(screen.queryByText("Opening hours unknown.")).toBeNull();
+  });
+
+  it("warns when a visit is outside the preferred daily hours", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("21:30")]}
+        dayStart="09:00"
+        dayEnd="20:00"
+      />
+    );
+
+    expect(screen.getByText(personalWarning)).toBeTruthy();
+  });
+
+  it("does not warn when a visit is within preferred daily hours", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("10:00")]}
+        dayStart="09:00"
+        dayEnd="20:00"
+      />
+    );
+
+    expect(screen.queryByText(personalWarning)).toBeNull();
+    expect(screen.queryByText(openingWarning)).toBeNull();
+  });
+
+  it("does not warn when the visit is exactly at a personal time boundary", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[
+          scheduledStop("09:00"),
+          {
+            ...scheduledStop("20:00"),
+            id: "B",
+            placeId: "p-B",
+            position: 2,
+          },
+        ]}
+        dayStart="09:00"
+        dayEnd="20:00"
+      />
+    );
+
+    expect(screen.queryByText(personalWarning)).toBeNull();
+  });
+
+  it("does not apply personal hour restrictions when no limits are set", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("21:30")]}
+        dayStart={null}
+        dayEnd={null}
+      />
+    );
+
+    expect(screen.queryByText(personalWarning)).toBeNull();
+  });
+
+  it("checks only the start time when there is no end limit", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("08:00")]}
+        dayStart="09:00"
+        dayEnd={null}
+      />
+    );
+
+    expect(screen.getByText(personalWarning)).toBeTruthy();
+  });
+
+  it("does not warn after the start time when there is no end limit", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("21:30")]}
+        dayStart="09:00"
+        dayEnd={null}
+      />
+    );
+
+    expect(screen.queryByText(personalWarning)).toBeNull();
+  });
+
+  it("checks only the end time when there is no start limit", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("21:30")]}
+        dayStart={null}
+        dayEnd="20:00"
+      />
+    );
+
+    expect(screen.getByText(personalWarning)).toBeTruthy();
+  });
+
+  it("does not warn before the end time when there is no start limit", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("08:00")]}
+        dayStart={null}
+        dayEnd="20:00"
+      />
+    );
+
+    expect(screen.queryByText(personalWarning)).toBeNull();
+  });
+
+  it("can show both warnings independently for the same visit", () => {
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[scheduledStop("21:30")]}
+        dayStart="09:00"
+        dayEnd="20:00"
+      />
+    );
+
+    expect(screen.getByText(openingWarning)).toBeTruthy();
+    expect(screen.getByText(personalWarning)).toBeTruthy();
+  });
+
+  it("removes the warnings after a valid visit time is saved", async () => {
+    const initial = scheduledStop("21:30");
+    const updated = scheduledStop("10:00");
+
+    fetchMock.mockImplementation(async () =>
+      json({ stops: [updated] })
+    );
+
+    render(
+      <ItineraryEditor
+        {...base}
+        initialStops={[initial]}
+        dayStart="09:00"
+        dayEnd="20:00"
+      />
+    );
+
+    expect(screen.getByText(openingWarning)).toBeTruthy();
+    expect(screen.getByText(personalWarning)).toBeTruthy();
+
+    const field = screen.getByLabelText(
+      "Visit time of Place A"
+    ) as HTMLInputElement;
+
+    await userEvent.clear(field);
+    await userEvent.type(field, "10:00{Enter}");
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled();
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(openingWarning)).toBeNull();
+      expect(screen.queryByText(personalWarning)).toBeNull();
+    });
+
+    expect(
+      (screen.getByLabelText(
+        "Visit time of Place A"
+      ) as HTMLInputElement).value
+    ).toBe("10:00");
   });
 });

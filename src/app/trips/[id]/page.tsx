@@ -109,6 +109,8 @@ export default async function TripPage({ params }: TripPageProps) {
           initialStops={stops.map(toStopResponse)}
           cityPlaces={cityPlaces}
           budgetLevel={itinerary.budgetLevel}
+          dayStart={itinerary.dayStart}
+          dayEnd={itinerary.dayEnd}
         />
       </SavedPlacesProvider>
     </main>
