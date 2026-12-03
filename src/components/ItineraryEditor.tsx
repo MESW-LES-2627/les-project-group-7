@@ -420,7 +420,6 @@ export default function ItineraryEditor({
         {busy ? "Saving…" : status}
       </p>
 
-      {/* Side by side from 1024 px, on the same columns as the plan and the panel under them, and as tall as each other */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section
           aria-label="Trip price summary"

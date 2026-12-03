@@ -265,7 +265,6 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
     render(<ItineraryEditor {...base} dayStart="09:00" />);
     await openLimits();
     const start = dialog().getByLabelText<HTMLInputElement>("Day start");
-    // The browser gives "" for 09:-- and marks it as bad input.
     Object.defineProperty(start, "validity", { value: { badInput: true } });
     fireEvent.change(start, { target: { value: "" } });
     await userEvent.click(

@@ -100,7 +100,6 @@ export default function ItinerarySettingsBox({
     setOpen(true);
   }
 
-  // Escape, the backdrop, the X and Cancel close it the same way, but not while the request is in flight.
   function handleClose() {
     if (!saving) setOpen(false);
   }
@@ -148,7 +147,6 @@ export default function ItinerarySettingsBox({
     const result = await saveItinerarySettings(tripId, validated.value);
     setSaving(false);
 
-    // A failed save keeps the dialog and the draft, so the person can try again.
     if (!result.ok) {
       setFailure(result.message);
       return;
@@ -166,7 +164,6 @@ export default function ItinerarySettingsBox({
       aria-labelledby={`${id}-title`}
       className="rounded-2xl border border-slate-200 bg-white p-4"
     >
-      {/* Laid out like the price summary beside it: a title and the saved values */}
       <div className="flex items-start justify-between gap-3">
         <h2 id={`${id}-title`} className="font-semibold text-slate-900">
           Limits
@@ -265,7 +262,6 @@ export default function ItinerarySettingsBox({
                   Day hours
                 </legend>
                 <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-                  {/* Start and end stay together on one line; on a phone they share its width equally */}
                   <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2 sm:flex sm:w-auto">
                     {HOUR_FIELDS.map(({ field, label }, index) => {
                       const fieldId = `${id}-${field}`;
