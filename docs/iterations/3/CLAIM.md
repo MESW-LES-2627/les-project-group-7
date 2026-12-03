@@ -24,6 +24,7 @@ Use links that work on tag `iter-3`. If something does not exist yet, write `non
 | Staging | https://les-group7-dev.vercel.app |
 |  |  |
 | CI/CD Pipeline | https://github.com/MESW-LES-2627/les-project-group-7/blob/iter-3/.github/workflows/deploy.yml |
+| CI on pull requests | https://github.com/MESW-LES-2627/les-project-group-7/blob/iter-3/.github/workflows/ci.yml |
 |  |  |
 | Stories in this increment | https://github.com/MESW-LES-2627/les-project-group-7/blob/iter-3/docs/iterations/3/stories.md |
 | Retrospective | https://github.com/MESW-LES-2627/les-project-group-7/blob/iter-3/docs/iterations/3/retrospective.md |

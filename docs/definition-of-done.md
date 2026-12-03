@@ -19,7 +19,7 @@ A story or task is Done when it is merged into `prd` and all of this is true.
 - [ ] The issue has **acceptance criteria** that a person can check, and says which
       MVP feature it belongs to (see [mvp.md](mvp.md)).
 - [ ] **One teammate other than the author** reviewed and approved it.
-- [ ] Build, lint and tests **pass** on the pull request.
+- [ ] Build, lint and tests **pass** on the pull request (the CI of [ADR-012](design.md#adr-012-ci-on-every-pull-request-with-integration-tests-on-a-real-postgresql-and-the-sonarcloud-quality-gate) runs them).
 - [ ] Business rules have **automated unit tests** (for example rating recalculation,
       days from trip dates, opening-hours check, generator rules).
 

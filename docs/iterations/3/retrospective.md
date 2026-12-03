@@ -7,7 +7,7 @@ retrospective meeting and changes what it does not agree with.
 
 ## What went well
 
-- Six of the seven stories of the plan are merged whole, as the plan asked: nothing is left half done. A person can
+- The stories of the plan are merged whole, as the plan asked: nothing is left half done. A person can
   now set the budget level and the hour limits of a trip, see the best places near a stop, see the average price against
   the budget, see the walking time between stops, and get a warning when a visit is outside the opening hours or the
   hour limits.
@@ -20,11 +20,13 @@ retrospective meeting and changes what it does not agree with.
 - A bug that nobody had reported was found while reviewing and fixed in its own pull request: a place from the map
   reviewed in Paris or Berlin was saved in Porto (#197).
 - The design report has the three pattern instances and three code smells that the iteration asked for.
+- The pipeline (#152) is merged: every pull request now runs the format check, types, lint, knip, the tests with coverage, the build and the integration tests against a real PostgreSQL with the migrations and the seed.
 
 ## What did not go well
 
-- The pipeline (#80, pull request #152) is still open, so US-P2-01 is not done, and the tests and SonarCloud do not
-  run on pull requests.
+- The pipeline was merged the day before the end of the iteration, so no pull request of the iteration ran through it. The SonarCloud scan
+  needs the secret `SONAR_TOKEN`, which is not set, and no rule requires the CI jobs before a merge, so a red CI does not
+  block a pull request yet ([deployment.md](../../deployment.md#ci-on-pull-requests)).
 - Three pull requests touched the same editor file and its test file at the same time (#194, #198, #199), and the last
   ones had to be reconciled by hand. One of the results was the stale limits of #199. The file is the Large Class of
   section 6.1 of the design report.
@@ -34,5 +36,5 @@ retrospective meeting and changes what it does not agree with.
 
 - Two people do not change the same file in the same days without agreeing on the order of the merges. Splitting the
   itinerary editor (section 6.1) is planned before the next stories of the editor.
-- The pipeline pull request is reviewed first in Iteration 4.
+- A repository admin sets `SONAR_TOKEN` and the required checks on `dev` and `main`.
 - The start of the iteration is tagged.

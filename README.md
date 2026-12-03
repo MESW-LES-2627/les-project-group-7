@@ -142,6 +142,9 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 | `npm run backfill:osm-price`            | Sets what OpenStreetMap says about the price of each place, from the snapshots (once, after the migration of #40; `--dry-run` only counts) |
 | `npm run format` / `format:check`       | Prettier on `src/` (write / check only)                         |
 | `npm run lint:docs` / `format:docs`     | Checks the links and anchors in `docs/` / formats `docs/*.md`   |
+| `npm run lint`                          | ESLint (`next lint`)                                            |
+| `npm run test:coverage`                 | Unit tests with a coverage report (read by SonarCloud)          |
+| `npm run test:integration`              | Tests of the API routes against a real PostgreSQL (needs `DATABASE_URL`; see `bash scripts/ci-local.sh`) |
 | `npm run knip`                          | Finds unused files, exports and dependencies                    |
 | `npm run analyze`                       | Production build with the bundle analyzer                       |
 | `npm run ui:detect`                     | Runs the `impeccable` UI checks on `src/`                       |
