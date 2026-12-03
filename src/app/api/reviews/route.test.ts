@@ -2,8 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const {
   placeFindUnique,
-  placeCreate,
-  cityFindFirst,
+  placeCreateMany,
   reviewFindUnique,
   reviewCreate,
   transaction,
@@ -12,8 +11,7 @@ const {
   markPlaceVisited,
 } = vi.hoisted(() => ({
   placeFindUnique: vi.fn(),
-  placeCreate: vi.fn(),
-  cityFindFirst: vi.fn(),
+  placeCreateMany: vi.fn(),
   reviewFindUnique: vi.fn(),
   reviewCreate: vi.fn(),
   transaction: vi.fn(),
@@ -24,8 +22,7 @@ const {
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    place: { findUnique: placeFindUnique, create: placeCreate },
-    city: { findFirst: cityFindFirst },
+    place: { findUnique: placeFindUnique },
     review: { findUnique: reviewFindUnique },
     $transaction: transaction,
   },
@@ -35,7 +32,10 @@ vi.mock("@/lib/place-stats", () => ({ refreshPlaceStats, markPlaceVisited }));
 
 import { POST } from "./route";
 
-const tx = { review: { create: reviewCreate } };
+const tx = {
+  review: { create: reviewCreate },
+  place: { createMany: placeCreateMany },
+};
 
 const GOOD = { placeId: "p1", rating: 4, text: "Nice", priceLevel: "€€" };
 
@@ -164,13 +164,7 @@ describe("POST /api/reviews", () => {
     expect(refreshPlaceStats).toHaveBeenCalledWith(tx, "p9");
   });
 
-  it("saves a place found on the map with what OpenStreetMap says about its price, and reviews it", async () => {
-    placeFindUnique.mockResolvedValue(null);
-    cityFindFirst.mockResolvedValue({ id: "city-porto" });
-    placeCreate.mockImplementation(async ({ data }) => ({ ...data }));
-    reviewCreate.mockResolvedValue({ id: "r5", placeId: "osm-node-77" });
-    refreshPlaceStats.mockResolvedValue({ id: "osm-node-77", reviewCount: 1 });
-
+  describe("a place found on the map that the catalog does not have yet", () => {
     const mapPlace = {
       name: "Jardim",
       latitude: 41.15,
@@ -178,29 +172,117 @@ describe("POST /api/reviews", () => {
       category: "PARK",
       priceLevel: "FREE",
     };
-    const free = await call({
-      ...GOOD,
-      placeId: "osm-node-77",
-      place: mapPlace,
+    const review = (place: unknown, placeId = "osm-node-77") =>
+      call({ ...GOOD, placeId, place });
+    const savedPlace = () => placeCreateMany.mock.calls[0][0].data[0];
+
+    beforeEach(() => {
+      placeFindUnique.mockResolvedValue(null);
+      reviewCreate.mockResolvedValue({ id: "r5", placeId: "osm-node-77" });
+      refreshPlaceStats.mockResolvedValue({
+        id: "osm-node-77",
+        reviewCount: 1,
+      });
     });
 
-    expect(free.status).toBe(201);
-    expect(placeCreate.mock.calls[0][0].data).toMatchObject({
-      id: "osm-node-77",
-      osmId: "node/77",
-      priceLevel: "FREE",
-      osmPriceLevel: "FREE",
-      source: "LAZY_OSM",
+    it("is saved in Porto when it is in Porto, with what OpenStreetMap says about its price", async () => {
+      const response = await review(mapPlace);
+
+      expect(response.status).toBe(201);
+      expect(savedPlace()).toMatchObject({
+        id: "osm-node-77",
+        osmId: "node/77",
+        name: "Jardim",
+        category: "PARK",
+        cityId: "city-porto",
+        priceLevel: "FREE",
+        osmPriceLevel: "FREE",
+        source: "LAZY_OSM",
+      });
+      expect(reviewCreate.mock.calls[0][0].data.placeId).toBe("osm-node-77");
+
+      // A place that OpenStreetMap does not tag free has no price from OpenStreetMap
+      placeCreateMany.mockClear();
+      await review({ ...mapPlace, priceLevel: "€€" }, "osm-node-78");
+      expect(savedPlace().osmPriceLevel).toBeNull();
     });
 
-    // A place that OpenStreetMap does not tag free has no price from OpenStreetMap
-    placeCreate.mockClear();
-    await call({
-      ...GOOD,
-      placeId: "osm-node-78",
-      place: { ...mapPlace, priceLevel: "€€" },
+    it("is saved in the city it is in, not in Porto", async () => {
+      const response = await review({
+        ...mapPlace,
+        name: "Café de Flore",
+        latitude: 48.854,
+        longitude: 2.3325,
+        address: undefined,
+      });
+
+      expect(response.status).toBe(201);
+      expect(savedPlace()).toMatchObject({
+        cityId: "city-paris",
+        address: "Paris",
+      });
     });
-    expect(placeCreate.mock.calls[0][0].data.osmPriceLevel).toBeNull();
+
+    it("is refused outside Porto, Paris and Berlin, and nothing is saved", async () => {
+      const response = await review({
+        ...mapPlace,
+        latitude: 38.7223,
+        longitude: -9.1393,
+      });
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body).toEqual({
+        error: "For now only places in Porto, Paris and Berlin can be reviewed",
+        reason: "OTHER_CITY",
+      });
+      expect(transaction).not.toHaveBeenCalled();
+      expect(placeCreateMany).not.toHaveBeenCalled();
+    });
+
+    it("is refused without a real position or a name, instead of being put in the centre of Porto", async () => {
+      for (const place of [
+        { name: "Jardim" },
+        { ...mapPlace, latitude: "41.15" },
+        { ...mapPlace, latitude: 91 },
+        { ...mapPlace, name: "  " },
+      ]) {
+        const response = await review(place);
+
+        expect(response.status).toBe(400);
+        expect((await response.json()).errors.placeId).toBeTruthy();
+      }
+      expect(transaction).not.toHaveBeenCalled();
+    });
+
+    it("answers 404 when the id is not one of OpenStreetMap", async () => {
+      const response = await review(mapPlace, "p404");
+
+      expect(response.status).toBe(404);
+      expect(transaction).not.toHaveBeenCalled();
+    });
+
+    it("is saved inside the transaction of the review, before it, so a failed review saves no place", async () => {
+      await review(mapPlace);
+
+      expect(transaction).toHaveBeenCalledTimes(1);
+      expect(placeCreateMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ id: "osm-node-77" })],
+        skipDuplicates: true,
+      });
+      expect(placeCreateMany.mock.invocationCallOrder[0]).toBeLessThan(
+        reviewCreate.mock.invocationCallOrder[0]
+      );
+
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      placeCreateMany.mockClear();
+      refreshPlaceStats.mockRejectedValue(new Error("down"));
+      const failed = await review(mapPlace);
+
+      // The insert ran in the transaction that failed, so the database undoes it with the review
+      expect(failed.status).toBe(500);
+      expect(placeCreateMany).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("answers 409 when the user already reviewed the place, before saving anything", async () => {

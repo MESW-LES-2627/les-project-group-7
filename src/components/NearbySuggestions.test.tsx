@@ -5,6 +5,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import "@/test-support/dom";
+import { chooseOption } from "@/test-support/select";
 import NearbySuggestions from "./NearbySuggestions";
 import type { PlaceItem } from "@/types/place";
 
@@ -122,12 +124,11 @@ describe("NearbySuggestions: AC2, a type filter", () => {
     place("c", 0.004, 4.5, "CAFE"),
   ];
 
-  it("offers the types of the places of the city, and All types first", () => {
+  it("offers the types of the places of the city, and All types first", async () => {
     setup(mixed);
+    await userEvent.click(screen.getByRole("combobox", { name: "Type" }));
 
-    const options = within(screen.getByLabelText("Type")).getAllByRole(
-      "option"
-    );
+    const options = screen.getAllByRole("option");
 
     expect(options.map((o) => o.textContent)).toEqual([
       "All types",
@@ -140,7 +141,7 @@ describe("NearbySuggestions: AC2, a type filter", () => {
   it("shows only the chosen type", async () => {
     setup(mixed);
 
-    await userEvent.selectOptions(screen.getByLabelText("Type"), "Restaurant");
+    await chooseOption("Type", "Restaurant");
 
     expect(names()).toEqual(["Place r"]);
     expect(screen.getByRole("status").textContent).toBe(
@@ -150,8 +151,8 @@ describe("NearbySuggestions: AC2, a type filter", () => {
 
   it("shows every type again with All types", async () => {
     setup(mixed);
-    await userEvent.selectOptions(screen.getByLabelText("Type"), "Restaurant");
-    await userEvent.selectOptions(screen.getByLabelText("Type"), "All types");
+    await chooseOption("Type", "Restaurant");
+    await chooseOption("Type", "All types");
 
     expect(names()).toEqual(["Place m", "Place c", "Place r"]);
   });
@@ -201,7 +202,7 @@ describe("NearbySuggestions: AC4, no place is near", () => {
       place("far", 0.0225, 5.0, "PARK"),
     ]);
 
-    await userEvent.selectOptions(screen.getByLabelText("Type"), "Park");
+    await chooseOption("Type", "Park");
 
     expect(
       screen.getByText(
@@ -304,10 +305,7 @@ describe("NearbySuggestions: 10 places at a time", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "Next page" }));
-    await user.selectOptions(
-      screen.getByLabelText("Type"),
-      screen.getByRole("option", { name: "Museum" })
-    );
+    await chooseOption("Type", "Museum");
 
     expect(screen.getByText("Page 1 of 3")).toBeTruthy();
     expect(names()[0]).toBe("Museum p00");
