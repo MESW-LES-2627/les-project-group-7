@@ -2,100 +2,89 @@
 
 Group 7 · MESW LES 2026-27 · Iteration 3 (20 Nov to 4 Dec 2026)
 
-This is a draft, written from what the repository and the pull requests show. The team confirms it in its
-retrospective meeting and changes what it does not agree with.
+This retrospective is about how we worked: planning, coordination, reviews and the rules we set ourselves. The facts come
+from the [sprint plan](../../sprints/sprint-3-plan.md), the pull requests and GitHub. This is a draft: the team confirms
+it in the retrospective meeting and changes what it does not agree with.
 
 ## What went well
 
-- The stories of the plan are merged whole, as the plan asked: nothing is left half done. A person can
-  now set the budget level and the hour limits of a trip, see the best places near a stop, see the average price against
-  the budget, see the walking time between stops, and get a warning when a visit is outside the opening hours or the
-  hour limits.
-- The pages work on a phone (#195) and the trip, place, review and account pages had a UI pass with a usability list
-  ([usability.md](usability.md)).
-- Pull requests were built together with `dev` and tested in a real browser before they were merged, and that found
-  problems before they reached `dev`: a walking estimate lower than the one of the suggestions (#194), a delete button
-  without a hover (#198) and warnings that ignored the limits saved in the dialog (#199). The authors' branches were
-  fixed and merged the same day.
-- A bug that nobody had reported was found while reviewing and fixed in its own pull request: a place from the map
-  reviewed in Paris or Berlin was saved in Porto (#197).
-- The design report has the three pattern instances and three code smells that the iteration asked for.
-- The pipeline (#152) is merged: every pull request now runs the format check, types, lint, knip, the tests with coverage, the build and the integration tests against a real PostgreSQL with the migrations and the seed.
+- **Whole stories only.** The plan took a story in only with all its tasks, and left E8 and D2 out whole. The 7 planned
+  stories are done and none is half done, which was the problem of Iteration 2.
+- **The dependencies were written in the plan.** The tasks that unblock others were put in the first week, and #66,
+  #144 and #146 were merged 1 to 3 days after their date. Nobody was blocked for the whole second week.
+- **Reviews that test the work.** The reviewer built the pull request together with `dev`, used it in a real browser
+  and wrote what failed before approving. Three pull requests (#194, #198, #199) were fixed and merged the same day,
+  and the fixes were pushed to the author's branch only when the team asked for it.
+- **One issue per pull request held.** A bug found while reviewing went to its own pull request (#197) instead of being
+  mixed into the one under review.
+- **Someone other than the author used the product.** The usability review was done by a person who did not write the
+  pages, and each problem in [usability.md](usability.md) has a decision. It turned into a story with an owner for each
+  part (US-P1-02).
 
-## What did not go well
+## What went badly
 
-- The pipeline was merged the day before the end of the iteration, so no pull request of the iteration ran through it. The SonarCloud scan
-  needs the secret `SONAR_TOKEN`, which is not set, and no rule requires the CI jobs before a merge, so a red CI does not
-  block a pull request yet ([deployment.md](../../deployment.md#ci-on-pull-requests)).
-- Three pull requests touched the same editor file and its test file at the same time (#194, #198, #199), and the last
-  ones had to be reconciled by hand. One of the results was the stale limits of #199. The file is the Large Class of
-  section 6.1 of the design report.
-- The start of the iteration has no tag (`sprint-3-start`) and no snapshot file.
-- The freeze of 2 Dec was not kept: 6 pull requests of stories were merged on 3 Dec (#152, #194, #195, #196, #198,
-  #199).
-- The review rule of the Definition of Done was not met again: 5 of the 17 pull requests merged into `dev` from 25 Nov
-  to 3 Dec have no approval from a teammate (#178, #182, #183, #188, #192). On #183 the only review was a Copilot
-  comment that said it could not review because of quota. A docs commit also went to `dev` without a pull request on
-  3 Dec (`b73cb45`).
-- The plan had the usability review on 27 Nov, and it was merged on 2 Dec, so the problems it found were fixed in the
-  last days of the iteration.
+### Planning
 
-## How the plan held
+| Milestone of the plan                      | Planned | What happened                                                              |
+| :----------------------------------------- | :------ | :------------------------------------------------------------------------- |
+| Planning and tag `sprint-3-start`          | 24 Nov  | Plan merged on 25 Nov (#178), 5 days after the start. No tag, no snapshot. |
+| #66, #144 and #146 merged (unblock others) | 26 Nov  | #66 and #144 on 27 Nov, #146 on 29 Nov.                                    |
+| Usability review                           | 27 Nov  | Merged on 2 Dec.                                                           |
+| Checkpoint of the board and open PRs       | 30 Nov  | No record of it.                                                           |
+| Freeze                                     | 2 Dec   | 6 pull requests of stories merged on 3 Dec.                                |
 
-The plan is [sprint-3-plan.md](../../sprints/sprint-3-plan.md). The dates below are the merge dates of the pull requests.
-
-| Milestone of the plan                                 | Planned | What happened                                                                                                            |
-| :---------------------------------------------------- | :------ | :----------------------------------------------------------------------------------------------------------------------- |
-| Planning and tag `sprint-3-start`                     | 24 Nov  | The plan was merged on 25 Nov (#178), 5 days after the start of the iteration. No tag.                                   |
-| #66 and #146 merged (they unblock #67), #144 merged   | 26 Nov  | #66 and #144 on 27 Nov, #146 on 29 Nov.                                                                                  |
-| Usability review on `dev`                             | 27 Nov  | Merged on 2 Dec.                                                                                                         |
-| Checkpoint of the board and of the open pull requests | 30 Nov  | Nothing in the repository shows it happened.                                                                             |
-| Freeze                                                | 2 Dec   | 6 pull requests of stories merged on 3 Dec: #67 (#199), #72 (#194), #78 (#195), #145 (#196), #80 (#152) and #186 (#198). |
-
-What went well in the planning:
-
-- The rule "a story enters only with all its tasks" worked. The 7 planned stories are done, and E8 and D2 moved whole to
-  Iteration 4, so there is no story half done.
-- The plan named the dependencies (#67 after #66 and #146, #145 after #144, #64 after #63, #70 after #69) and the
-  tasks that unblock others were planned for the first week. They were merged 1 to 3 days after the planned date,
-  and every first-week task except #78 and the pipeline (#63, #66, #69, #144, #146) was merged by 30 Nov.
-
-What went badly in the planning:
-
-- The iteration started on 20 Nov and the plan was only ready on 24 Nov and merged on 25 Nov, so the first week had 3
+- **The plan came late.** The iteration started on 20 Nov and the plan was ready on 24 Nov, so the first week had 3
   working days.
-- The plan has no estimates ("each one estimates their own" at the planning), so we cannot compare what we expected
-  with what happened, and an overloaded week did not show in the plan.
-- The second week was too full. 4 of the 6 tasks planned for 30 Nov to 2 Dec waited for another task (#64, #67, #70,
-  #145), and the three tasks of one member (#78, #145, #72) were all opened as pull requests on 1 Dec. Each delay in the chain moved
-  the end: #146 was 3 days late, so #67 was only opened on 3 Dec.
-- A story was added during the iteration without taking anything out: US-P1-02 (#185, with #186 and #187) came from the
-  usability review and is not in the plan.
-- The pipeline (#152) was opened on 15 Nov and merged on 3 Dec. The plan gave it to two people for the two weeks, with
-  no date for the review.
+- **No estimates.** The plan says "each one estimates their own" at the planning, but the estimates were not written
+  down. We cannot compare what we expected with what happened, and an overloaded week did not show in the plan.
+- **The second week was overloaded with dependent tasks.** 4 of its 6 tasks waited for another one (#64, #67, #70,
+  #145). Each delay pushed the end: #146 was 3 days late, so #67 was only opened on 3 Dec. The three tasks of one member
+  were all opened on 1 Dec.
+- **Scope was added without removing anything.** US-P1-02 came out of the usability review in the middle of the
+  iteration and was not in the plan.
+- **The checkpoint of 30 Nov left no trace**, so the late tasks were not decided there, as the risk section of the plan
+  asked.
+
+### Delivery
+
+- **The work arrived at the end again.** 7 of the 17 pull requests were merged on 2 and 3 Dec. In Iteration 2 it was 14
+  of 21 on the last two days. It improved, but it is the same problem.
+- **The freeze was not kept.** 6 pull requests of stories were merged on 3 Dec (#152, #194, #195, #196, #198, #199).
+- **A pull request stayed open too long.** The pipeline (#152) was open from 15 Nov to 3 Dec. It had two owners and no
+  date for its review, so no pull request of the iteration ran through it.
+
+### Reviews and rules
+
+- **The approval rule of the Definition of Done was not met again.** 5 of the 17 pull requests have no approval from a
+  teammate (#178, #182, #183, #188, #192). On #183 the only review was a Copilot comment that could not run. A docs
+  commit went to `dev` without a pull request (`b73cb45`).
+- **Nothing enforces the rules.** `dev` and `main` have no required checks and no required approval, so a red CI, a
+  merge without approval or a push straight to `dev` are all possible.
+
+### Coordination
+
+- **Three people changed the same file in the same days** (#194, #198, #199) without agreeing on the order of the
+  merges. The last ones were reconciled by hand, and one problem (the stale limits of #199) came from that.
 
 ## Did we do what Iteration 2 said?
 
-| Action of the Iteration 2 retrospective                                                         | Done?         | Evidence                                                                                                                  |
-| :---------------------------------------------------------------------------------------------- | :------------ | :------------------------------------------------------------------------------------------------------------------------ |
-| A teammate other than the author uses the product on `dev` and writes down what got in the way. | Late          | [usability.md](usability.md), merged on 2 Dec, with a decision for each row.                                              |
-| No pull request is merged without an approval from a teammate.                                  | In part       | 12 of 17 have an approval; #178, #182, #183, #188 and #192 do not.                                                        |
-| A pull request covers one issue and says "Part of #N".                                          | Mostly        | #193 covers #69 and #70.                                                                                                  |
-| The freeze is kept: after Wed 2 Dec nothing new of a story is merged.                           | No            | 6 merged on 3 Dec.                                                                                                        |
-| The pipeline runs.                                                                              | Yes, on 3 Dec | [#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152); `SONAR_TOKEN` and the required checks are missing. |
-| The start of each sprint is tagged.                                                             | No            | There is no `sprint-3-start`.                                                                                             |
+| Action of the Iteration 2 retrospective                                                         | Done?         | Evidence                                                                                       |
+| :---------------------------------------------------------------------------------------------- | :------------ | :--------------------------------------------------------------------------------------------- |
+| A teammate other than the author uses the product on `dev` and writes down what got in the way. | Late          | [usability.md](usability.md), merged on 2 Dec instead of 23 Nov.                               |
+| No pull request is merged without an approval from a teammate.                                  | In part       | 12 of 17 have one; #178, #182, #183, #188 and #192 do not.                                     |
+| A pull request covers one issue and says "Part of #N".                                          | Mostly        | #193 covers #69 and #70.                                                                       |
+| The freeze is kept: after Wed 2 Dec nothing new of a story is merged.                           | No            | 6 merged on 3 Dec.                                                                             |
+| The pipeline runs.                                                                              | Yes, on 3 Dec | [#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152); no required checks yet. |
+| The start of each sprint is tagged.                                                             | No            | There is no `sprint-3-start`.                                                                  |
 
-## What we change
+## What we change in Iteration 4
 
-- Two people do not change the same file in the same days without agreeing on the order of the merges. Splitting the
-  itinerary editor (section 6.1) is planned before the next stories of the editor.
-- A repository admin sets `SONAR_TOKEN`, the required checks and one required approval on `dev` and `main`, so a red
-  CI or a pull request without an approval cannot be merged, and nobody can push straight to `dev`.
-- Pull requests are ready for review before the freeze day. A task that is not ready on the freeze day moves to the
-  next iteration with its story.
-- The start of the iteration is tagged.
-- The plan is merged on the first day of the iteration, with an estimate for each task, and the tasks that unblock
-  others have a merge date in the first week.
-- The second week has no task that waits for another one. A task whose dependency is late is decided at the checkpoint
-  and moves with its story to the next iteration.
-- A story added during the iteration replaces one of the same size, decided by the team and written in the plan.
+| Action                                                                                                                                           | How we know it happened                                                                                             |
+| :----------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------ |
+| The plan is merged on the first day of the iteration, with an estimate for each task, and the start is tagged.                                   | The plan's pull request is merged on the first day, it has an estimate column, and the tag `sprint-4-start` exists. |
+| The tasks that unblock others have a merge date in the first week, and the second week has no task that waits for another one.                   | The "order per person" table of the plan has no dependent task in week 2.                                           |
+| The checkpoint happens and is written down: for each late task, the team decides to keep it or move its story whole to the next iteration.       | A short note of the checkpoint in the sprint folder, with a decision for each late task.                            |
+| A story added during the iteration replaces one of the same size, and the change is written in the plan.                                         | The plan shows what came in and what went out.                                                                      |
+| Pull requests are open for review at least two days before the freeze, and a pull request open for more than a week is raised at the checkpoint. | No pull request of a story is opened on the freeze day or later.                                                    |
+| An admin sets the required checks and one required approval on `dev` and `main`.                                                                 | The branch protection of GitHub refuses a merge without them, and a push straight to `dev`.                         |
+| When two people need the same file in the same days, they agree on the order of the merges first.                                                | The order is written in the issue or the pull request.                                                              |
