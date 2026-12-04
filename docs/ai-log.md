@@ -156,6 +156,39 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
   ([#178](https://github.com/MESW-LES-2627/les-project-group-7/pull/178)) and to translate the sprint plans and snapshots
   into English.
 
+### Problems we found in code written with AI
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| The first tests of the suggestions panel passed even with the panel wired wrong: without the `key` of the panel, searching around the first stop instead of the chosen one, taking the places of the trip from the open day only, or with Add always enabled ([#189](https://github.com/MESW-LES-2627/les-project-group-7/pull/189)). | A review by five reviewer agents (TypeScript, React, accessibility, tests and code) before the pull request; the tests reviewer listed the four gaps. | One editor test for each gap: each of the four mistakes now makes a test fail. |
+
+### Problems found in pull requests by reviewing them with AI
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| The budget levels were defined twice, in `trip-average.ts` ([#179](https://github.com/MESW-LES-2627/les-project-group-7/pull/179), [#180](https://github.com/MESW-LES-2627/les-project-group-7/pull/180)) and in `itinerary-settings.ts` ([#182](https://github.com/MESW-LES-2627/les-project-group-7/pull/182)). A level added to one copy only would be saved by the settings and never give the over-budget warning, and no test would fail. | While applying a review comment on #179 and #180 (the free level stays out of the budget levels). | One definition, and a test that the trip average accepts every level the settings accept ([#193](https://github.com/MESW-LES-2627/les-project-group-7/pull/193)). |
+
+### Problems with the AI tool itself
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| The tool created the branch of #66 from `origin/dev` with `origin/dev` as its upstream, so the commit and sync of VS Code pushed the commit straight to `dev` on 26 Nov. | Opening the pull request failed: the commit was already on `dev`. | `dev` was put back with `--force-with-lease` and the commit went through [#181](https://github.com/MESW-LES-2627/les-project-group-7/pull/181). A new branch is created with `--no-track`. |
+| The tool staged `usability.md` for the next commit before the previous one existed, so the commit of the trip dialogs (`8f21dd1`, [#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198)) also added the usability table. | Reading the commit after it was made. | The content was right, so the commit stayed. The files of a commit are staged only when the commit before it exists. |
+
+### How we checked the work
+
+- The functions were written test by test (red, then green). The opening-hours check has 82 tests, including every
+  minute of the day for each weekday, intervals that cross midnight, real OpenStreetMap values and input that must not
+  throw ([#181](https://github.com/MESW-LES-2627/les-project-group-7/pull/181)). In the nearby ranking the code was
+  changed on purpose in 8 places (radius, `<=`, sort direction, tie, exclusion…) and each change made a test fail
+  ([#183](https://github.com/MESW-LES-2627/les-project-group-7/pull/183)).
+- Each fix of the UI/UX pass of the trip pages has a test that failed before the fix, for example the error of a failed removal
+  shown at the top of the page instead of in the area of the plan
+  ([#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198)). GalaxyXYZ888 then went through the pages in
+  dark and light mode, at 1280 and 390 px, with the mouse and with the keyboard.
+- Until the pipeline was merged, `scripts/ci-local.sh` ran the steps of `ci.yml` on a computer, with PostgreSQL in a
+  temporary Docker container for the integration tests ([#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152)).
+
 ### Tools
 
 - Claude Code (Anthropic)
