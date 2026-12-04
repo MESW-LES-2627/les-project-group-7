@@ -2,15 +2,13 @@
 
 Team: Group 7  
 Tag: `iter-3`  
-Previous tag: `iter-2` (the start of this iteration has no tag and no snapshot file: its plan is [sprint-3-plan.md](../../sprints/sprint-3-plan.md))
+Previous tag: `iter-2`
 
 This file lives on the tagged commit at `docs/iterations/3/CLAIM.md`.
 
 ---
 
 ## Required permalinks
-
-Use links that work on tag `iter-3`. If something does not exist yet, write `none yet` — do not paste a link that 404s.
 
 | What | Link |
 | :---- | :---- |
