@@ -13,8 +13,9 @@ How the app gets from the repository to the two sites teachers can open.
 | When | every push to `dev` | the day before each review (see the [Definition of Done](definition-of-done.md)) |
 
 Both free plans are enough for a class project: Vercel Hobby (non-commercial use) and
-Neon Free (no card, 1 GB per project). The repository is private in the course
-organisation, and Vercel's free plan cannot connect to private organisation repositories.
+Neon Free (no card, 1 GB per project). The repository was private in the course
+organisation, and Vercel's free plan cannot connect to private organisation repositories. It is public now (checked on 3 Dec 2026),
+but the deploy still goes through GitHub Actions and the Vercel command line tool, so nothing else changed.
 So a GitHub Action ([deploy.yml](../.github/workflows/deploy.yml)) builds the app and uploads
 the result with the Vercel command line tool. Vercel never connects to the repository.
 
@@ -242,6 +243,42 @@ COMMIT;
 Check before and after: `SELECT c.name, count(p.id) FROM "City" c LEFT JOIN "Place" p ON p."cityId" = c.id GROUP BY c.name;`
 
 Status: run on dev on 5 Nov 2026. Not run on prod yet.
+
+## CI on pull requests
+
+[ci.yml](../.github/workflows/ci.yml) runs on every pull request into `dev` or `main`, in two jobs:
+
+| Job | Steps |
+|---|---|
+| Lint, Types, Tests & Build | `format:check`, `tsc --noEmit`, `lint`, `knip`, `test:coverage`, `build`, then the SonarCloud scan |
+| Integration Tests (PostgreSQL) | a temporary `postgres:16-alpine` service, `prisma migrate deploy`, `seed`, `test:integration` |
+
+`deploy.yml` deploys after the merge; `ci.yml` only checks, it never deploys and uses no Vercel or
+database secret.
+
+What the repository needs (a repository admin sets these, without the values in this file):
+
+- **Secret `SONAR_TOKEN`**: a token of the SonarCloud project `MESW-LES-2627_les-project-group-7`
+  (organisation `mesw-les-2627`, see [sonar-project.properties](../sonar-project.properties)).
+  Without it the scan step is skipped and SonarCloud reports nothing.
+- **Required checks**: a ruleset or branch protection on `dev` and `main` that requires the two
+  jobs above. Without it a pull request can be merged with a red CI.
+
+### Run the checks on your computer
+
+`bash scripts/ci-local.sh` runs the same steps as `ci.yml`: format, types, lint, knip, tests with
+coverage and build, then the integration tests against a PostgreSQL in a temporary Docker container
+(a free port, removed at the end). Use `static` or `integration` to run one job. SonarCloud is the
+only step that does not run, because it needs the `SONAR_TOKEN` secret. It takes about 2 minutes.
+
+### If GitHub's runners are unavailable
+
+`runs-on` in `ci.yml` reads the repository variable `CI_RUNNER`. It is not set, so the jobs run on
+`ubuntu-latest`. If GitHub Actions stops starting jobs again (it did in November 2026, when the
+organisation's billing was blocked), an admin can set `CI_RUNNER` to `["self-hosted","les7"]` and
+register a runner with the label `les7` on a computer of the group (Settings, Actions, Runners);
+deleting the variable goes back to GitHub's runners. A self-hosted runner runs the code of every
+pull request on that computer, so read a pull request before letting its checks run there.
 
 ## Known problems and rules
 

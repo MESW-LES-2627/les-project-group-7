@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   ChevronDown,
@@ -10,6 +16,7 @@ import {
   CircleCheck,
   ExternalLink,
   Loader2,
+  MapPin,
   Plus,
   Star,
   Trash2,
@@ -18,7 +25,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import ItinerarySettingsBox from "@/components/ItinerarySettingsBox";
 import MapWrapper from "@/components/MapWrapper";
+import NearbySuggestions, {
+  NEARBY_TYPE_FILTER_ID,
+} from "@/components/NearbySuggestions";
 import PlannerSavedPlaces from "@/components/PlannerSavedPlaces";
 import { useSavedPlaces } from "@/components/SavedPlacesProvider";
 import PlaceSearchAutocomplete from "@/components/PlaceSearchAutocomplete";
@@ -34,6 +45,8 @@ import {
   moveOption,
   stopMapPins,
   stopsByDay,
+  walkingEstimateLabel,
+  walkingMinutesBetweenStops,
   type AddablePlace,
   type EditorDay,
   type EditorStop,
@@ -50,6 +63,14 @@ import {
 } from "@/lib/itinerary-stops";
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
+import { calculateTripAverage } from "@/domain/itinerary/trip-average";
+import { openingStatus } from "@/domain/osm/opening-hours";
+import { isOutsideHourLimits } from "@/domain/itinerary/hour-limits";
+import {
+  isBudgetLevel,
+  type ItinerarySettings,
+} from "@/domain/itinerary/itinerary-settings";
+import { formatPriceLevel, isPriceLevel } from "@/domain/reviews/rating";
 
 interface ItineraryEditorProps {
   tripId: string;
@@ -57,13 +78,28 @@ interface ItineraryEditorProps {
   days: EditorDay[];
   initialStops: EditorStop[];
   cityPlaces: PlaceItem[];
+  budgetLevel: string | null;
+  dayStart?: string | null;
+  dayEnd?: string | null;
 }
 
 const SEARCH_INPUT_ID = "itinerary-place-search";
 
-type FinderTab = "search" | "saved" | "map";
+type FinderTab = "search" | "saved" | "map" | "nearby";
 
 const addButtonId = (dayId: string) => `add-to-day-${dayId}`;
+
+function toAddable(place: PlaceItem): AddablePlace {
+  return {
+    id: place.id,
+    name: place.name,
+    latitude: place.latitude,
+    longitude: place.longitude,
+    address: place.address,
+    category: place.category,
+    priceLevel: place.priceLevel,
+  };
+}
 
 const MOVES: {
   move: StopMove;
@@ -86,13 +122,34 @@ export default function ItineraryEditor({
   days,
   initialStops,
   cityPlaces,
+  budgetLevel,
+  dayStart = null,
+  dayEnd = null,
 }: ItineraryEditorProps) {
   const router = useRouter();
   const [stops, setStops] = useState(initialStops);
+  // A budget is only €, €€ or €€€ (US-E4-01); anything else counts as not set.
+  const initialBudget = isBudgetLevel(budgetLevel) ? budgetLevel : null;
+  const [limits, setLimits] = useState<ItinerarySettings>({
+    budgetLevel: initialBudget,
+    dayStart,
+    dayEnd,
+  });
+  const tripBudget = limits.budgetLevel;
+  const tripAverage = calculateTripAverage(
+    stops.map((stop) => ({
+      priceLevel: stop.place.priceLevel,
+    })),
+    tripBudget
+  );
   const [timeDrafts, setTimeDrafts] = useState<Record<string, string>>({});
   const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  // The error is shown next to what failed: in the plan (a stop) or in the finder (adding a place).
+  const [error, setError] = useState<{
+    message: string;
+    area: "plan" | "find";
+  } | null>(null);
   const [status, setStatus] = useState("");
 
   // The page opens on the first day that has stops: a trip planned from Day 2 on should not open on an empty day.
@@ -106,6 +163,7 @@ export default function ItineraryEditor({
   const [addTime, setAddTime] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [finder, setFinder] = useState<FinderTab>("map");
+  const [nearbyStopId, setNearbyStopId] = useState<string | null>(null);
   const hasSavedPlaces = useSavedPlaces() !== null;
 
   // The day to add to has to be a day the trip has now: the dates can change under this page (the Edit trip
@@ -119,6 +177,10 @@ export default function ItineraryEditor({
   const center = mapCenter(stops.length > 0 ? stopMapPins(stops) : cityPlaces);
   const plannedCount = new Set(stops.map((stop) => stop.placeId)).size;
   const unsavedTimes = stops.filter((stop) => stop.id in timeDrafts);
+
+  useEffect(() => {
+    setLimits({ budgetLevel: initialBudget, dayStart, dayEnd });
+  }, [initialBudget, dayStart, dayEnd]);
 
   // The page reads the stops again when something else changes the trip (router.refresh): take them, and
   // forget the unsaved times of stops that are gone.
@@ -162,10 +224,11 @@ export default function ItineraryEditor({
       | { ok: false; message: string; reload: boolean }
     >,
     done: string,
-    onSuccess?: () => void
+    onSuccess?: () => void,
+    area: "plan" | "find" = "plan"
   ): Promise<boolean> {
     setBusy(true);
-    setError("");
+    setError(null);
     setStatus("");
 
     const result = await action();
@@ -175,7 +238,7 @@ export default function ItineraryEditor({
       onSuccess?.();
       setStatus(done);
     } else {
-      setError(result.message);
+      setError({ message: result.message, area });
       if (result.reload) {
         const fresh = await fetchStops(tripId);
         if (fresh.ok) setStops(fresh.stops);
@@ -196,27 +259,42 @@ export default function ItineraryEditor({
         setSearchQuery("");
         setAddTime("");
         setFocusTarget(SEARCH_INPUT_ID);
-      }
+      },
+      "find"
     );
   }
 
   function addLocalPlace(place: PlaceItem) {
-    add({
-      id: place.id,
-      name: place.name,
-      latitude: place.latitude,
-      longitude: place.longitude,
-      address: place.address,
-      category: place.category,
-      priceLevel: place.priceLevel,
-    });
+    add(toAddable(place));
+  }
+
+  // A suggestion goes to the day of the stop it was suggested for, whatever day is open now, and it has no
+  // time: the person sets it in the day.
+  function addNearby(placeId: string) {
+    const place = cityPlaces.find((item) => item.id === placeId);
+    if (!place || !nearbyStop) return;
+
+    void run(
+      () =>
+        addStop(tripId, addStopBody(nearbyStop.dayId, toAddable(place), null)),
+      `${place.name} was added to ${dayLabel(nearbyStop.dayId)}.`,
+      () => setFocusTarget(NEARBY_TYPE_FILTER_ID),
+      "find"
+    );
+  }
+
+  function openNearby(stop: EditorStop) {
+    setError(null);
+    setNearbyStopId(stop.id);
+    setFinder("nearby");
+    setFocusTarget(NEARBY_TYPE_FILTER_ID);
   }
 
   function addFromMap(placeId: string) {
     const place = cityPlaces.find((item) => item.id === placeId);
     // A pin that is not in the catalog is a place found on OpenStreetMap, and it is on the trip already.
     if (place) addLocalPlace(place);
-    else setError(ALREADY_PLANNED_MESSAGE);
+    else setError({ message: ALREADY_PLANNED_MESSAGE, area: "find" });
   }
 
   function addSavedPlace(placeId: string) {
@@ -237,6 +315,7 @@ export default function ItineraryEditor({
 
   // "Add a place" in a day: the search opens in the panel next to the plan, with the focus in its box.
   function openSearch() {
+    setError(null);
     setFinder("search");
     setFocusTarget(SEARCH_INPUT_ID);
   }
@@ -306,10 +385,14 @@ export default function ItineraryEditor({
   const longDate = selectedDay
     ? formatDayLabel(selectedDay.dayNumber, selectedDay.date).split(" — ")[1]
     : "";
+  // The Nearby tab exists while the stop it is for is on the trip.
+  const nearbyStop = stops.find((stop) => stop.id === nearbyStopId);
+  const shownFinder = finder === "nearby" && !nearbyStop ? "map" : finder;
   const finderTabs: { id: FinderTab; label: string }[] = [
     { id: "search", label: "Search" },
     ...(hasSavedPlaces ? [{ id: "saved" as const, label: "Saved" }] : []),
     { id: "map", label: "Map" },
+    ...(nearbyStop ? [{ id: "nearby" as const, label: "Nearby" }] : []),
   ];
 
   return (
@@ -327,10 +410,12 @@ export default function ItineraryEditor({
             ) : (
               `${unsavedTimes.length} visit times are not saved yet`
             )
+          ) : error ? (
+            "The last change was not saved"
           ) : (
             <>
               <CircleCheck aria-hidden className="h-4 w-4 text-emerald-600" />
-              All changes saved
+              All stops saved
             </>
           )}
         </p>
@@ -340,21 +425,63 @@ export default function ItineraryEditor({
           onMouseDown={(event) => event.preventDefault()}
           disabled={busy || leaving}
         >
-          Save trip
+          {error ? "Leave anyway" : "Done"}
         </Button>
       </div>
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
-        >
-          {error}
-        </p>
-      )}
       <p role="status" aria-live="polite" className="sr-only">
         {busy ? "Saving…" : status}
       </p>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+        <section
+          aria-label="Trip price summary"
+          className="rounded-2xl border border-slate-200 bg-white p-4"
+        >
+          <h2 className="font-semibold text-slate-900">Trip price summary</h2>
+
+          <div className="mt-3 flex flex-wrap gap-6 text-sm">
+            <div>
+              <p className="text-slate-500">Average price</p>
+              <p className="text-lg font-semibold">
+                {tripAverage.averageCostPoints === null
+                  ? "Unknown"
+                  : `${tripAverage.averageCostPoints.toFixed(1)} / 3`}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-slate-500">Trip budget</p>
+              <p className="text-lg font-semibold">{tripBudget ?? "Not set"}</p>
+            </div>
+          </div>
+
+          {tripAverage.unknownPriceCount > 0 && (
+            <p className="mt-3 text-sm text-slate-600">
+              {tripAverage.unknownPriceCount}{" "}
+              {tripAverage.unknownPriceCount === 1 ? "stop has" : "stops have"}{" "}
+              an unknown price and{" "}
+              {tripAverage.unknownPriceCount === 1 ? "is" : "are"} excluded from
+              the average.
+            </p>
+          )}
+
+          {tripAverage.isOverBudget && (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+            >
+              Warning: the average trip price exceeds your budget.
+            </p>
+          )}
+        </section>
+
+        <ItinerarySettingsBox
+          tripId={tripId}
+          settings={limits}
+          onSaved={setLimits}
+        />
+      </div>
 
       {/* The plan leads and the places to pick from support it. On a phone the panel goes under the plan. */}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
@@ -363,7 +490,10 @@ export default function ItineraryEditor({
             label="Days of the trip"
             idPrefix="day"
             value={activeDayId}
-            onChange={setTargetDayId}
+            onChange={(id) => {
+              setError(null);
+              setTargetDayId(id);
+            }}
             className="flex flex-wrap gap-1.5"
             tabs={days.map((day) => {
               const count = byDay.get(day.id)?.length ?? 0;
@@ -386,6 +516,8 @@ export default function ItineraryEditor({
               };
             })}
           />
+
+          {error?.area === "plan" && <ErrorBanner message={error.message} />}
 
           {selectedDay && (
             <div
@@ -427,10 +559,21 @@ export default function ItineraryEditor({
                 </div>
               ) : (
                 <ol className="px-4">
-                  {dayStops.map((stop) => (
+                  {dayStops.map((stop, index) => (
                     <StopCard
                       key={stop.id}
                       stop={stop}
+                      walkingMinutes={
+                        index === 0
+                          ? null
+                          : walkingMinutesBetweenStops(
+                              dayStops[index - 1],
+                              stop
+                            )
+                      }
+                      visitDate={selectedDay.date}
+                      dayStart={limits.dayStart}
+                      dayEnd={limits.dayEnd}
                       catalogPlace={cityPlaces.find(
                         (place) => place.id === stop.placeId
                       )}
@@ -452,6 +595,7 @@ export default function ItineraryEditor({
                         void saveTime(stop, timeDrafts[stop.id] ?? "")
                       }
                       onRemove={() => remove(stop)}
+                      onNearby={() => openNearby(stop)}
                     />
                   ))}
                 </ol>
@@ -464,11 +608,16 @@ export default function ItineraryEditor({
           aria-label="Find places"
           className="min-w-0 space-y-3 lg:sticky lg:top-4"
         >
+          {error?.area === "find" && <ErrorBanner message={error.message} />}
+
           <TabStrip
             label="Where to find places"
             idPrefix="finder"
-            value={finder}
-            onChange={(id) => setFinder(id as FinderTab)}
+            value={shownFinder}
+            onChange={(id) => {
+              setError(null);
+              setFinder(id as FinderTab);
+            }}
             className="flex gap-1.5"
             tabs={finderTabs}
           />
@@ -476,9 +625,9 @@ export default function ItineraryEditor({
           <div
             role="tabpanel"
             id="finder-panel"
-            aria-labelledby={`finder-tab-${finder}`}
+            aria-labelledby={`finder-tab-${shownFinder}`}
           >
-            {finder === "search" && (
+            {shownFinder === "search" && (
               <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
                 <p className="text-sm text-slate-600">
                   Adding to{" "}
@@ -517,7 +666,7 @@ export default function ItineraryEditor({
               </div>
             )}
 
-            {finder === "saved" && (
+            {shownFinder === "saved" && (
               <PlannerSavedPlaces
                 cityName={cityName}
                 cityPlaceIds={new Set(cityPlaces.map((place) => place.id))}
@@ -528,9 +677,25 @@ export default function ItineraryEditor({
               />
             )}
 
-            {finder === "map" && (
+            {shownFinder === "nearby" && nearbyStop && (
+              // One type filter per stop: the panel of another stop starts with All types.
+              <NearbySuggestions
+                key={nearbyStop.id}
+                originName={nearbyStop.place.name}
+                origin={nearbyStop.place}
+                places={cityPlaces}
+                plannedIds={new Set(stops.map((stop) => stop.placeId))}
+                dayLabel={dayLabel(nearbyStop.dayId)}
+                disabled={busy}
+                onAdd={addNearby}
+              />
+            )}
+
+            {shownFinder === "map" && (
               <div className="space-y-2">
+                {/* Beside the days (from 1024 px) the map reaches the bottom of the screen, never below 440 px (#187) */}
                 <MapWrapper
+                  heightClassName="h-[440px] lg:h-[calc(100dvh-20.5rem)] lg:min-h-[440px]"
                   places={pins}
                   center={center}
                   zoom={13}
@@ -556,6 +721,17 @@ export default function ItineraryEditor({
         </section>
       </div>
     </div>
+  );
+}
+
+function ErrorBanner({ message }: { message: string }) {
+  return (
+    <p
+      role="alert"
+      className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700"
+    >
+      {message}
+    </p>
   );
 }
 
@@ -631,6 +807,10 @@ function TabStrip({
 
 interface StopCardProps {
   stop: EditorStop;
+  walkingMinutes: number | null;
+  visitDate: string;
+  dayStart: string | null;
+  dayEnd: string | null;
   busy: boolean;
   moves: {
     move: StopMove;
@@ -643,12 +823,17 @@ interface StopCardProps {
   onTimeChange: (value: string) => void;
   onTimeSave: () => void;
   onRemove: () => void;
+  onNearby: () => void;
   // The catalog place of the stop; a place found on OpenStreetMap is not there, so it has no rating or page.
   catalogPlace?: PlaceItem;
 }
 
 function StopCard({
   stop,
+  walkingMinutes,
+  visitDate,
+  dayStart,
+  dayEnd,
   busy,
   moves,
   onMove,
@@ -656,14 +841,53 @@ function StopCard({
   onTimeChange,
   onTimeSave,
   onRemove,
+  onNearby,
   catalogPlace,
 }: StopCardProps) {
   const config = getCategoryConfig(stop.place.category);
   const timeId = `stop-time-${stop.id}`;
+  const removeId = `remove-${stop.id}`;
+  // Removing asks first: a stray click must not delete a stop, and there is no undo.
+  const [confirming, setConfirming] = useState(false);
+  const returnFocus = useRef(false);
+
+  // The question goes away with Cancel, Escape, or another change starting, and the focus goes back to the
+  // trash button once it is enabled again (a refused removal keeps the stop, a removal that worked has none).
+  useEffect(() => {
+    if (busy) setConfirming(false);
+  }, [busy]);
+  useEffect(() => {
+    if (!confirming && !busy && returnFocus.current) {
+      returnFocus.current = false;
+      document.getElementById(removeId)?.focus();
+    }
+  }, [confirming, busy, removeId]);
+
+  const savedTime = stop.visitTime;
+
+  const opening = savedTime
+    ? openingStatus(
+        stop.place.openingHours,
+        new Date(`${visitDate}T00:00:00Z`),
+        savedTime
+      )
+    : null;
+
+  const outsidePersonalHours = isOutsideHourLimits(dayStart, dayEnd, savedTime);
 
   return (
-    <li className="flex gap-3 border-b border-slate-100 py-3.5 last:border-b-0">
-      <div className="w-[5.25rem] shrink-0 pt-0.5">
+    <li className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
+      {walkingMinutes !== null && (
+        <p className="col-start-2 mb-2 text-xs text-slate-600">
+          <span aria-hidden="true">
+            {walkingEstimateLabel(walkingMinutes).visible}
+          </span>
+          <span className="sr-only">
+            {walkingEstimateLabel(walkingMinutes).spoken}
+          </span>
+        </p>
+      )}
+      <div className="col-start-1 pt-0.5">
         <label htmlFor={timeId} className="sr-only">
           Visit time of {stop.place.name}
         </label>
@@ -677,11 +901,11 @@ function StopCard({
         />
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         <div className="flex items-start gap-2">
           <span
             aria-hidden
-            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600"
+            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600"
           >
             {stop.position}
           </span>
@@ -689,10 +913,35 @@ function StopCard({
             <p className="truncate text-sm font-medium" title={stop.place.name}>
               {stop.place.name}
             </p>
-            <p className="truncate text-xs text-slate-500">
+            <p className="truncate text-xs text-slate-600">
               <span className={config.textColor}>{config.label}</span>
               {stop.place.address && ` · ${stop.place.address}`}
             </p>
+
+            <p className="mt-1 text-xs text-slate-600">
+              {isPriceLevel(stop.place.priceLevel)
+                ? `Price: ${formatPriceLevel(stop.place.priceLevel)}`
+                : "Price unknown"}
+            </p>
+
+            {opening === "outside" && (
+              <p role="status" className="mt-1 text-xs text-amber-700">
+                Warning: visit is outside the place&apos;s opening hours.
+              </p>
+            )}
+
+            {opening === "unknown" && (
+              <p className="mt-1 text-xs text-slate-500">
+                Opening hours unknown.
+              </p>
+            )}
+
+            {outsidePersonalHours && (
+              <p role="status" className="mt-1 text-xs text-amber-700">
+                Warning: visit is outside your preferred daily hours.
+              </p>
+            )}
+
             {catalogPlace && (
               <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600">
                 <Star
@@ -706,7 +955,7 @@ function StopCard({
                   target="_blank"
                   rel="noreferrer"
                   aria-label={`Details and reviews of ${stop.place.name} (opens in a new tab)`}
-                  className="ml-auto inline-flex items-center gap-0.5 text-indigo-600 underline-offset-2 hover:underline"
+                  className="ml-auto inline-flex items-center gap-0.5 rounded text-indigo-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
                 >
                   Details
                   <ExternalLink aria-hidden className="h-3 w-3" />
@@ -716,7 +965,7 @@ function StopCard({
           </div>
         </div>
 
-        <div className="mt-1.5 flex items-center justify-between gap-1">
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1">
           <div className="flex gap-0.5">
             {moves.map(({ move, label, Icon, option }) => {
               const unavailable = busy || !option.available;
@@ -728,7 +977,7 @@ function StopCard({
                   key={move}
                   variant="ghost"
                   size="sm"
-                  className="h-7 w-7 px-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                  className="h-7 w-7 px-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
                   aria-label={`${label}: ${stop.place.name}`}
                   title={reason ?? label}
                   // aria-disabled, not disabled: the button keeps the focus while the change is saved and
@@ -751,17 +1000,71 @@ function StopCard({
             })}
           </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 w-7 px-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-            aria-label={`Remove ${stop.place.name}`}
-            title="Remove"
-            disabled={busy}
-            onClick={onRemove}
+          <div
+            className="flex items-center gap-0.5"
+            onKeyDown={(event) => {
+              if (confirming && event.key === "Escape") {
+                returnFocus.current = true;
+                setConfirming(false);
+              }
+            }}
           >
-            <Trash2 />
-          </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1 px-2 text-xs [@media(pointer:coarse)]:h-11"
+              aria-label={`Nearby places for ${stop.place.name}`}
+              disabled={busy}
+              onClick={onNearby}
+            >
+              <MapPin />
+              Nearby
+            </Button>
+            {confirming ? (
+              <>
+                <Button
+                  autoFocus
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2 text-xs [@media(pointer:coarse)]:h-11"
+                  aria-label={`Cancel remove ${stop.place.name}`}
+                  onClick={() => {
+                    returnFocus.current = true;
+                    setConfirming(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  className="h-7 px-2 text-xs [@media(pointer:coarse)]:h-11"
+                  aria-label={`Confirm remove ${stop.place.name}`}
+                  disabled={busy}
+                  onClick={() => {
+                    returnFocus.current = true;
+                    setConfirming(false);
+                    onRemove();
+                  }}
+                >
+                  Remove
+                </Button>
+              </>
+            ) : (
+              <Button
+                id={removeId}
+                variant="ghost"
+                size="sm"
+                className="h-7 w-7 px-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+                aria-label={`Remove ${stop.place.name}`}
+                title="Remove"
+                disabled={busy}
+                onClick={() => setConfirming(true)}
+              >
+                <Trash2 />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </li>
@@ -803,7 +1106,7 @@ function TimeField({
       readOnly={disabled}
       aria-busy={disabled}
       title="Visit time"
-      className="h-8 w-full px-2 text-xs"
+      className="h-8 w-full px-2 text-sm"
     />
   );
 }

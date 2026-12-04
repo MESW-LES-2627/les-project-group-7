@@ -6,7 +6,7 @@ import type { CityArea } from "./osm";
 /**
  * A place found on the map or in the search that is not in the catalog yet (US-E4-01, #60). Its id is
  * `osm-node-123`, made from its OpenStreetMap id, and it is saved in the catalog the first time it is
- * added to a trip, as a place of the trip's city.
+ * added to a trip, as a place of the trip's city, or reviewed, as a place of the city it is in.
  *
  * The data comes from the browser, so it is checked here: the id has to be an OpenStreetMap id, the
  * name and the position have to be real, and the position has to be inside the area of the trip's
@@ -54,7 +54,8 @@ function isCoordinate(value: unknown, limit: number): value is number {
  * @param placeId the id the map gave it, like `osm-node-123`
  * @param raw the place as the browser sends it: `name`, `latitude`, `longitude` and, if known,
  * `address`, `category` and `priceLevel`
- * @param area the area of the city of the trip, or `null` if that city has none
+ * @param area the area of the city the place must be in (the trip's city, or for a review the city
+ * whose area holds the place), or `null` if there is none
  */
 export function parseDiscoveredPlace(
   placeId: string,

@@ -43,6 +43,7 @@ export default function MapClusterMarker({ cluster }: { cluster: MapCluster }) {
     <Marker
       position={[cluster.latitude, cluster.longitude]}
       icon={getClusterIcon(cluster.count)}
+      title={`${cluster.count} places, zoom in`}
       eventHandlers={{
         click: () => {
           map.flyTo(

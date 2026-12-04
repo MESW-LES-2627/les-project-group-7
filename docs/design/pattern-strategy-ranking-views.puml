@@ -1,0 +1,39 @@
+@startuml pattern-strategy-ranking-views
+title Strategy: the ranking is shown as a table or as cards, chosen while the page runs
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam class {
+  BackgroundColor #FFF8E1
+  BorderColor #666666
+  BackgroundColor<<Strategy>> #DDF3DD
+}
+hide empty members
+
+class PlaceExplorer <<Context>> {
+  -viewMode: "table" | "grid"
+  -listProps: ranking page, counts, callbacks
+  +render(): PlaceDataTable or PlaceGrid with listProps
+}
+
+interface "PlaceDataTableProps = PlaceGridProps" as RankingView <<Strategy>> {
+  paginatedPlaces: PlaceItem[]
+  filteredPlacesCount, currentPage, totalPages, pageSize
+  onPageChange(page)
+  onSelectMapCenter(coords)
+  onOpenReview(place)
+}
+
+class PlaceDataTable <<ConcreteStrategy>>
+class PlaceGrid <<ConcreteStrategy>>
+
+PlaceExplorer o--> RankingView : one at a time (view toggle)
+RankingView <|.. PlaceDataTable
+RankingView <|.. PlaceGrid
+
+note bottom of RankingView
+  Filtering, ordering and paging stay in the context:
+  the strategies only lay out the page of places
+  they receive and call back for the actions.
+end note
+@enduml

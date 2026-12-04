@@ -2,6 +2,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The whole interface 10% bigger, as a browser at 110%, but the map tiles are drawn in pixels and stay
+ * sharp: the sizes of Tailwind are in rem, relative to this (#187). */
+html {
+  font-size: 110%;
+}
+
 /* Channels as "r g b" so Tailwind can add opacity (bg-slate-50/80). Light values are Tailwind's own. */
 :root {
   --surface: 255 255 255;
@@ -27,6 +33,9 @@
   --amber-800: 146 64 14;
   --indigo-50: 238 242 255;
   --indigo-200: 199 210 254;
+  --rose-50: 255 241 242;
+  --rose-200: 254 205 211;
+  --rose-700: 190 18 60;
 }
 
 /* Dark is the default (class on <html>). The slate scale is flipped, with the muted greys kept
@@ -57,6 +66,10 @@
   --amber-800: 253 230 138;
   --indigo-50: 30 27 75;
   --indigo-200: 55 48 163;
+  /* The error boxes and texts: a dark red box with light text, not a light pink box (#186, row 20) */
+  --rose-50: 76 5 25;
+  --rose-200: 136 19 55;
+  --rose-700: 253 164 175;
 }
 
 body {
@@ -77,6 +90,27 @@ body {
 }
 
 /* Leaflet draws its popups with its own white background. */
+/* The pin popups of the home map: less margin than Leaflet's 13px 24px 13px 20px and 90% opaque, so they
+ * cover less of the map; the close button sits in the corner, clear of the title (#187) */
+.compact-popup .leaflet-popup-content {
+  margin: 10px 12px;
+}
+.compact-popup .leaflet-popup-content h4 {
+  padding-right: 14px;
+}
+.compact-popup a.leaflet-popup-close-button {
+  top: 2px;
+  right: 2px;
+}
+.compact-popup .leaflet-popup-content-wrapper,
+.compact-popup .leaflet-popup-tip {
+  background: rgb(255 255 255 / 0.9);
+}
+.dark .compact-popup .leaflet-popup-content-wrapper,
+.dark .compact-popup .leaflet-popup-tip {
+  background: rgb(var(--surface) / 0.9);
+}
+
 .dark .leaflet-popup-content-wrapper,
 .dark .leaflet-popup-tip {
   background: rgb(var(--surface));

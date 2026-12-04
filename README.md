@@ -13,7 +13,7 @@ All design deliverables and domain specifications are stored in this repository:
 - **[Vision](docs/vision.md):** The long-term product vision and feature roadmap.
 - **[MVP Specification](docs/mvp.md):** Target scope committed for release by 18 Dec 2026.
 - **[User stories](docs/user-stories.md):** One user story per MVP and Stretch feature, with acceptance criteria and the issues each is split into.
-- **[Design Report](docs/design.md):** Project overview, EventStorming, domain model, component diagram and ADRs, change scenarios with coupling and cohesion analysis (design patterns and code smells to come).
+- **[Design Report](docs/design.md):** Project overview, EventStorming, domain model, component diagram and ADRs, change scenarios with coupling and cohesion analysis (three design pattern instances and three code smells with refactorings).
 - **[Domain Glossary & Rules (Ubiquitous Language)](docs/GLOSSARY.md):** Canonical definitions of `Place`, `Review`, `Visit`, `Wishlist`, `Bookmark`, `Trip`, `Itinerary`, cost points, and budget calculations.
 - **[Deployment](docs/deployment.md):** How the app reaches the two sites (Vercel and Neon), the backup steps before a release and the known problems.
 
@@ -63,7 +63,7 @@ Every push to `dev` or `main` deploys through GitHub Actions (see [deployment](d
     ├── app/                # Next.js App Router (pages and API routes)
     │   ├── api/places/     # GET /api/places
     │   ├── api/reviews/    # GET & POST /api/reviews
-    │   ├── api/trips/      # POST & GET /api/trips, PATCH & DELETE /api/trips/[id] (change the name and the dates, delete); GET & POST /api/trips/[id]/stops and PATCH & DELETE /api/trips/[id]/stops/[stopId] (list, add, move, set the time of and remove the stops of the itinerary)
+    │   ├── api/trips/      # POST & GET /api/trips, PATCH & DELETE /api/trips/[id] (change the name and the dates, delete); GET & PUT /api/trips/[id]/itinerary (the budget level and the hour limits); GET & POST /api/trips/[id]/stops and PATCH & DELETE /api/trips/[id]/stops/[stopId] (list, add, move, set the time of and remove the stops of the itinerary)
     │   ├── api/register/   # POST /api/register (creates the account and logs the person in)
     │   ├── api/auth/       # Better Auth routes: sign in, sign out, get-session (ADR-009)
     │   ├── api/osm/        # GET /api/osm (live discovery) and /api/osm/search (Nominatim search)
@@ -142,6 +142,9 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 | `npm run backfill:osm-price`            | Sets what OpenStreetMap says about the price of each place, from the snapshots (once, after the migration of #40; `--dry-run` only counts) |
 | `npm run format` / `format:check`       | Prettier on `src/` (write / check only)                         |
 | `npm run lint:docs` / `format:docs`     | Checks the links and anchors in `docs/` / formats `docs/*.md`   |
+| `npm run lint`                          | ESLint (`next lint`)                                            |
+| `npm run test:coverage`                 | Unit tests with a coverage report (read by SonarCloud)          |
+| `npm run test:integration`              | Tests of the API routes against a real PostgreSQL (needs `DATABASE_URL`; see `bash scripts/ci-local.sh`) |
 | `npm run knip`                          | Finds unused files, exports and dependencies                    |
 | `npm run analyze`                       | Production build with the bundle analyzer                       |
 | `npm run ui:detect`                     | Runs the `impeccable` UI checks on `src/`                       |
