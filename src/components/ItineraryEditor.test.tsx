@@ -504,6 +504,7 @@ describe("ItineraryEditor: trip price summary", () => {
 
     expect(screen.getByText("2.5 / 3")).toBeTruthy();
     expect(screen.getByText("Trip budget")).toBeTruthy();
+    expect(screen.getByText("€ · €1–15")).toBeTruthy();
 
     expect(
       screen.getByText("Warning: the average trip price exceeds your budget.")
@@ -515,8 +516,8 @@ describe("ItineraryEditor: trip price summary", () => {
       )
     ).toBeTruthy();
 
-    expect(screen.getByText("Price: €€")).toBeTruthy();
-    expect(screen.getByText("Price: €€€")).toBeTruthy();
+    expect(screen.getByText("Price: €€ · €16–40")).toBeTruthy();
+    expect(screen.getByText("Price: €€€ · €41+")).toBeTruthy();
   });
 
   it("does not show a warning when the average is within budget", () => {

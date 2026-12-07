@@ -201,11 +201,11 @@ describe("Rating score (weighted rating, ADR-008)", () => {
 });
 
 describe("formatPriceLevel", () => {
-  it("shows FREE as Free and the other levels as they are", () => {
+  it("shows FREE as Free and the other levels with their typical euro range", () => {
     expect(formatPriceLevel("FREE")).toBe("Free");
-    expect(formatPriceLevel("€")).toBe("€");
-    expect(formatPriceLevel("€€")).toBe("€€");
-    expect(formatPriceLevel("€€€")).toBe("€€€");
+    expect(formatPriceLevel("€")).toBe("€ · €1–15");
+    expect(formatPriceLevel("€€")).toBe("€€ · €16–40");
+    expect(formatPriceLevel("€€€")).toBe("€€€ · €41+");
   });
 
   it("shows a place without a price level as unknown, never as Free", () => {

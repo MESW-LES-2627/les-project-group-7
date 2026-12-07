@@ -1,0 +1,30 @@
+{
+  "currency": "EUR",
+  "comment": "Typical per-person amounts for display only. Rankings, filters and trip budget still use cost points (FREE=0, €=1, €€=2, €€€=3). Each band id matches Place.priceLevel / itinerary.budgetLevel.",
+  "bands": [
+    {
+      "id": "FREE",
+      "icon": "",
+      "minAmount": 0,
+      "maxAmount": 0
+    },
+    {
+      "id": "€",
+      "icon": "€",
+      "minAmount": 1,
+      "maxAmount": 15
+    },
+    {
+      "id": "€€",
+      "icon": "€€",
+      "minAmount": 16,
+      "maxAmount": 40
+    },
+    {
+      "id": "€€€",
+      "icon": "€€€",
+      "minAmount": 41,
+      "maxAmount": null
+    }
+  ]
+}

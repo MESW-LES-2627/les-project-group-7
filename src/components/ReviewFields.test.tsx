@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { PRICE_LEVELS, formatPriceLevel } from "@/domain/reviews/rating";
 import { PriceLevelField, RatingField } from "./ReviewFields";
 
 afterEach(() => cleanup());
@@ -62,24 +63,28 @@ describe("PriceLevelField", () => {
   it("shows Free and the three prices, with none selected until there is a value", () => {
     render(<PriceLevelField value={null} onChange={() => {}} />);
 
-    for (const name of [/free/i, /^€$/, /^€\s?€$/, /^€\s?€\s?€$/]) {
-      expect(pressed(name)).toBe("false");
+    for (const level of PRICE_LEVELS) {
+      expect(pressed(formatPriceLevel(level))).toBe("false");
     }
   });
 
   it("marks the current price level as pressed", () => {
     render(<PriceLevelField value="€€" onChange={() => {}} />);
 
-    expect(pressed(/^€\s?€$/)).toBe("true");
-    expect(pressed(/^€$/)).toBe("false");
+    expect(pressed(formatPriceLevel("€€"))).toBe("true");
+    expect(pressed(formatPriceLevel("€"))).toBe("false");
   });
 
   it("gives the price level that is clicked", async () => {
     const onChange = vi.fn();
     render(<PriceLevelField value={null} onChange={onChange} />);
 
-    await userEvent.click(screen.getByRole("button", { name: /^€\s?€\s?€$/ }));
-    await userEvent.click(screen.getByRole("button", { name: /free/i }));
+    await userEvent.click(
+      screen.getByRole("button", { name: formatPriceLevel("€€€") })
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: formatPriceLevel("FREE") })
+    );
 
     expect(onChange).toHaveBeenNthCalledWith(1, "€€€");
     expect(onChange).toHaveBeenNthCalledWith(2, "FREE");
@@ -89,7 +94,9 @@ describe("PriceLevelField", () => {
     const onChange = vi.fn();
     render(<PriceLevelField value={null} onChange={onChange} disabled />);
 
-    await userEvent.click(screen.getByRole("button", { name: /^€$/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: formatPriceLevel("€") })
+    );
 
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole("group", { name: "Price level" })).toBeTruthy();

@@ -422,7 +422,9 @@ export default function ItineraryEditor({
 
           <div>
             <p className="text-slate-500">Trip budget</p>
-            <p className="text-lg font-semibold">{tripBudget ?? "Not set"}</p>
+            <p className="text-lg font-semibold">
+              {tripBudget ? formatPriceLevel(tripBudget) : "Not set"}
+            </p>
           </div>
         </div>
 
