@@ -1,21 +1,49 @@
 /**
  * Architecture Summary:
- * Pure domain module powering the automated itinerary planner.
- * Uses a greedy nearest-neighbor spatial heuristic combined with time-budget packing
- * and soft cost-point constraints to generate optimized day-by-day sightseeing schedules.
+ * Pure domain module of the itinerary generator (US-E8-01, #74).
+ * `place-selection.ts` says which place is preferred (wishlist, budget); this module spreads the places
+ * over the days by time and distance.
  *
  * Domain Policies:
- * - Time Packing: Visit duration + walking travel time <= maxHoursPerDay (default: 8h).
- * - Soft Budget: Average cost points per day target constraints.dailyBudgetLevel (0..3).
- * - Nearest Neighbor: Minimizes pedestrian transit between consecutive stops.
+ * - Day window: the first stop starts at `dayStartMinute`; a stop is placed only if its visit ends by
+ *   `dayEndMinute` (the walk to it comes before the visit).
+ * - Choice of the next stop (`isBetter`): wishlist, then what keeps the trip average at or under the
+ *   budget, then the rest cheapest first; inside a tier, the nearest to the last stop, so a day stays in
+ *   one area. The budget tier is worked out again for every stop, against the stops already chosen.
+ * - Lunch: one restaurant per day, the nearest to the last stop, starting between `LUNCH_START` and
+ *   `LUNCH_END`. A restaurant is not an ordinary stop while a sight still fits. A morning visit after
+ *   which no restaurant can be reached by `LUNCH_END` waits for the afternoon (`leavesTimeForLunch`).
+ * - Deterministic: the same places give the same plan, whatever the order of the input.
+ *
+ * Times are minutes after midnight. Turning them into "HH:mm" and checking opening hours is #75.
  */
 
+import type { PlaceCategory } from "@prisma/client";
 import { haversineDistanceKm, estimateWalkingMinutes } from "../catalog/geo";
+import type { BudgetLevel } from "./itinerary-settings";
 import {
-  type PriceLevel,
-  calculateAverageCostPoints,
-  COST_POINTS,
-} from "../reviews/rating";
+  budgetTier,
+  costPoints,
+  OVER_BUDGET,
+  rankPlaces,
+  type BudgetTier,
+} from "./place-selection";
+import { calculateTripAverage, type TripAverageResult } from "./trip-average";
+
+/** Lunch window, 12:00 to 14:30. A lunch starts no earlier than the first and no later than the second. */
+export const LUNCH_START = 12 * 60;
+export const LUNCH_END = 14 * 60 + 30;
+
+/** Minutes of a visit per category, when the place has no `visitDurationMinutes` of its own. */
+export const VISIT_MINUTES: Record<PlaceCategory, number> = {
+  RESTAURANT: 60,
+  MUSEUM: 90,
+  MONUMENT: 45,
+  PARK: 60,
+  CAFE: 30,
+  BAR: 60,
+  OTHER: 45,
+};
 
 /**
  * Represents a place candidate to be scheduled in an itinerary.
@@ -25,18 +53,25 @@ export interface PlaceCandidate {
   name: string;
   latitude: number;
   longitude: number;
-  priceLevel?: PriceLevel | string | null;
+  category: PlaceCategory;
+  priceLevel?: string | null;
   averageRating?: number | null;
+  /** A place of the trip's wishlist: always included. */
+  isWishlist?: boolean;
+  /** Overrides `VISIT_MINUTES` for this place. */
   visitDurationMinutes?: number;
 }
 
 /**
- * Constraints defining the bounds of a trip for the itinerary generator.
+ * What the generator needs to know about the trip.
  */
-export interface TripConstraints {
+export interface GeneratorConstraints {
   numberOfDays: number;
-  maxHoursPerDay?: number; // Default: 8 hours (480 minutes)
-  dailyBudgetLevel?: PriceLevel | null;
+  budgetLevel: BudgetLevel;
+  /** First stop of the day starts here: 540 for 09:00. */
+  dayStartMinute: number;
+  /** A visit has to end by here: 1200 for 20:00. */
+  dayEndMinute: number;
 }
 
 /**
@@ -45,8 +80,11 @@ export interface TripConstraints {
 export interface ScheduledStop {
   place: PlaceCandidate;
   position: number;
+  /** When the visit starts, after the walk, in minutes after midnight. */
+  startMinute: number;
   visitDurationMinutes: number;
   walkingMinutesFromPrevious: number;
+  isLunch: boolean;
 }
 
 /**
@@ -64,143 +102,185 @@ export interface DayPlan {
 export interface ItineraryPlan {
   days: DayPlan[];
   excludedPlaces: PlaceCandidate[];
+  /** The average of all scheduled stops against the budget level (AC4). */
+  tripAverage: TripAverageResult;
+}
+
+/** A place that would fit the day now: when it would start, and how it compares with the others. */
+interface Option {
+  place: PlaceCandidate;
+  startMinute: number;
+  duration: number;
+  walk: number;
+  distanceKm: number;
+  tier: BudgetTier;
 }
 
 /**
- * Generates a day-by-day itinerary from candidate places using a deterministic nearest-neighbor heuristic.
+ * Whether option `o` should be taken before `than`. The first difference decides:
+ * 1. the tier: wishlist (AC3), then what fits the budget (AC4), then the rest;
+ * 2. above the budget, the cheapest (AC5, closest fit);
+ * 3. the distance from the last stop, so a day stays in one area (AC2).
+ * Equal options are not better, so the first one in rank order wins: the plan does not depend on the
+ * order of the input. The first stop of a day has no last stop (every distance is 0): it is the best ranked.
+ */
+function isBetter(o: Option, than: Option): boolean {
+  if (o.tier !== than.tier) return o.tier < than.tier;
+
+  if (o.tier === OVER_BUDGET && costPoints(o.place) !== costPoints(than.place))
+    return costPoints(o.place) < costPoints(than.place);
+
+  return o.distanceKm < than.distanceKm;
+}
+
+const isRestaurant = (p: PlaceCandidate) => p.category === "RESTAURANT";
+
+const distanceKm = (a: PlaceCandidate, b: PlaceCandidate) =>
+  haversineDistanceKm(a.latitude, a.longitude, b.latitude, b.longitude);
+
+/**
+ * Generates a day-by-day itinerary from candidate places, deterministically.
  *
- * Rules enforced:
- * 1. Time packing: Stops are packed into each day without exceeding `maxHoursPerDay` (visit duration + walking time).
- * 2. Budget constraint: If `dailyBudgetLevel` is defined, the day's average cost points must not exceed the target level.
- * 3. Nearest-neighbor selection: Subsequent stops on a day are chosen greedily by minimizing geographic distance.
- * 4. Overflow exclusion: Candidates that do not fit into any available day are collected in `excludedPlaces`.
- *
- * @param constraints Constraints bounding the trip (number of days, daily hours, budget).
- * @param candidates List of places available to schedule.
- * @returns Fully scheduled itinerary days and any excluded candidate places.
+ * @param constraints days, budget level and the window of the day
+ * @param candidates places available to schedule
+ * @returns the days, the places that fit no day, and the average of the trip
  */
 export function generateItinerary(
-  constraints: TripConstraints,
+  constraints: GeneratorConstraints,
   candidates: PlaceCandidate[]
 ): ItineraryPlan {
-  const maxDailyMinutes = (constraints.maxHoursPerDay ?? 8) * 60;
+  const { dayStartMinute, dayEndMinute, budgetLevel } = constraints;
 
-  const targetBudgetPoints = constraints.dailyBudgetLevel
-    ? COST_POINTS[constraints.dailyBudgetLevel]
-    : null;
+  // The places not scheduled yet, best ranked first. What is left at the end fits no day.
+  const pool = rankPlaces(candidates);
+
+  // What the trip average includes so far. The whole wishlist is in from the start, because it goes in
+  // whatever happens: a cheap place must still fit next to an expensive wishlist place.
+  const counted: PlaceCandidate[] = pool.filter((p) => p.isWishlist);
 
   const days: DayPlan[] = Array.from(
-    { length: constraints.numberOfDays },
-    (_, i) => ({
-      dayNumber: i + 1,
-      stops: [],
-      totalDurationMinutes: 0,
-    })
+    { length: Math.max(0, constraints.numberOfDays) },
+    (_, i) => ({ dayNumber: i + 1, stops: [], totalDurationMinutes: 0 })
   );
 
-  const remaining = [...candidates];
-  const excludedPlaces: PlaceCandidate[] = [];
-
   for (const day of days) {
-    let currentLat: number | null = null;
-    let currentLon: number | null = null;
+    let clock = dayStartMinute;
+    let last: PlaceCandidate | null = null;
+    let lunchDone = false;
 
-    while (remaining.length > 0) {
-      // 1. Filter candidates that satisfy time and budget constraints
-      const feasibleCandidates: {
-        index: number;
-        place: PlaceCandidate;
-        duration: number;
-        walkTime: number;
-        distanceKm: number;
-      }[] = [];
+    /** The places that still fit the window, with when they would start and their tier. */
+    const options = (
+      accept: (place: PlaceCandidate) => boolean,
+      lunch: boolean
+    ): Option[] => {
+      const result: Option[] = [];
+      for (const place of pool) {
+        if (!accept(place)) continue;
 
-      for (let i = 0; i < remaining.length; i++) {
-        const place = remaining[i];
-        const duration = place.visitDurationMinutes ?? 60;
+        const km = last ? distanceKm(last, place) : 0;
+        const walk = estimateWalkingMinutes(km);
+        const duration =
+          place.visitDurationMinutes ?? VISIT_MINUTES[place.category];
+        const arrival = last ? clock + walk : clock;
+        // A lunch never starts before LUNCH_START: if the morning ends early, the person waits
+        const startMinute = lunch ? Math.max(arrival, LUNCH_START) : arrival;
 
-        // Daily budget constraint check
-        if (targetBudgetPoints !== null) {
-          const hypotheticalStops = [...day.stops.map((s) => s.place), place];
-          const projectedAvgCost =
-            calculateAverageCostPoints(hypotheticalStops);
+        if (startMinute + duration > dayEndMinute) continue;
+        if (lunch && startMinute > LUNCH_END) continue;
 
-          if (
-            projectedAvgCost !== null &&
-            projectedAvgCost > targetBudgetPoints
-          ) {
-            continue;
-          }
-        }
-
-        // Travel time and total daily duration check
-        let walkTime = 0;
-        let distanceKm = 0;
-
-        if (currentLat !== null && currentLon !== null) {
-          distanceKm = haversineDistanceKm(
-            currentLat,
-            currentLon,
-            place.latitude,
-            place.longitude
-          );
-          walkTime = estimateWalkingMinutes(distanceKm);
-        }
-
-        const projectedTotalDuration =
-          day.totalDurationMinutes + walkTime + duration;
-
-        if (projectedTotalDuration <= maxDailyMinutes) {
-          feasibleCandidates.push({
-            index: i,
-            place,
-            duration,
-            walkTime,
-            distanceKm,
-          });
-        }
+        const tier = budgetTier(place, counted, budgetLevel);
+        result.push({
+          place,
+          startMinute,
+          duration,
+          walk,
+          distanceKm: km,
+          tier,
+        });
       }
+      return result;
+    };
 
-      // If no candidate fits into this day, proceed to the next day
-      if (feasibleCandidates.length === 0) {
-        break;
-      }
+    const best = (list: Option[]): Option | undefined =>
+      list.reduce<Option | undefined>(
+        (chosen, o) => (!chosen || isBetter(o, chosen) ? o : chosen),
+        undefined
+      );
 
-      // 2. Select best viable candidate:
-      // If it's the first stop of the day, pick the first viable candidate.
-      // If previous stops exist, pick the geographically closest candidate (nearest-neighbor).
-      let chosen = feasibleCandidates[0];
-
-      if (day.stops.length > 0) {
-        for (let j = 1; j < feasibleCandidates.length; j++) {
-          if (feasibleCandidates[j].distanceKm < chosen.distanceKm) {
-            chosen = feasibleCandidates[j];
-          }
-        }
-      }
-
-      // 3. Schedule the chosen stop
+    const schedule = (o: Option, isLunch: boolean) => {
       day.stops.push({
-        place: chosen.place,
+        place: o.place,
         position: day.stops.length + 1,
-        visitDurationMinutes: chosen.duration,
-        walkingMinutesFromPrevious: chosen.walkTime,
+        startMinute: o.startMinute,
+        visitDurationMinutes: o.duration,
+        walkingMinutesFromPrevious: o.walk,
+        isLunch,
       });
+      day.totalDurationMinutes += o.walk + o.duration;
+      clock = o.startMinute + o.duration;
+      last = o.place;
+      pool.splice(pool.indexOf(o.place), 1);
+      // The wishlist is already counted
+      if (!o.place.isWishlist) counted.push(o.place);
+    };
 
-      day.totalDurationMinutes += chosen.walkTime + chosen.duration;
+    /** Tries the lunch of the day once: the best restaurant that can start inside the lunch window. */
+    const haveLunch = (): boolean => {
+      lunchDone = true;
+      const lunch = best(options(isRestaurant, true));
+      if (lunch) schedule(lunch, true);
+      return lunch !== undefined;
+    };
 
-      currentLat = chosen.place.latitude;
-      currentLon = chosen.place.longitude;
+    /**
+     * Whether a morning visit still lets the day have lunch: after it, some restaurant left can be reached
+     * by LUNCH_END. If not, the visit waits for the afternoon.
+     * A wishlist place does not wait when no afternoon can hold it (it would not fit even after the earliest
+     * lunch ends): it must go in (AC3), so the morning may be its only chance.
+     */
+    const leavesTimeForLunch = (o: Option) => {
+      if (lunchDone) return true;
 
-      // Remove chosen candidate from remaining list
-      remaining.splice(chosen.index, 1);
+      const visitEnd = o.startMinute + o.duration;
+      const lunchReachable = pool.some(
+        (r) =>
+          isRestaurant(r) &&
+          visitEnd + estimateWalkingMinutes(distanceKm(o.place, r)) <= LUNCH_END
+      );
+      const onlyChance =
+        o.place.isWishlist === true &&
+        LUNCH_START + VISIT_MINUTES.RESTAURANT + o.duration > dayEndMinute;
+
+      return lunchReachable || onlyChance;
+    };
+
+    while (pool.length > 0) {
+      if (!lunchDone && clock >= LUNCH_START && haveLunch()) continue;
+
+      // A restaurant is a meal, not a sight: it is not an ordinary stop while a sight still fits
+      const sights = options((p) => !isRestaurant(p), false);
+      let next = best(sights.filter(leavesTimeForLunch));
+
+      if (!next && !lunchDone) {
+        // No morning sight leaves time for lunch: have it now (it starts at LUNCH_START at the earliest)
+        if (haveLunch()) continue;
+        // No lunch is possible today: the sights held back for it can go in after all
+        next = best(sights);
+      }
+
+      // Only restaurants fit: they fill the day as ordinary stops, so the days are still full (AC5)
+      next ??= best(options(isRestaurant, false));
+
+      if (!next) break;
+      schedule(next, false);
     }
   }
 
-  excludedPlaces.push(...remaining);
+  const scheduled = days.flatMap((d) => d.stops.map((s) => s.place));
 
   return {
     days,
-    excludedPlaces,
+    excludedPlaces: pool,
+    tripAverage: calculateTripAverage(scheduled, budgetLevel),
   };
 }
