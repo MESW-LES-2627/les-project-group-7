@@ -93,6 +93,7 @@ export interface ScheduledStop {
 export interface DayPlan {
   dayNumber: number;
   stops: ScheduledStop[];
+  /** Minutes of walks and visits. A wait before lunch (when the morning ends early) is not counted. */
   totalDurationMinutes: number;
 }
 
@@ -138,6 +139,12 @@ const isRestaurant = (p: PlaceCandidate) => p.category === "RESTAURANT";
 const distanceKm = (a: PlaceCandidate, b: PlaceCandidate) =>
   haversineDistanceKm(a.latitude, a.longitude, b.latitude, b.longitude);
 
+const walkMinutes = (a: PlaceCandidate, b: PlaceCandidate) =>
+  estimateWalkingMinutes(distanceKm(a, b));
+
+const visitMinutes = (p: PlaceCandidate) =>
+  p.visitDurationMinutes ?? VISIT_MINUTES[p.category];
+
 /**
  * Generates a day-by-day itinerary from candidate places, deterministically.
  *
@@ -154,9 +161,9 @@ export function generateItinerary(
   // The places not scheduled yet, best ranked first. What is left at the end fits no day.
   const pool = rankPlaces(candidates);
 
-  // What the trip average includes so far. The whole wishlist is in from the start, because it goes in
-  // whatever happens: a cheap place must still fit next to an expensive wishlist place.
-  const counted: PlaceCandidate[] = pool.filter((p) => p.isWishlist);
+  // The stops chosen so far: the budget tier of the next one is checked against their average. A wishlist
+  // place counts once it is a stop (it is chosen first anyway); one that fits no day must not count.
+  const counted: PlaceCandidate[] = [];
 
   const days: DayPlan[] = Array.from(
     { length: Math.max(0, constraints.numberOfDays) },
@@ -179,8 +186,7 @@ export function generateItinerary(
 
         const km = last ? distanceKm(last, place) : 0;
         const walk = estimateWalkingMinutes(km);
-        const duration =
-          place.visitDurationMinutes ?? VISIT_MINUTES[place.category];
+        const duration = visitMinutes(place);
         const arrival = last ? clock + walk : clock;
         // A lunch never starts before LUNCH_START: if the morning ends early, the person waits
         const startMinute = lunch ? Math.max(arrival, LUNCH_START) : arrival;
@@ -220,8 +226,7 @@ export function generateItinerary(
       clock = o.startMinute + o.duration;
       last = o.place;
       pool.splice(pool.indexOf(o.place), 1);
-      // The wishlist is already counted
-      if (!o.place.isWishlist) counted.push(o.place);
+      counted.push(o.place);
     };
 
     /** Tries the lunch of the day once: the best restaurant that can start inside the lunch window. */
@@ -233,33 +238,50 @@ export function generateItinerary(
     };
 
     /**
-     * Whether a morning visit still lets the day have lunch: after it, some restaurant left can be reached
-     * by LUNCH_END. If not, the visit waits for the afternoon.
-     * A wishlist place does not wait when no afternoon can hold it (it would not fit even after the earliest
-     * lunch ends): it must go in (AC3), so the morning may be its only chance.
+     * Whether a morning visit still lets the day have lunch: after it, some restaurant left can start inside
+     * the lunch window (the walk counts) and end by `dayEndMinute`. If not, the visit waits for the afternoon.
+     * A wishlist place does not wait when no afternoon can hold it, even after the shortest lunch and the
+     * walk back: it must go in (AC3), so the morning may be its only chance.
      */
-    const leavesTimeForLunch = (o: Option) => {
+    const leavesTimeForLunch = (o: Option, restaurants: PlaceCandidate[]) => {
       if (lunchDone) return true;
 
       const visitEnd = o.startMinute + o.duration;
-      const lunchReachable = pool.some(
+      const lunchStillPossible = restaurants.some((r) => {
+        const lunchStart = Math.max(
+          visitEnd + walkMinutes(o.place, r),
+          LUNCH_START
+        );
+        return (
+          lunchStart <= LUNCH_END &&
+          lunchStart + visitMinutes(r) <= dayEndMinute
+        );
+      });
+      const fitsAfterLunch = restaurants.some(
         (r) =>
-          isRestaurant(r) &&
-          visitEnd + estimateWalkingMinutes(distanceKm(o.place, r)) <= LUNCH_END
+          LUNCH_START +
+            visitMinutes(r) +
+            walkMinutes(r, o.place) +
+            o.duration <=
+          dayEndMinute
       );
-      const onlyChance =
-        o.place.isWishlist === true &&
-        LUNCH_START + VISIT_MINUTES.RESTAURANT + o.duration > dayEndMinute;
 
-      return lunchReachable || onlyChance;
+      return (
+        lunchStillPossible || (o.place.isWishlist === true && !fitsAfterLunch)
+      );
     };
 
     while (pool.length > 0) {
       if (!lunchDone && clock >= LUNCH_START && haveLunch()) continue;
 
-      // A restaurant is a meal, not a sight: it is not an ordinary stop while a sight still fits
-      const sights = options((p) => !isRestaurant(p), false);
-      let next = best(sights.filter(leavesTimeForLunch));
+      // A restaurant is a meal, not a sight: it is not an ordinary stop while a sight still fits.
+      // A wishlist restaurant must go in (AC3): after the lunch it is an ordinary stop like any wishlist place.
+      const sights = options(
+        (p) => !isRestaurant(p) || (lunchDone && p.isWishlist === true),
+        false
+      );
+      const restaurants = pool.filter(isRestaurant);
+      let next = best(sights.filter((o) => leavesTimeForLunch(o, restaurants)));
 
       if (!next && !lunchDone) {
         // No morning sight leaves time for lunch: have it now (it starts at LUNCH_START at the earliest)

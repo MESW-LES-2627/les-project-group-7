@@ -268,6 +268,29 @@ describe("generateItinerary: budget, wishlist, closest fit (AC3, AC4, AC5)", () 
     expect(result.tripAverage.isOverBudget).toBe(false);
   });
 
+  it("does not count a wishlist place that fits no day towards the average", () => {
+    // Review 2, finding 2. The three free wishlist places last 5 h and the day has 2 h: they are left out.
+    // Counted anyway, they would let the €€ place x "fit" next to e; the plan would be e, x (2.5).
+    const longFree = [1, 2, 3].map((n) =>
+      place(`w${n}`, 41.15, -8.61, {
+        isWishlist: true,
+        priceLevel: "FREE",
+        visitDurationMinutes: 300,
+      })
+    );
+    const result = generateItinerary(
+      constraints({ budgetLevel: "€", dayEndMinute: NINE + 125 }),
+      [
+        ...longFree,
+        place("e", 41.15, -8.61, { isWishlist: true, priceLevel: "€€€" }),
+        place("x", 41.1501, -8.61, { priceLevel: "€€" }),
+        place("z", 41.152, -8.61, { priceLevel: "FREE" }),
+      ]
+    );
+
+    expect(ids(result.days[0].stops)).toEqual(["e", "z"]);
+  });
+
   it("has no average when every price is unknown, and filters nothing", () => {
     const result = generateItinerary(constraints({ budgetLevel: "€" }), [
       clerigos(),
@@ -398,6 +421,41 @@ describe("generateItinerary: lunch (AC2)", () => {
     const stops = result.days[0].stops;
     expect(stops.some((s) => s.isLunch)).toBe(false);
     expect(ids(stops)).toEqual(["long", "r"]);
+  });
+
+  it("includes a wishlist restaurant even when it is not the lunch (AC3)", () => {
+    // Review 2, finding 1. Two wishlist restaurants and a day full of sights: one is the lunch, the
+    // other must still go in instead of a sight that is not on the wishlist.
+    const sights = Array.from({ length: 10 }, (_, n) =>
+      place(`s${n}`, 41.15 + n * 0.0001, -8.611)
+    );
+
+    const result = generateItinerary(constraints(), [
+      ...sights,
+      restaurant("wa", 41.1502, { isWishlist: true }),
+      restaurant("wb", 41.1504, { isWishlist: true }),
+    ]);
+
+    expect(ids(result.days[0].stops)).toEqual(
+      expect.arrayContaining(["wa", "wb"])
+    );
+  });
+
+  it("uses the real lunch length and walk when it decides a wishlist visit has no other chance", () => {
+    // Review 2, finding 3. Day 11:00 to 16:00. The only restaurant is ~47 min away and lasts 2 h, so
+    // after lunch the museum (170 min) can never fit. It must take the morning, even with no lunch then.
+    const result = generateItinerary(
+      constraints({ dayStartMinute: 11 * 60, dayEndMinute: 16 * 60 }),
+      [
+        place("m", 41.15, -8.61, {
+          isWishlist: true,
+          visitDurationMinutes: 170,
+        }),
+        restaurant("r", 41.174, { visitDurationMinutes: 120 }),
+      ]
+    );
+
+    expect(ids(result.days[0].stops)).toContain("m");
   });
 
   it("does not fill the afternoon with restaurants while a sight is left", () => {
