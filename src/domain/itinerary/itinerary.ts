@@ -8,8 +8,9 @@
  * - Day window: the first stop starts at `dayStartMinute`; a stop is placed only if its visit ends by
  *   `dayEndMinute` (the walk to it comes before the visit).
  * - Choice of the next stop (`isBetter`): wishlist, then what keeps the trip average at or under the
- *   budget, then the rest cheapest first; on the wishlist the longest visit first; inside a tier, the
- *   nearest to the last stop, so a day stays in one area. The budget tier is worked out again for every stop, against the stops already chosen.
+ *   budget, then the rest cheapest first; inside a tier, the nearest to the last stop, so a day stays
+ *   in one area; at the same distance, the longest wishlist visit first. The budget tier is worked out
+ *   again for every stop, against the stops already chosen.
  * - Morning: before lunch, a stop must end by `MORNING_END` (14:00). A longer visit waits for the afternoon.
  * - Lunch: one restaurant per day, starting between `LUNCH_START` and `LUNCH_END`, chosen like any
  *   stop: the best tier first, then the nearest to the last stop. If none fits, the day has no lunch.
@@ -127,22 +128,22 @@ interface Option {
 /**
  * Whether option `o` should be taken before `than`. The first difference decides:
  * 1. the tier: wishlist (AC3), then what fits the budget (AC4), then the rest;
- * 2. on the wishlist, the longest visit (AC3); above the budget, the cheapest (AC5, closest fit);
- * 3. the distance from the last stop, so a day stays in one area (AC2).
+ * 2. above the budget, the cheapest (AC5, closest fit);
+ * 3. the distance from the last stop, so a day stays in one area (AC2);
+ * 4. on the wishlist, at the same distance, the longest visit (AC3).
  * On a tie the first one in rank order wins, so the order of the input does not change the plan.
  * The first stop of a day has no last stop: every distance is 0 and the best ranked wins.
  */
 function isBetter(o: Option, than: Option): boolean {
   if (o.tier !== than.tier) return o.tier < than.tier;
 
-  // A long wishlist visit may fit only an empty morning: a short one placed first would push it out
-  if (o.tier === WISHLIST && o.duration !== than.duration)
-    return o.duration > than.duration;
-
   if (o.tier === OVER_BUDGET && costPoints(o.place) !== costPoints(than.place))
     return costPoints(o.place) < costPoints(than.place);
 
-  return o.distanceKm < than.distanceKm;
+  if (o.distanceKm !== than.distanceKm) return o.distanceKm < than.distanceKm;
+
+  // Same distance (the first stop of a day): a long wishlist visit may fit only an empty morning
+  return o.tier === WISHLIST && o.duration > than.duration;
 }
 
 const isRestaurant = (p: PlaceCandidate) => p.category === "RESTAURANT";

@@ -432,6 +432,25 @@ describe("generateItinerary: lunch (AC2)", () => {
     expect(result.excludedPlaces).toEqual([]);
   });
 
+  it("keeps the wishlist in one area: after the first stop the nearest wins over the longest (AC2)", () => {
+    // a and c are in the centre, b and d about 5 km north. b is longer than c, but going to b and back
+    // costs two long walks; the nearest first keeps it to one.
+    const result = generateItinerary(constraints(), [
+      place("a", 41.15, -8.61, { isWishlist: true, visitDurationMinutes: 120 }),
+      place("b", 41.195, -8.61, { isWishlist: true, visitDurationMinutes: 90 }),
+      place("c", 41.1505, -8.61, {
+        isWishlist: true,
+        visitDurationMinutes: 45,
+      }),
+      place("d", 41.1951, -8.61, {
+        isWishlist: true,
+        visitDurationMinutes: 30,
+      }),
+    ]);
+
+    expect(ids(result.days[0].stops)).toEqual(["a", "c", "d", "b"]);
+  });
+
   it("includes a wishlist restaurant even when it is not the lunch (AC3)", () => {
     // Review 2, finding 1. Two wishlist restaurants and a day full of sights: one is the lunch, the
     // other must still go in instead of a sight that is not on the wishlist.
