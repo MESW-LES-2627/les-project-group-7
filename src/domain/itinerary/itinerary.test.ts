@@ -4,6 +4,7 @@ import {
   generateItinerary,
   LUNCH_END,
   LUNCH_START,
+  MORNING_END,
   type GeneratorConstraints,
   type PlaceCandidate,
 } from "./itinerary";
@@ -363,33 +364,25 @@ describe("generateItinerary: lunch (AC2)", () => {
     expect(result.days[0].stops.some((s) => s.isLunch)).toBe(false);
   });
 
-  it("keeps a long visit for the afternoon when it would leave no time for lunch", () => {
-    // Review finding 3. a ends at 11:30; b (181 min) would end after 14:30 and the lunch would be lost.
-    const result = generateItinerary(constraints(), [
-      place("a", 41.15, -8.61, { averageRating: 5, visitDurationMinutes: 150 }),
-      place("b", 41.1501, -8.61, {
-        averageRating: 4,
-        visitDurationMinutes: 181,
-      }),
-      restaurant("r", 41.1502),
-    ]);
+  it("keeps a morning visit that ends at MORNING_END, and sends one that ends later to the afternoon", () => {
+    // a ends at 11:30. b of 150 min ends at 14:00 exactly; b of 151 min ends at 14:01.
+    const day = (bMinutes: number) =>
+      generateItinerary(constraints(), [
+        place("a", 41.15, -8.61, {
+          averageRating: 5,
+          visitDurationMinutes: 150,
+        }),
+        place("b", 41.15, -8.61, {
+          averageRating: 4,
+          visitDurationMinutes: bMinutes,
+        }),
+        restaurant("r", 41.1501),
+      ]).days[0].stops;
 
-    const stops = result.days[0].stops;
-    expect(ids(stops)).toEqual(["a", "r", "b"]);
-    expect(stops[1].isLunch).toBe(true);
-  });
-
-  it("counts the walk to the restaurant when it holds a morning visit back", () => {
-    // b would end at 14:30 exactly, but the restaurant is ~450 m away: lunch would start after 14:30
-    const result = generateItinerary(constraints(), [
-      place("a", 41.15, -8.61, { averageRating: 5, visitDurationMinutes: 150 }),
-      place("b", 41.15, -8.61, { averageRating: 4, visitDurationMinutes: 180 }),
-      restaurant("r", 41.154),
-    ]);
-
-    const stops = result.days[0].stops;
-    expect(ids(stops)).toEqual(["a", "r", "b"]);
-    expect(stops[1].isLunch).toBe(true);
+    expect(MORNING_END).toBe(14 * 60);
+    expect(ids(day(150))).toEqual(["a", "b", "r"]);
+    expect(ids(day(151))).toEqual(["a", "r", "b"]);
+    expect(day(151)[1].isLunch).toBe(true);
   });
 
   it("holds a wishlist visit back for the afternoon too, when the afternoon can hold it", () => {
@@ -407,8 +400,9 @@ describe("generateItinerary: lunch (AC2)", () => {
     expect(stops[0].isLunch).toBe(true);
   });
 
-  it("does not hold back a wishlist visit that no afternoon can hold, and has no lunch then", () => {
-    // The day ends at 16:00: after a lunch, 13:00 + 6 h is too late. The morning is its only chance (AC3).
+  it("leaves out a wishlist visit longer than both the morning and the afternoon", () => {
+    // Accepted limit of AC3 (team decision, PR #211). The day ends at 16:00: 6 h ends after 14:00 in the
+    // morning and after 16:00 once lunch is over, so the visit goes to excludedPlaces.
     const result = generateItinerary(constraints({ dayEndMinute: 16 * 60 }), [
       place("long", 41.15, -8.61, {
         isWishlist: true,
@@ -417,10 +411,8 @@ describe("generateItinerary: lunch (AC2)", () => {
       restaurant("r", 41.1501),
     ]);
 
-    // Nothing else is left, so the restaurant is then an ordinary stop
-    const stops = result.days[0].stops;
-    expect(stops.some((s) => s.isLunch)).toBe(false);
-    expect(ids(stops)).toEqual(["long", "r"]);
+    expect(ids(result.days[0].stops)).toEqual(["r"]);
+    expect(result.excludedPlaces.map((p) => p.id)).toEqual(["long"]);
   });
 
   it("includes a wishlist restaurant even when it is not the lunch (AC3)", () => {
@@ -439,23 +431,6 @@ describe("generateItinerary: lunch (AC2)", () => {
     expect(ids(result.days[0].stops)).toEqual(
       expect.arrayContaining(["wa", "wb"])
     );
-  });
-
-  it("uses the real lunch length and walk when it decides a wishlist visit has no other chance", () => {
-    // Review 2, finding 3. Day 11:00 to 16:00. The only restaurant is ~47 min away and lasts 2 h, so
-    // after lunch the museum (170 min) can never fit. It must take the morning, even with no lunch then.
-    const result = generateItinerary(
-      constraints({ dayStartMinute: 11 * 60, dayEndMinute: 16 * 60 }),
-      [
-        place("m", 41.15, -8.61, {
-          isWishlist: true,
-          visitDurationMinutes: 170,
-        }),
-        restaurant("r", 41.174, { visitDurationMinutes: 120 }),
-      ]
-    );
-
-    expect(ids(result.days[0].stops)).toContain("m");
   });
 
   it("does not fill the afternoon with restaurants while a sight is left", () => {
