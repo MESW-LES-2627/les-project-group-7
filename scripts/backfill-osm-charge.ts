@@ -2,7 +2,7 @@
  * The "Backfill OpenStreetMap charge" command (US-S11-01, #202): sets `Place.osmCharge`, the text of the
  * OpenStreetMap `charge` tag, for the places that are already in the database.
  *
- *   npm run backfill:osm-charge -- [--dry-run]
+ *   npm run backfill:osm-charge -- [--dry-run] [--if-empty]
  *
  * The snapshots in `prisma/data` were made before the tag was kept, so they do not hold it. The command
  * asks Nominatim (`lookup`, 50 places a request, at most one request a second) for the tags of every place
@@ -13,6 +13,10 @@
  * Nothing is written unless every request answered. Run it once, right after the migration is deployed,
  * with --dry-run first. It is safe to run again: nothing changes the second time. It does not touch
  * ratings, price levels or reviews. With --dry-run it only counts.
+ *
+ * With --if-empty it does nothing when a place already has a charge: the deploy workflow uses it, so the
+ * backfill runs by itself after the migration, once per database. If OpenStreetMap does not answer, nothing
+ * was written, the database stays empty and the next deploy tries again.
  */
 
 import { PrismaClient } from "@prisma/client";
@@ -66,6 +70,16 @@ async function lookupWithRetries(osmIds: string[]): Promise<unknown> {
 
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
+
+  if (process.argv.includes("--if-empty")) {
+    const filled = await prisma.place.count({
+      where: { osmCharge: { not: null } },
+    });
+    if (filled > 0) {
+      console.log(`${filled} places already have a charge: nothing to do.`);
+      return;
+    }
+  }
 
   const places = await prisma.place.findMany({
     where: { osmId: { not: null } },

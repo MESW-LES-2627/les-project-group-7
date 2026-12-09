@@ -73,6 +73,17 @@ jobs:
           DATABASE_URL: ${{ env.MIGRATE_URL }}
         run: npx prisma migrate deploy
 
+      # US-S11-01 (#202): fills Place.osmCharge for the places already in the database, from OpenStreetMap.
+      # --if-empty makes it run once per database (it does nothing once a place has a charge) and again on
+      # the next deploy if OpenStreetMap did not answer. It never blocks the deploy.
+      # Remove this step when #202 is on prod: from then on the import and the map keep the column filled.
+      - name: Backfill the OpenStreetMap charge of the places
+        if: hashFiles('prisma/schema.prisma') != ''
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ env.MIGRATE_URL }}
+        run: npx tsx scripts/backfill-osm-charge.ts --if-empty
+
       # The Hobby plan only deploys commits authored by the account owner and blocks the rest.
       # The CLI reads the commit from .git, so hide .git while it uploads (the trap puts it back,
       # even on failure): the upload carries no commit author and teammates' pushes are not
