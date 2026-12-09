@@ -22,6 +22,7 @@ export interface OsmTags {
   historic?: string;
   leisure?: string;
   fee?: string;
+  charge?: string;
   opening_hours?: string;
   building?: string;
   description?: string;
@@ -88,6 +89,30 @@ export function mapOsmPriceLevel(tags?: OsmTags | null): PriceLevel | null {
  */
 export function osmPriceLevelOf(priceLevel?: string | null): "FREE" | null {
   return priceLevel === "FREE" ? "FREE" : null;
+}
+
+/** The longest `charge` text that is kept: OpenStreetMap does not allow a tag value longer than this. */
+export const OSM_CHARGE_MAX_LENGTH = 255;
+
+/**
+ * The ticket price as OpenStreetMap writes it (`charge`, for example "5 EUR" or "3 EUR;1.5 EUR @
+ * students"), kept as the text of the tag. Null when the place has none or the tag is empty. The text is
+ * not read here: `parseCharge` (US-S11-01, #201) turns it into amounts to show.
+ */
+export function osmChargeFromTags(tags?: OsmTags | null): string | null {
+  return cleanOsmCharge(tags?.charge);
+}
+
+/**
+ * A charge text that came from outside (an OpenStreetMap tag, or the browser): a text without spaces
+ * around it and not longer than `OSM_CHARGE_MAX_LENGTH`, or null for anything else or for an empty text.
+ */
+export function cleanOsmCharge(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const charge = value.trim().slice(0, OSM_CHARGE_MAX_LENGTH).trim();
+  return charge === "" ? null : charge;
 }
 
 /**
@@ -339,6 +364,28 @@ export function gridTiles(
   return tiles;
 }
 
+/**
+ * What a `lookup` answer of Nominatim (asked with `extratags=1`) says about the charge of each place it
+ * returns: the OpenStreetMap id (`way/4242`) and the text of the charge tag, or null when the place has
+ * none. A place that is not in the answer is not in the map: it is left out, not given a null.
+ */
+export function chargesFromNominatimLookup(
+  val: unknown
+): Map<string, string | null> {
+  const charges = new Map<string, string | null>();
+  if (!Array.isArray(val)) {
+    return charges;
+  }
+
+  for (const item of val as Partial<NominatimRawItem>[]) {
+    const osmId = formatOsmId(item?.osm_type, item?.osm_id);
+    if (osmId) {
+      charges.set(osmId, cleanOsmCharge(item.extratags?.charge));
+    }
+  }
+  return charges;
+}
+
 /** A place ready to be saved by the import (US-B1-01). */
 export interface ImportedPlace {
   osmId: string;
@@ -350,6 +397,8 @@ export interface ImportedPlace {
   longitude: number;
   openingHours: string | null;
   priceLevel: PriceLevel | null;
+  /** The text of the `charge` tag, or null (US-S11-01, #202). Snapshots made before it have no value. */
+  osmCharge?: string | null;
 }
 
 /**
@@ -394,5 +443,26 @@ export function placeFromNominatim(
     longitude,
     openingHours: openingHoursFromTags(tags),
     priceLevel: mapOsmPriceLevel(tags),
+    osmCharge: osmChargeFromTags(tags),
   };
+}
+
+/**
+ * The text of the `lookup` request of Nominatim for some places: their OpenStreetMap ids in the form
+ * `N123,W456,R789` (node, way, relation). An id that is not valid is left out.
+ */
+export function nominatimLookupIds(osmIds: readonly string[]): string {
+  const letters: Record<string, string> = {
+    node: "N",
+    way: "W",
+    relation: "R",
+  };
+  return osmIds
+    .flatMap((osmId) => {
+      const [type, number] = osmId.split("/");
+      return letters[type] !== undefined && /^[0-9]+$/.test(number ?? "")
+        ? [`${letters[type]}${number}`]
+        : [];
+    })
+    .join(",");
 }
