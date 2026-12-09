@@ -415,6 +415,23 @@ describe("generateItinerary: lunch (AC2)", () => {
     expect(result.excludedPlaces.map((p) => p.id)).toEqual(["long"]);
   });
 
+  it("puts the longest wishlist visit first, so a short one does not take the morning it needs", () => {
+    // Day of 09:00 to 18:00. The 5 h visit fits only the morning (09:00 to 14:00); the 1 h visit,
+    // better rated, fits after lunch. Taken in rank order, the 1 h visit would push the 5 h one out.
+    const result = generateItinerary(constraints({ dayEndMinute: 18 * 60 }), [
+      place("short", 41.15, -8.61, { isWishlist: true, averageRating: 5 }),
+      place("long", 41.151, -8.61, {
+        isWishlist: true,
+        averageRating: 4,
+        visitDurationMinutes: 5 * 60,
+      }),
+      restaurant("r", 41.1505),
+    ]);
+
+    expect(ids(result.days[0].stops)).toEqual(["long", "r", "short"]);
+    expect(result.excludedPlaces).toEqual([]);
+  });
+
   it("includes a wishlist restaurant even when it is not the lunch (AC3)", () => {
     // Review 2, finding 1. Two wishlist restaurants and a day full of sights: one is the lunch, the
     // other must still go in instead of a sight that is not on the wishlist.
