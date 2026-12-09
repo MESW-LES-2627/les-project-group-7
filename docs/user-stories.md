@@ -937,7 +937,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 - Picks the best-ranked places first; skips or replaces a pick that would push the running average above the budget level. Wishlist places are always included and count towards the average.
 - The first stop starts at the first hour limit (`dayStart`, 09:00 by default). A stop is placed only if its visit and the walk to it end by the second (`dayEnd`, 20:00 by default). This replaces the prototype's `maxHoursPerDay`.
 - Visit duration per category and the lunch time (for example 12:00 to 14:30) are named constants chosen by the team.
-- Lunch: one restaurant per day, the nearest to the last morning stop, starting between 12:00 and 14:30. Before lunch, a stop must end by 14:00, so a longer visit waits for the afternoon. If no restaurant fits, the day has no lunch. A restaurant is not an ordinary stop while a sight still fits.
+- Lunch: one restaurant per day, starting between 12:00 and 14:30. Before lunch, a stop must end by 14:00, so a longer visit waits for the afternoon. If no restaurant fits, the day has no lunch. A restaurant is not an ordinary stop while a sight still fits. Among the restaurants that fit, the best budget tier wins (wishlist, then within the budget, then the cheapest over it), then the nearest to the last morning stop.
 - Accepted limit of AC3: a wishlist visit longer than both the morning and the afternoon fits no day and is shown as left out (team decision, PR #211).
 - If a place is known to be closed at a time, the generator tries another time or another place. If hours are unknown it does not check.
 - The same input gives the same result (deterministic). Unit tested.
