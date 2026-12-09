@@ -5,6 +5,11 @@ import {
   mapOsmPriceLevel,
   osmPriceLevelOf,
   openingHoursFromTags,
+  osmChargeFromTags,
+  cleanOsmCharge,
+  OSM_CHARGE_MAX_LENGTH,
+  nominatimLookupIds,
+  chargesFromNominatimLookup,
   formatOsmAddress,
   formatNominatimAddress,
   placeFromNominatim,
@@ -139,6 +144,92 @@ describe("OSM Domain Mapping", () => {
     });
   });
 
+  describe("osmChargeFromTags (US-S11-01, #202)", () => {
+    it("returns the charge tag as OpenStreetMap writes it", () => {
+      expect(osmChargeFromTags({ charge: "5 EUR" })).toBe("5 EUR");
+      expect(osmChargeFromTags({ charge: "3 EUR;1.5 EUR @ students" })).toBe(
+        "3 EUR;1.5 EUR @ students"
+      );
+    });
+
+    it("trims it and does not read it: an unreadable text is kept for the parser to refuse", () => {
+      expect(osmChargeFromTags({ charge: "  free entrance " })).toBe(
+        "free entrance"
+      );
+    });
+
+    it("is null when there is no charge tag, whatever the fee tag says", () => {
+      expect(osmChargeFromTags(null)).toBeNull();
+      expect(osmChargeFromTags({})).toBeNull();
+      expect(osmChargeFromTags({ fee: "yes" })).toBeNull();
+      expect(osmChargeFromTags({ charge: "" })).toBeNull();
+      expect(osmChargeFromTags({ charge: "   " })).toBeNull();
+    });
+  });
+
+  describe("cleanOsmCharge", () => {
+    it("keeps a text and refuses anything else", () => {
+      expect(cleanOsmCharge(" 2 EUR ")).toBe("2 EUR");
+      for (const value of [undefined, null, "", "  ", 5, {}, ["5 EUR"]]) {
+        expect(cleanOsmCharge(value)).toBeNull();
+      }
+    });
+
+    it("cuts a text longer than an OpenStreetMap tag can be, without a space at the end", () => {
+      expect(cleanOsmCharge("x".repeat(400))).toHaveLength(
+        OSM_CHARGE_MAX_LENGTH
+      );
+      const cut = cleanOsmCharge("5 EUR ".repeat(100) + "x") ?? "";
+      expect(cut.length).toBeLessThanOrEqual(OSM_CHARGE_MAX_LENGTH);
+      expect(cut).toBe(cut.trim());
+    });
+  });
+
+  describe("nominatimLookupIds", () => {
+    it("writes the ids as N, W and R followed by the number", () => {
+      expect(
+        nominatimLookupIds(["node/1528602579", "way/4242", "relation/7"])
+      ).toBe("N1528602579,W4242,R7");
+    });
+
+    it("leaves out an id that is not valid", () => {
+      expect(
+        nominatimLookupIds(["node/1", "area/2", "way/x", "way", "", "way/3"])
+      ).toBe("N1,W3");
+    });
+  });
+
+  describe("chargesFromNominatimLookup", () => {
+    it("gives the charge of each place by its OpenStreetMap id, null when it has none", () => {
+      const answer = [
+        { osm_type: "way", osm_id: 4242, extratags: { charge: "5 EUR" } },
+        { osm_type: "node", osm_id: 7, extratags: { fee: "yes" } },
+        { osm_type: "relation", osm_id: 9 },
+      ];
+
+      expect(chargesFromNominatimLookup(answer)).toEqual(
+        new Map([
+          ["way/4242", "5 EUR"],
+          ["node/7", null],
+          ["relation/9", null],
+        ])
+      );
+    });
+
+    it("leaves out a result without a valid id, and an answer that is not a list is empty", () => {
+      expect(
+        chargesFromNominatimLookup([
+          { osm_type: "area", osm_id: 1 },
+          { osm_id: 2 },
+          null,
+        ]).size
+      ).toBe(0);
+      for (const answer of [null, undefined, {}, "x", 3]) {
+        expect(chargesFromNominatimLookup(answer).size).toBe(0);
+      }
+    });
+  });
+
   describe("placeFromNominatim", () => {
     const area: CityArea = {
       name: "Paris",
@@ -173,7 +264,22 @@ describe("OSM Domain Mapping", () => {
         longitude: 2.3376,
         openingHours: "Mo,We-Su 09:00-18:00",
         priceLevel: null,
+        osmCharge: null,
       });
+    });
+
+    it("saves the charge tag as it is written (US-S11-01)", () => {
+      const place = placeFromNominatim(
+        { ...museum, extratags: { charge: " 3 EUR;1.5 EUR @ students " } },
+        area
+      );
+      expect(place?.osmCharge).toBe("3 EUR;1.5 EUR @ students");
+    });
+
+    it("has no charge when the tag is missing or empty", () => {
+      expect(placeFromNominatim(museum, area)?.osmCharge).toBeNull();
+      const empty = { ...museum, extratags: { charge: "  " } };
+      expect(placeFromNominatim(empty, area)?.osmCharge).toBeNull();
     });
 
     it("uses the OpenStreetMap type and id as the id of the place, so a second import finds it (AC2)", () => {

@@ -38,8 +38,35 @@ describe("parseDiscoveredPlace: a good place", () => {
         latitude: 41.1469,
         longitude: -8.6148,
         priceLevel: "€",
+        osmCharge: null,
       },
     });
+  });
+
+  it("carries the charge tag of the map, with and without one (US-S11-01)", () => {
+    const withCharge = parseDiscoveredPlace(
+      "osm-node-4242",
+      place({ osmCharge: " 5 EUR;3 EUR @ students " }),
+      PORTO
+    );
+    const without = parseDiscoveredPlace("osm-node-4242", place(), PORTO);
+
+    expect(withCharge.ok && withCharge.value.osmCharge).toBe(
+      "5 EUR;3 EUR @ students"
+    );
+    expect(without.ok && without.value.osmCharge).toBeNull();
+  });
+
+  it("has no charge when the text is empty or not a text, and does not refuse the place for it", () => {
+    for (const osmCharge of ["", "  ", 5, {}, null]) {
+      const result = parseDiscoveredPlace(
+        "osm-node-4242",
+        place({ osmCharge }),
+        PORTO
+      );
+
+      expect(result.ok && result.value.osmCharge).toBeNull();
+    }
   });
 
   it("accepts ways and relations too", () => {

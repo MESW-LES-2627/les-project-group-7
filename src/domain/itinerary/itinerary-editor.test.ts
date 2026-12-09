@@ -230,6 +230,25 @@ describe("addStopBody", () => {
       },
     });
   });
+
+  it("sends the charge tag of a place found in OpenStreetMap, and only when it has one (US-S11-01)", () => {
+    const found = {
+      id: "osm-node-9",
+      name: "Torre",
+      latitude: 41.1,
+      longitude: -8.6,
+    };
+
+    expect(
+      addStopBody("d2", { ...found, osmCharge: "5 EUR" }, null).place
+    ).toMatchObject({ osmCharge: "5 EUR" });
+    expect(
+      addStopBody("d2", { ...found, osmCharge: null }, null).place
+    ).not.toHaveProperty("osmCharge");
+    expect(addStopBody("d2", found, null).place).not.toHaveProperty(
+      "osmCharge"
+    );
+  });
 });
 
 describe("stopRequestError", () => {

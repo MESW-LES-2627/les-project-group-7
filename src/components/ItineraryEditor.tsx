@@ -98,6 +98,7 @@ function toAddable(place: PlaceItem): AddablePlace {
     address: place.address,
     category: place.category,
     priceLevel: place.priceLevel,
+    osmCharge: place.osmCharge,
   };
 }
 
