@@ -26,11 +26,19 @@ vi.mock("@/components/MapWrapper", () => ({
   default: ({
     places,
     addAction,
+    selectedCenter,
+    openPin,
   }: {
     places: { id: string }[];
     addAction?: { label: string; onAdd: (id: string) => void };
+    selectedCenter?: [number, number] | null;
+    openPin?: { placeId: string } | null;
   }) => (
-    <div data-testid="map">
+    <div
+      data-testid="map"
+      data-center={selectedCenter ? selectedCenter.join(",") : ""}
+      data-open-pin={openPin?.placeId ?? ""}
+    >
       {places.length} pins
       {places.map((place) => (
         <button key={place.id} onClick={() => addAction?.onAdd(place.id)}>
@@ -150,7 +158,7 @@ async function removeStop(name: string) {
 
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
 const chooseDay = (n: number) => userEvent.click(tab(new RegExp(`^Day ${n}`)));
-const openSearch = () => userEvent.click(tab("Search"));
+const openSearch = () => userEvent.click(tab("Search and map"));
 
 it("shows approximate walking times only between consecutive stops of the selected day", async () => {
   render(
@@ -441,7 +449,7 @@ describe("ItineraryEditor: the strip of days", () => {
       screen.getByRole("button", { name: "Add a place to Day 2" })
     );
 
-    expect(tab("Search").getAttribute("aria-selected")).toBe("true");
+    expect(tab("Search and map").getAttribute("aria-selected")).toBe("true");
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByLabelText("Place"))
     );
@@ -1042,7 +1050,7 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
     expect(body).toEqual({ dayId: "d2", placeId: "cafe" });
   });
 
-  it("does not use the visit time typed in the Search tab", async () => {
+  it("does not use the visit time typed in the search above the map", async () => {
     render(<ItineraryEditor {...props} />);
     await openSearch();
     await userEvent.type(
@@ -1170,7 +1178,7 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
     );
 
     expect(screen.queryByRole("tab", { name: "Nearby" })).toBeNull();
-    expect(tab("Map").getAttribute("aria-selected")).toBe("true");
+    expect(tab("Search and map").getAttribute("aria-selected")).toBe("true");
   });
 });
 
@@ -1810,5 +1818,70 @@ describe("ItineraryEditor: removing the time of a stop", () => {
 
     expect((field as HTMLInputElement).value).toBe("");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("ItineraryEditor: search and map in one view, and Open in map", () => {
+  const saved = (id: string, name: string) => ({
+    type: "WISHLIST" as const,
+    savedAt: "2026-11-01T10:00:00Z",
+    place: { id, name, category: "MUSEUM" },
+  });
+
+  it("has no separate Search tab: the search is above the map", () => {
+    render(<ItineraryEditor {...base} />);
+
+    expect(screen.queryByRole("tab", { name: "Search" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Map" })).toBeNull();
+    expect(tab("Search and map").getAttribute("aria-selected")).toBe("true");
+
+    const search = screen.getByLabelText("Place");
+    const map = screen.getByTestId("map");
+    expect(
+      search.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(screen.getByLabelText("Visit time (optional)")).toBeTruthy();
+  });
+
+  it("opens the map on a saved place and opens its pin", async () => {
+    savedPlaces.value = {
+      status: "ready",
+      reload: vi.fn(),
+      saved: [saved("louvre", "Louvre")],
+    };
+    render(<ItineraryEditor {...base} />);
+    await userEvent.click(tab("Saved"));
+    expect(screen.queryByTestId("map")).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open Louvre in the map" })
+    );
+
+    expect(tab("Search and map").getAttribute("aria-selected")).toBe("true");
+    const map = screen.getByTestId("map");
+    expect(map.getAttribute("data-center")).toBe("48.86,2.33");
+    expect(map.getAttribute("data-open-pin")).toBe("louvre");
+    // Nothing is added by looking at it
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("does not ask the map to move again when the person comes back to the map tab", async () => {
+    savedPlaces.value = {
+      status: "ready",
+      reload: vi.fn(),
+      saved: [saved("louvre", "Louvre")],
+    };
+    render(<ItineraryEditor {...base} />);
+    await userEvent.click(tab("Saved"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open Louvre in the map" })
+    );
+    await userEvent.click(tab("Saved"));
+
+    await userEvent.click(tab("Search and map"));
+
+    const map = screen.getByTestId("map");
+    expect(map.getAttribute("data-center")).toBe("");
+    expect(map.getAttribute("data-open-pin")).toBe("");
   });
 });

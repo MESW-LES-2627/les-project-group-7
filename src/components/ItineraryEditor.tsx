@@ -62,6 +62,7 @@ import {
   updateStop,
   type UpdateStopBody,
 } from "@/lib/itinerary-stops";
+import type { OpenPinRequest } from "@/lib/open-pin";
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
@@ -87,7 +88,7 @@ interface ItineraryEditorProps {
 
 const SEARCH_INPUT_ID = "itinerary-place-search";
 
-type FinderTab = "search" | "saved" | "map" | "nearby";
+type FinderTab = "saved" | "map" | "nearby";
 
 const addButtonId = (dayId: string) => `add-to-day-${dayId}`;
 
@@ -165,6 +166,12 @@ export default function ItineraryEditor({
   const [addTime, setAddTime] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [finder, setFinder] = useState<FinderTab>("map");
+  // A place the person asked to see on the map (the Open in map button of Saved): the map flies there and
+  // opens its pin, like the Map button of the home page (#187).
+  const [mapFocus, setMapFocus] = useState<{
+    center: [number, number];
+    request: OpenPinRequest;
+  } | null>(null);
   const [nearbyStopId, setNearbyStopId] = useState<string | null>(null);
   const hasSavedPlaces = useSavedPlaces() !== null;
 
@@ -318,8 +325,21 @@ export default function ItineraryEditor({
   // "Add a place" in a day: the search opens in the panel next to the plan, with the focus in its box.
   function openSearch() {
     setError(null);
-    setFinder("search");
+    setMapFocus(null);
+    setFinder("map");
     setFocusTarget(SEARCH_INPUT_ID);
+  }
+
+  function showOnMap(placeId: string) {
+    const place = cityPlaces.find((item) => item.id === placeId);
+    if (!place) return;
+
+    setError(null);
+    setMapFocus({
+      center: [place.latitude, place.longitude],
+      request: { placeId, at: Date.now() },
+    });
+    setFinder("map");
   }
 
   function change(stop: EditorStop, body: UpdateStopBody, done: string) {
@@ -424,9 +444,8 @@ export default function ItineraryEditor({
   const nearbyStop = stops.find((stop) => stop.id === nearbyStopId);
   const shownFinder = finder === "nearby" && !nearbyStop ? "map" : finder;
   const finderTabs: { id: FinderTab; label: string }[] = [
-    { id: "search", label: "Search" },
     ...(hasSavedPlaces ? [{ id: "saved" as const, label: "Saved" }] : []),
-    { id: "map", label: "Map" },
+    { id: "map", label: "Search and map" },
     ...(nearbyStop ? [{ id: "nearby" as const, label: "Nearby" }] : []),
   ];
 
@@ -660,6 +679,7 @@ export default function ItineraryEditor({
             value={shownFinder}
             onChange={(id) => {
               setError(null);
+              setMapFocus(null);
               setFinder(id as FinderTab);
             }}
             className="flex gap-1.5"
@@ -671,45 +691,6 @@ export default function ItineraryEditor({
             id="finder-panel"
             aria-labelledby={`finder-tab-${shownFinder}`}
           >
-            {shownFinder === "search" && (
-              <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-sm text-slate-600">
-                  Adding to{" "}
-                  <span className="font-medium text-slate-900">
-                    {selectedDay ? `Day ${selectedDay.dayNumber}` : "the day"}
-                  </span>
-                  , {longDate}.
-                </p>
-                <div className="space-y-1">
-                  <Label htmlFor={SEARCH_INPUT_ID}>Place</Label>
-                  <PlaceSearchAutocomplete
-                    inputId={SEARCH_INPUT_ID}
-                    searchQuery={searchQuery}
-                    onSearchChange={setSearchQuery}
-                    localPlaces={cityPlaces}
-                    cityName={cityName}
-                    onSelectLocalPlace={addLocalPlace}
-                    onSelectOsmPlace={addOsmPlace}
-                    disabled={busy}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="add-place-time">Visit time (optional)</Label>
-                  <Input
-                    id="add-place-time"
-                    type="time"
-                    value={addTime}
-                    onChange={(event) => setAddTime(event.target.value)}
-                    disabled={busy}
-                    className="sm:w-32"
-                  />
-                </div>
-                <p className="text-xs text-slate-500">
-                  Without a time, the place goes at the end of the day.
-                </p>
-              </div>
-            )}
-
             {shownFinder === "saved" && (
               <PlannerSavedPlaces
                 cityName={cityName}
@@ -718,6 +699,7 @@ export default function ItineraryEditor({
                 dayLabel={dayLabel(activeDayId)}
                 disabled={busy || !activeDayId}
                 onAdd={addSavedPlace}
+                onShowOnMap={showOnMap}
               />
             )}
 
@@ -736,29 +718,74 @@ export default function ItineraryEditor({
             )}
 
             {shownFinder === "map" && (
-              <div className="space-y-2">
-                {/* Beside the days (from 1024 px) the map reaches the bottom of the screen, never below 440 px (#187) */}
-                <MapWrapper
-                  heightClassName="h-[440px] lg:h-[calc(100dvh-20.5rem)] lg:min-h-[440px]"
-                  places={pins}
-                  center={center}
-                  zoom={13}
-                  addAction={
-                    activeDayId
-                      ? {
-                          label: `Add to ${dayLabel(activeDayId)}`,
-                          disabled: busy,
-                          onAdd: addFromMap,
-                        }
-                      : undefined
-                  }
-                />
-                <p className="text-sm text-slate-500">
-                  Click a pin to add the place to {dayLabel(activeDayId)}.{" "}
-                  {plannedCount === 1
-                    ? "1 place is planned."
-                    : `${plannedCount} places are planned.`}
-                </p>
+              <div className="space-y-3">
+                {/* The search is above the map: a result is added to the day, like a pin of the map */}
+                <div className="relative z-10 space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
+                  <p className="text-sm text-slate-600">
+                    Adding to{" "}
+                    <span className="font-medium text-slate-900">
+                      {selectedDay ? `Day ${selectedDay.dayNumber}` : "the day"}
+                    </span>
+                    , {longDate}. Without a time, the place goes at the end of
+                    the day.
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                    <div className="space-y-1">
+                      <Label htmlFor={SEARCH_INPUT_ID}>Place</Label>
+                      <PlaceSearchAutocomplete
+                        inputId={SEARCH_INPUT_ID}
+                        searchQuery={searchQuery}
+                        onSearchChange={setSearchQuery}
+                        localPlaces={cityPlaces}
+                        cityName={cityName}
+                        onSelectLocalPlace={addLocalPlace}
+                        onSelectOsmPlace={addOsmPlace}
+                        disabled={busy}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="add-place-time">
+                        Visit time (optional)
+                      </Label>
+                      <Input
+                        id="add-place-time"
+                        type="time"
+                        value={addTime}
+                        onChange={(event) => setAddTime(event.target.value)}
+                        disabled={busy}
+                        className="sm:w-32"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="relative z-0 space-y-2">
+                  {/* Beside the days (from 1024 px) the map reaches the bottom of the screen, never below 360 px (#187) */}
+                  <MapWrapper
+                    heightClassName="h-[440px] lg:h-[calc(100dvh-27rem)] lg:min-h-[360px]"
+                    places={pins}
+                    center={center}
+                    zoom={13}
+                    selectedCenter={mapFocus?.center ?? null}
+                    openPin={mapFocus?.request ?? null}
+                    keepOpenedPin
+                    addAction={
+                      activeDayId
+                        ? {
+                            label: `Add to ${dayLabel(activeDayId)}`,
+                            disabled: busy,
+                            onAdd: addFromMap,
+                          }
+                        : undefined
+                    }
+                  />
+                  <p className="text-sm text-slate-500">
+                    Click a pin to add the place to {dayLabel(activeDayId)}.{" "}
+                    {plannedCount === 1
+                      ? "1 place is planned."
+                      : `${plannedCount} places are planned.`}
+                  </p>
+                </div>
               </div>
             )}
           </div>
