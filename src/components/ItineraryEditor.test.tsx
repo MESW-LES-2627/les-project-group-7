@@ -1747,3 +1747,68 @@ describe("ItineraryEditor: Generate itinerary (#76)", () => {
     expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
   });
 });
+
+describe("ItineraryEditor: removing the time of a stop", () => {
+  const removeTime = (name: string) =>
+    screen.getByRole("button", { name: `Remove the time of ${name}` });
+
+  it("has the x only on the stops that have a time", () => {
+    render(<ItineraryEditor {...base} />);
+
+    // Day 1: A has no time, B is at 09:00, C at 11:00
+    expect(
+      screen.queryByRole("button", { name: "Remove the time of Place A" })
+    ).toBeNull();
+    expect(removeTime("Place B")).toBeTruthy();
+    expect(removeTime("Place C")).toBeTruthy();
+  });
+
+  it("saves no time at once and keeps the stop where it is", async () => {
+    const [a, b, c] = stops;
+    fetchMock.mockResolvedValueOnce(
+      json({ stops: [a, { ...b, visitTime: null }, c, stops[3]] })
+    );
+    render(<ItineraryEditor {...base} />);
+
+    await userEvent.click(removeTime("Place B"));
+
+    await waitFor(() =>
+      expect(
+        (screen.getByLabelText("Visit time of Place B") as HTMLInputElement)
+          .value
+      ).toBe("")
+    );
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/trips/t1/stops/B");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(init.body)).toEqual({ visitTime: null });
+    expect(screen.getByText("Place B has no time now.")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Remove the time of Place B" })
+    ).toBeNull();
+  });
+
+  it("keeps the time and shows the error when the server refuses", async () => {
+    fetchMock.mockResolvedValueOnce(json({ error: "x" }, 500));
+    render(<ItineraryEditor {...base} />);
+
+    await userEvent.click(removeTime("Place B"));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Visit time of Place B") as HTMLInputElement).value
+    ).toBe("09:00");
+  });
+
+  it("drops a time that was typed and not saved, without a request", async () => {
+    render(<ItineraryEditor {...base} />);
+    const field = screen.getByLabelText("Visit time of Place A");
+
+    fireEvent.change(field, { target: { value: "13:30" } });
+    expect((field as HTMLInputElement).value).toBe("13:30");
+    await userEvent.click(removeTime("Place A"));
+
+    expect((field as HTMLInputElement).value).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
