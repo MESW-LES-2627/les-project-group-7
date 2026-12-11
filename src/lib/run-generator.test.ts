@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import type { GenerationCandidate } from "@/domain/itinerary/generation-plan";
+import { runGenerator } from "./run-generator";
+
+function place(
+  id: string,
+  overrides: Partial<GenerationCandidate> = {}
+): GenerationCandidate {
+  return {
+    id,
+    name: id,
+    latitude: 41.15,
+    longitude: -8.62,
+    category: "MUSEUM",
+    priceLevel: null,
+    averageRating: 4,
+    reviewCount: 10,
+    isWishlist: false,
+    openingHours: null,
+    ...overrides,
+  };
+}
+
+const request = {
+  numberOfDays: 1,
+  budgetLevel: "€€",
+  dayStart: "09:00",
+  dayEnd: "20:00",
+};
+
+describe("runGenerator", () => {
+  it("starts the day at the start hour and gives each stop the time its visit starts", () => {
+    const days = runGenerator(request, [place("a"), place("b")]);
+
+    expect(days).toHaveLength(1);
+    expect(days[0].stops.map((stop) => stop.visitTime)).toEqual([
+      "09:00",
+      expect.stringMatching(/^1\d:\d\d$/),
+    ]);
+  });
+
+  it("starts with the wishlist, then the best weighted rating", () => {
+    const days = runGenerator(request, [
+      place("one-review", { averageRating: 5, reviewCount: 1 }),
+      place("many-reviews", { averageRating: 4.7, reviewCount: 20 }),
+      place("wish", { isWishlist: true, averageRating: null, reviewCount: 0 }),
+    ]);
+
+    expect(days[0].stops[0].placeId).toBe("wish");
+    expect(days[0].stops[1].placeId).toBe("many-reviews");
+  });
+
+  it("plans no stop after the end of the day", () => {
+    const days = runGenerator(
+      { ...request, dayStart: "09:00", dayEnd: "10:00" },
+      Array.from({ length: 6 }, (_, i) => place(`p${i}`))
+    );
+
+    expect(days[0].stops.length).toBeLessThanOrEqual(1);
+  });
+
+  it("gives one planned day for each day of the trip", () => {
+    const days = runGenerator({ ...request, numberOfDays: 3 }, [place("a")]);
+
+    expect(days.map((day) => day.dayNumber)).toEqual([1, 2, 3]);
+  });
+});
