@@ -18,7 +18,7 @@ vi.mock("@/lib/request-generation", () => ({ requestGeneration }));
 
 import GeneratePanel from "./GeneratePanel";
 
-const settings = { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" };
+const settings = { budgetLevel: "€€", dayStart: "09:00", dayEnd: "22:00" };
 
 afterEach(() => {
   cleanup();
@@ -45,12 +45,12 @@ async function open(user: ReturnType<typeof userEvent.setup>) {
 const generateButton = () => screen.getByRole("button", { name: "Generate" });
 
 describe("the Generate panel", () => {
-  it("opens with the hours 09:00 and 20:00 and every type chosen (AC10)", async () => {
+  it("opens with the hours 09:00 and 22:00 and every type chosen (AC10)", async () => {
     const { user } = setup();
     await open(user);
 
     expect(screen.getByLabelText("Day start")).toHaveProperty("value", "09:00");
-    expect(screen.getByLabelText("Day end")).toHaveProperty("value", "20:00");
+    expect(screen.getByLabelText("Day end")).toHaveProperty("value", "22:00");
     const types = screen
       .getAllByRole("button", { pressed: true })
       .map((button) => button.textContent);
@@ -100,7 +100,7 @@ describe("the Generate panel", () => {
     expect(input).toMatchObject({
       budgetLevel: "€€",
       dayStart: "10:00",
-      dayEnd: "20:00",
+      dayEnd: "22:00",
     });
     expect(input.types).not.toContain("BAR");
     expect(input.types).toContain("MUSEUM");
@@ -130,7 +130,7 @@ describe("the Generate panel", () => {
     await user.click(screen.getByRole("button", { name: "€" }));
 
     fireEvent.change(screen.getByLabelText("Day start"), {
-      target: { value: "21:00" },
+      target: { value: "23:00" },
     });
     await user.click(generateButton());
 
