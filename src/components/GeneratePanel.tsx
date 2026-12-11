@@ -225,8 +225,8 @@ export default function GeneratePanel({
                 <DialogTitle>Generate itinerary</DialogTitle>
                 <DialogDescription id={`${id}-hint`} className="text-sm">
                   Every day gets stops from the best rated places of the types
-                  you choose, inside your day hours. Your wishlist places for
-                  this city are always included.
+                  you choose, inside your day hours. Your wishlist places of
+                  those types are always included.
                 </DialogDescription>
               </DialogHeader>
 

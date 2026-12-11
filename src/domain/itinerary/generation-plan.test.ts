@@ -85,10 +85,9 @@ describe("pickCandidates", () => {
     expect(ids(pickCandidates(places, ["MONUMENT"]))).toEqual(["rated"]);
   });
 
-  it("always includes the wishlist, of any type and without reviews, and does not count it in the limit", () => {
+  it("always includes the wishlist places of the chosen types, with or without reviews, and does not count them in the limit", () => {
     const places = [
-      place("wish-bar", {
-        category: "BAR",
+      place("wish-monument", {
         isWishlist: true,
         averageRating: null,
         reviewCount: 0,
@@ -99,7 +98,18 @@ describe("pickCandidates", () => {
 
     const picked = pickCandidates(places, ["MONUMENT"], 1);
 
-    expect(ids(picked)).toEqual(["wish-bar", "a"]);
+    expect(ids(picked)).toEqual(["wish-monument", "a"]);
+  });
+
+  it("leaves out a wishlist place of a type that was not chosen", () => {
+    const places = [
+      place("wish-bar", { category: "BAR", isWishlist: true }),
+      place("wish-monument", { isWishlist: true }),
+    ];
+
+    expect(ids(pickCandidates(places, ["MONUMENT"]))).toEqual([
+      "wish-monument",
+    ]);
   });
 
   it("breaks ties on the id, so the same places give the same list", () => {
