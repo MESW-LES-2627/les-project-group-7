@@ -20,6 +20,7 @@ import {
   Plus,
   Star,
   Trash2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -351,6 +352,16 @@ export default function ItineraryEditor({
     return ok;
   }
 
+  // The x beside a time: a saved time is removed at once (the stop has no time and stays where it is), a time
+  // that was only typed is dropped.
+  function clearTime(stop: EditorStop) {
+    if (stop.visitTime) {
+      void saveTime(stop, "");
+    } else {
+      forgetDraft(stop.id);
+    }
+  }
+
   async function saveTrip() {
     for (const stop of unsavedTimes) {
       if (!(await saveTime(stop, timeDrafts[stop.id] ?? ""))) return;
@@ -626,6 +637,7 @@ export default function ItineraryEditor({
                       onTimeSave={() =>
                         void saveTime(stop, timeDrafts[stop.id] ?? "")
                       }
+                      onTimeClear={() => clearTime(stop)}
                       onRemove={() => remove(stop)}
                       onNearby={() => openNearby(stop)}
                     />
@@ -854,6 +866,7 @@ interface StopCardProps {
   timeValue: string;
   onTimeChange: (value: string) => void;
   onTimeSave: () => void;
+  onTimeClear: () => void;
   onRemove: () => void;
   onNearby: () => void;
   // The catalog place of the stop; a place found on OpenStreetMap is not there, so it has no rating or page.
@@ -872,6 +885,7 @@ function StopCard({
   timeValue,
   onTimeChange,
   onTimeSave,
+  onTimeClear,
   onRemove,
   onNearby,
   catalogPlace,
@@ -931,6 +945,20 @@ function StopCard({
           onChange={onTimeChange}
           onSave={onTimeSave}
         />
+        {timeValue !== "" && (
+          <div className="mt-1 flex justify-end">
+            <button
+              type="button"
+              onClick={onTimeClear}
+              disabled={busy}
+              title="Remove the time"
+              aria-label={`Remove the time of ${stop.place.name}`}
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:pointer-events-none disabled:opacity-50"
+            >
+              <X aria-hidden className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="min-w-0">
