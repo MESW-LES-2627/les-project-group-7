@@ -64,6 +64,7 @@ import {
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
+import GeneratePanel from "@/components/GeneratePanel";
 import { openingStatus } from "@/domain/osm/opening-hours";
 import { isOutsideHourLimits } from "@/domain/itinerary/hour-limits";
 import {
@@ -380,6 +381,29 @@ export default function ItineraryEditor({
     );
   }
 
+  // A generation replaced the stops and saved the budget level and the hour limits (US-E8-01): show them.
+  function generated(result: {
+    stops: EditorStop[];
+    settings: ItinerarySettings;
+  }) {
+    setStops(result.stops);
+    setLimits(result.settings);
+    setTimeDrafts({});
+    setError(null);
+    setStatus(
+      result.stops.length === 1
+        ? "Itinerary generated: 1 stop."
+        : `Itinerary generated: ${result.stops.length} stops.`
+    );
+    setTargetDayId(
+      (
+        days.find((day) =>
+          result.stops.some((stop) => stop.dayId === day.id)
+        ) ?? days[0]
+      )?.id ?? ""
+    );
+  }
+
   const selectedDay = days.find((day) => day.id === activeDayId);
   const dayStops = (selectedDay && byDay.get(selectedDay.id)) ?? [];
   const longDate = selectedDay
@@ -420,13 +444,21 @@ export default function ItineraryEditor({
           )}
         </p>
 
-        <Button
-          onClick={() => void saveTrip()}
-          onMouseDown={(event) => event.preventDefault()}
-          disabled={busy || leaving}
-        >
-          {error ? "Leave anyway" : "Done"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <GeneratePanel
+            tripId={tripId}
+            stopCount={stops.length}
+            disabled={busy || leaving}
+            onGenerated={generated}
+          />
+          <Button
+            onClick={() => void saveTrip()}
+            onMouseDown={(event) => event.preventDefault()}
+            disabled={busy || leaving}
+          >
+            {error ? "Leave anyway" : "Done"}
+          </Button>
+        </div>
       </div>
 
       <p role="status" aria-live="polite" className="sr-only">

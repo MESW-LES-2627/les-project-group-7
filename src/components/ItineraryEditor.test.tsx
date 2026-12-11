@@ -1641,3 +1641,109 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
     ).toBe("10:00");
   });
 });
+
+describe("ItineraryEditor: Generate itinerary (#76)", () => {
+  const generatedStops = [
+    stop("X", "d1", 1, "09:00"),
+    stop("Y", "d1", 2, "10:30"),
+    stop("Z", "d2", 1, "09:00"),
+  ];
+  const generatedSettings = {
+    budgetLevel: "€€",
+    dayStart: "09:00",
+    dayEnd: "20:00",
+  };
+
+  async function generate(confirm: boolean) {
+    await userEvent.click(
+      screen.getByRole("button", { name: "Generate itinerary" })
+    );
+    const dialog = within(screen.getByRole("dialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "€€" }));
+    await userEvent.click(dialog.getByRole("button", { name: "Generate" }));
+    if (confirm) {
+      await userEvent.click(
+        screen.getByRole("button", { name: "Replace and generate" })
+      );
+    }
+  }
+
+  it("asks before it replaces the stops, then shows the generated ones with the saved limits (AC9)", async () => {
+    fetchMock.mockResolvedValue(
+      json({ stops: generatedStops, settings: generatedSettings })
+    );
+    render(<ItineraryEditor {...base} />);
+    expect(screen.getByText("Place B")).toBeTruthy();
+
+    await generate(true);
+
+    await waitFor(() => expect(screen.queryByText("Place B")).toBeNull());
+    expect(screen.getByText("Place X")).toBeTruthy();
+    expect(screen.getByText("Place Y")).toBeTruthy();
+    expect(
+      within(screen.getByRole("region", { name: "Limits" })).getByText(
+        "09:00–20:00"
+      )
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Itinerary generated: 3 stops.", { selector: "p" })
+    ).toBeTruthy();
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/trips/t1/generate");
+    expect(JSON.parse(init.body)).toMatchObject({
+      budgetLevel: "€€",
+      replace: true,
+    });
+  });
+
+  it("generates without asking when the trip has no stops", async () => {
+    fetchMock.mockResolvedValue(
+      json({ stops: generatedStops, settings: generatedSettings })
+    );
+    render(<ItineraryEditor {...base} initialStops={[]} />);
+
+    await generate(false);
+
+    await waitFor(() => expect(screen.getByText("Place X")).toBeTruthy());
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).replace).toBe(false);
+  });
+
+  it("keeps the stops it had when the generation fails", async () => {
+    fetchMock.mockResolvedValue(
+      json({ error: "No place of these types", reason: "NO_PLACES" }, 422)
+    );
+    render(<ItineraryEditor {...base} />);
+
+    await generate(true);
+
+    expect(await screen.findByText(/No place of these types/)).toBeTruthy();
+    expect(screen.getByText("Place B")).toBeTruthy();
+  });
+
+  it("edits a generated itinerary like a manual one (AC8)", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ stops: generatedStops, settings: generatedSettings })
+    );
+    render(<ItineraryEditor {...base} />);
+    await generate(true);
+    await waitFor(() => expect(screen.getByText("Place X")).toBeTruthy());
+
+    // A removal answers 204, then the page reads the stops again
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        json({ stops: [generatedStops[1], generatedStops[2]] })
+      );
+    await removeStop("Place X");
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("button", { name: "Remove Place X" })
+      ).toBeNull()
+    );
+    expect(screen.getByRole("button", { name: "Remove Place Y" })).toBeTruthy();
+    expect(fetchMock.mock.calls[1][0]).toBe("/api/trips/t1/stops/X");
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+  });
+});
