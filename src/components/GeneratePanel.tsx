@@ -44,7 +44,7 @@ type Errors = Partial<Record<GenerationField, string>>;
 
 /**
  * The "Generate itinerary" button and its panel (US-E8-01, #76): the budget level (no default, so the
- * button stays off until one is chosen, AC10), the hour limits (09:00 and 20:00 to start with) and the
+ * button stays off until one is chosen, AC10), the hour limits (09:00 and 22:00 to start with) and the
  * types of place (all chosen to start with). A trip that already has stops asks first, in the same
  * dialog, whether to replace them (AC9). A wrong hour or no type shows an error and generates nothing
  * (AC11): the server checks the same rules.
