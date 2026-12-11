@@ -949,7 +949,7 @@ function StopCard({
   const outsidePersonalHours = isOutsideHourLimits(dayStart, dayEnd, savedTime);
 
   return (
-    <li className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
+    <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
       {walkingMinutes !== null && (
         <p className="col-start-2 mb-2 text-xs text-slate-600">
           <span aria-hidden="true">
@@ -960,20 +960,23 @@ function StopCard({
           </span>
         </p>
       )}
-      <div className="col-start-1 pt-0.5">
+      <div className="col-start-1 flex items-start gap-1 pt-0.5">
         <label htmlFor={timeId} className="sr-only">
           Visit time of {stop.place.name}
         </label>
-        <TimeField
-          id={timeId}
-          value={timeValue}
-          changed={timeValue !== (stop.visitTime ?? "")}
-          disabled={busy}
-          onChange={onTimeChange}
-          onSave={onTimeSave}
-        />
-        {timeValue !== "" && (
-          <div className="mt-1 flex justify-end">
+        <div className="min-w-0 flex-1">
+          <TimeField
+            id={timeId}
+            value={timeValue}
+            changed={timeValue !== (stop.visitTime ?? "")}
+            disabled={busy}
+            onChange={onTimeChange}
+            onSave={onTimeSave}
+          />
+        </div>
+        {/* The slot is always there, so the times line up whether a stop has one or not */}
+        <div className="flex h-8 w-5 shrink-0 items-center justify-center">
+          {timeValue !== "" && (
             <button
               type="button"
               onClick={onTimeClear}
@@ -984,8 +987,8 @@ function StopCard({
             >
               <X aria-hidden className="h-3.5 w-3.5" />
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       <div className="min-w-0">
@@ -1030,13 +1033,15 @@ function StopCard({
             )}
 
             {catalogPlace && (
-              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600">
-                <Star
-                  aria-hidden
-                  className="h-3 w-3 fill-amber-500 text-amber-500"
-                />
-                {formatAverageRating(catalogPlace.averageRating)} ·{" "}
-                {formatReviewCount(catalogPlace.reviewCount)}
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-600">
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <Star
+                    aria-hidden
+                    className="h-3 w-3 fill-amber-500 text-amber-500"
+                  />
+                  {formatAverageRating(catalogPlace.averageRating)} ·{" "}
+                  {formatReviewCount(catalogPlace.reviewCount)}
+                </span>
                 <a
                   href={`/places/${catalogPlace.id}`}
                   target="_blank"
