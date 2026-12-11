@@ -124,7 +124,7 @@ This glossary defines the canonical ubiquitous language for the place review and
 - **Settings (all optional, soft):**
   - `budgetLevel`, `dayStart` and `dayEnd` can each be empty, and empty means no limit. They never block anything, they only produce warnings: the trip's average price above the budget level, and a visit time outside the hour limits.
   - The hour limits are times from 00:00 to 23:59, and when both are set `dayStart` is before `dayEnd`. The only hard limit of a visit time is the day itself, so any time of the day is accepted in a manual itinerary.
-  - To generate, the budget level is required. The hour limits (09:00 to 20:00 suggested) and the types of place (all seven suggested, also `OTHER`, at least one) are asked at the same time. The types are used only for that generation and are not saved. The budget level and the hour limits are saved as the settings of the itinerary.
+  - To generate, the budget level is required. The hour limits (09:00 to 22:00 suggested) and the types of place (all seven suggested, also `OTHER`, at least one) are asked at the same time. The types are used only for that generation and are not saved. The budget level and the hour limits are saved as the settings of the itinerary.
 
 ### ItineraryStop
 
@@ -164,7 +164,8 @@ The trip's `budgetLevel` is a **soft target for the average cost points of the w
 1. **Wishlist Priority:** Wishlist places are always included, count toward the trip's average, and the remaining stops adapt around them.
 2. **Compensation:** Free places (0 cost points) pull the trip's average down, allowing higher-rated `€€` or `€€€` stops (e.g. a nice dinner) while keeping the average near the budget level.
 3. **Soft Degradation / Fallback:** If the trip cannot meet the target because the city lacks cheaper options, the generator selects the closest fit rather than leaving an empty slot, and the plan shows the average as a warning.
-4. **Hour Limits and Opening Hours:** Every generated stop gets a visit time inside the hour limits given for the generation (`dayStart` and `dayEnd`, 09:00 to 20:00 suggested). A place whose `openingHours` are known is never given a time when it is closed; a place with unknown hours can be given any time.
+4. **Hour Limits and Opening Hours:** Every generated stop gets a visit time inside the hour limits given for the generation (`dayStart` and `dayEnd`, 09:00 to 22:00 suggested). A place whose `openingHours` are known is never given a time when it is closed, and its visit starts at least 1 hour before it closes; a place with unknown hours, or with hours the check cannot read, can be given any time.
+5. **Meals and Bars:** A restaurant is only a lunch (starting between 12:00 and 14:30) or a dinner (starting between 19:00 and 21:00), one of each at most per day, and never an extra stop. A bar starts at 17:00 at the earliest.
 
 ---
 

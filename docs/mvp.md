@@ -61,7 +61,7 @@ iteration: the order is decided at each sprint planning.
 | E5 | Nearby suggestions | While planning a stop, see the best-ranked places nearby (for example lunch after a landmark) |
 | E6 | Plan warnings | Get a warning when a visit time is outside the place's opening hours (only where hours are known) or outside the hour limits the user set, and, when a budget level is set, see the trip's average price level next to it, with a warning when it is above |
 | E7 | Travel-time estimate | See "≈ N min walk" between consecutive stops, estimated from straight-line distance |
-| E8 | Basic generator | Press "Generate itinerary" and give a budget level (required), hour limits and the types of place: per day, top-rated places of the chosen types, grouped by distance, with a lunch place near the morning stop. Each stop gets a visit time inside the hour limits, and a place whose opening hours are known is never given a time when it is closed (places with unknown hours can go anywhere). It keeps the trip's average price at or near the budget level (see section 4) and always includes the user's wishlist places. The result can be edited like a manual one |
+| E8 | Basic generator | Press "Generate itinerary" and give a budget level (required), hour limits and the types of place: per day, top-rated places of the chosen types, grouped by distance, with a lunch place near the morning stop and a dinner place in the evening (a restaurant is only a lunch or a dinner, bars start from 17:00). Each stop gets a visit time inside the hour limits, and a place whose opening hours are known is never given a time when it is closed (places with unknown hours can go anywhere). It keeps the trip's average price at or near the budget level (see section 4) and always includes the user's wishlist places. The result can be edited like a manual one |
 
 ### Platform
 
@@ -132,7 +132,7 @@ so that its user story can name it (see [user-stories.md](user-stories.md)).
   limits and they only warn: in a manual itinerary a visit time outside them is accepted and
   shows a warning. The only hard limit is the day itself, so a visit time is any time from
   00:00 to 23:59. When both are set, the start is before the end. The generator keeps every
-  stop inside them (the Generate panel suggests 09:00 to 20:00).
+  stop inside them (the Generate panel suggests 09:00 to 22:00).
 - **Order of the stops:** a stop is added at the end of its day and can be moved anywhere,
   to another day too. One rule protects the visit times: the stops that have a time stay in the
   order of their times, whatever stops without a time are between them. A new stop with a time
@@ -171,7 +171,7 @@ so that its user story can name it (see [user-stories.md](user-stories.md)).
   - It is an optional setting of the itinerary. In a manual itinerary it can be empty: the
     average is shown and there is nothing to compare, so no warning. To generate, it is required.
 - **Generating:** to generate, the person gives a budget level (required), the hour limits
-  (09:00 to 20:00 suggested) and at least one type of place (all seven suggested, also
+  (09:00 to 22:00 suggested) and at least one type of place (all seven suggested, also
   `OTHER`). The types are used only for that generation and are not saved. The budget level
   and the hour limits are saved as the settings of the itinerary. Generating again asks first,
   because it replaces the stops. After a generation the itinerary is edited like a manual
