@@ -237,7 +237,7 @@ describe("generateAndSaveItinerary", () => {
     expect(candidates.map((place) => place.id)).toEqual(["strong", "weak"]);
   });
 
-  it("reads the places of the city of the trip: the wishlist of the user and the reviewed places of the chosen types", async () => {
+  it("reads the places of the city of the trip: the places of the chosen types that are in the wishlist of the user or have reviews", async () => {
     const { tx, db } = makeTx({ wishlist: ["w1"] });
 
     await generateAndSaveItinerary(db, "t1", "u1", input, {
@@ -253,10 +253,8 @@ describe("generateAndSaveItinerary", () => {
       expect.objectContaining({
         where: {
           cityId: "porto",
-          OR: [
-            { id: { in: ["w1"] } },
-            { category: { in: ["MUSEUM", "PARK"] }, reviewCount: { gt: 0 } },
-          ],
+          category: { in: ["MUSEUM", "PARK"] },
+          OR: [{ id: { in: ["w1"] } }, { reviewCount: { gt: 0 } }],
         },
       })
     );

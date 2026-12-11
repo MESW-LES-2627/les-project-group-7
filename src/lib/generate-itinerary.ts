@@ -48,8 +48,8 @@ const PLACE_SELECT = {
 } as const;
 
 /**
- * The places of the city the generator may use: the wishlist of the person, and the places of the chosen
- * types that have reviews (the best of them are picked by `pickCandidates`).
+ * The places of the city the generator may use: only the chosen types, and of those the wishlist of the
+ * person and the places that have reviews (the best of them are picked by `pickCandidates`).
  */
 async function loadPlaces(
   tx: StopsTransaction,
@@ -66,10 +66,8 @@ async function loadPlaces(
   const places = await tx.place.findMany({
     where: {
       cityId,
-      OR: [
-        { id: { in: wishlistIds } },
-        { category: { in: [...types] }, reviewCount: { gt: 0 } },
-      ],
+      category: { in: [...types] },
+      OR: [{ id: { in: wishlistIds } }, { reviewCount: { gt: 0 } }],
     },
     select: PLACE_SELECT,
   });

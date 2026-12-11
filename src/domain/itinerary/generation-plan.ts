@@ -23,7 +23,7 @@ export interface GenerationCandidate {
   priceLevel: string | null;
   averageRating: number | null;
   reviewCount: number;
-  /** In the wishlist of the person: always chosen from, whatever its type or rating. */
+  /** In the wishlist of the person: always chosen from when its type is chosen, whatever its rating. */
   isWishlist: boolean;
   openingHours: string | null;
 }
@@ -60,21 +60,24 @@ function byCode(a: string, b: string): number {
 }
 
 /**
- * The places the generator may choose from.
+ * The places the generator may choose from. Only places of one of `types` are used, wishlist or not:
+ * a person who chose only monuments gets only monuments.
  *
- * - The wishlist is always in, of any type and with or without reviews: the person asked for it (AC3 of
- *   the generator rules).
- * - The rest has to be of one of `types` and to have at least one review, and only the best `limit` by
- *   the weighted rating of ADR-008 (`ratingScore`) stay. The plain average would put a place with one 5
- *   star review before one with 4.7 stars from twenty reviews. Ties break on `id`, so the same places
- *   always give the same list.
+ * - The wishlist places of those types are always in, with or without reviews: the person asked for
+ *   them (AC3 of the generator rules).
+ * - The rest has to have at least one review, and only the best `limit` by the weighted rating of
+ *   ADR-008 (`ratingScore`) stay. The plain average would put a place with one 5 star review before one
+ *   with 4.7 stars from twenty reviews. Ties break on `id`, so the same places always give the same
+ *   list.
  */
 export function pickCandidates(
   places: readonly GenerationCandidate[],
   types: readonly PlaceCategory[],
   limit: number = TOP_RATED_LIMIT
 ): GenerationCandidate[] {
-  const wishlist = places.filter((place) => place.isWishlist);
+  const wishlist = places.filter(
+    (place) => place.isWishlist && types.includes(place.category)
+  );
 
   const rated = places
     .filter(
