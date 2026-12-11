@@ -22,7 +22,7 @@ import {
 
 /** The hour limits the Generate panel starts with (AC10). */
 export const DEFAULT_DAY_START = "09:00";
-export const DEFAULT_DAY_END = "20:00";
+export const DEFAULT_DAY_END = "22:00";
 
 /** All the types of place a generation can use: the seven categories, also `OTHER` (AC10). */
 export const GENERATION_TYPES: readonly PlaceCategory[] =

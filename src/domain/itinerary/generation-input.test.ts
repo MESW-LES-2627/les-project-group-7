@@ -31,9 +31,9 @@ function errorsOf(body: unknown) {
 }
 
 describe("the defaults of the Generate panel", () => {
-  it("are 09:00 to 20:00 and pass the validation themselves", () => {
+  it("are 09:00 to 22:00 and pass the validation themselves", () => {
     expect(DEFAULT_DAY_START).toBe("09:00");
-    expect(DEFAULT_DAY_END).toBe("20:00");
+    expect(DEFAULT_DAY_END).toBe("22:00");
     expect(
       validateGenerationInput({
         ...valid,
