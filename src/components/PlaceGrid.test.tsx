@@ -50,6 +50,7 @@ function setup(overrides: Partial<PlaceGridProps> = {}) {
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
+// @covers US-B3-01 AC4
 describe("PlaceGrid", () => {
   it("says so when no place matches the filters", () => {
     setup({ paginatedPlaces: [] });

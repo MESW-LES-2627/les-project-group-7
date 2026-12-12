@@ -5,6 +5,7 @@ import {
   openingStatus,
 } from "./opening-hours";
 
+// @covers US-E6-01 AC1 AC2 AC3 AC4 AC5
 describe("formatOpeningHours", () => {
   it("formats weekday ranges", () => {
     expect(formatOpeningHours("Mo-Fr 09:00-18:00")).toBe(

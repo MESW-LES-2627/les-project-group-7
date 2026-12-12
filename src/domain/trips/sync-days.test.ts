@@ -26,6 +26,7 @@ const numbers = (days: { dayNumber: number }[]) =>
 const texts = (days: { date: Date }[]) =>
   days.map((day) => day.date.toISOString().slice(0, 10));
 
+// @covers US-E2-01 AC1 AC2 AC3 AC4
 describe("syncDays: the dates stay the same", () => {
   it("changes nothing", () => {
     const result = changes(

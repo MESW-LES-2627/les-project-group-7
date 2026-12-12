@@ -104,6 +104,7 @@ beforeEach(() => {
   findVisit.mockResolvedValue(null);
 });
 
+// @covers US-B4-01 AC1 AC3 AC4 AC5
 describe("Place page details (AC1)", () => {
   it("shows name, type, address, description, rating, review count and price level", async () => {
     findUnique.mockResolvedValue(mockPlace());

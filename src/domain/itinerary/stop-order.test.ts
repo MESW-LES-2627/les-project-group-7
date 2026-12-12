@@ -66,6 +66,7 @@ function moved(
   );
 }
 
+// @covers US-E4-01 AC1 AC5 AC6
 describe("placeNewStop: a new stop goes at the end of its day", () => {
   it("is the first stop of an empty day", () => {
     expect(

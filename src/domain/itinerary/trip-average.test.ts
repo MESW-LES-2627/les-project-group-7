@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calculateTripAverage } from "./trip-average";
 import { BUDGET_LEVELS } from "./itinerary-settings";
 
+// @covers US-E6-02 AC1 AC2 AC3 AC4 AC6
 describe("calculateTripAverage", () => {
   it("calculates the average price across all trip stops", () => {
     const result = calculateTripAverage([

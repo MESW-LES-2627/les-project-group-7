@@ -5,6 +5,7 @@ import {
 } from "./review-validation";
 import { PRICE_LEVELS } from "./rating";
 
+// @covers US-C1-01 AC1 AC4
 describe("validateReviewInput", () => {
   const validInput = {
     placeId: "place-1",

@@ -13,6 +13,7 @@ import {
   type CityArea,
 } from "./osm";
 
+// @covers US-B1-01 AC1 AC2 AC4 AC5
 describe("OSM Domain Mapping", () => {
   describe("mapOsmCategory", () => {
     it("maps tourism=museum to MUSEUM", () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { openingHoursGroups, openingHoursRows } from "./opening-hours-rows";
 
+// @covers US-B4-01 AC2
 describe("openingHoursRows: the opening hours of a place, one row per rule (#187)", () => {
   it("has no row when the hours are not known", () => {
     for (const hours of [null, undefined, "", "   "]) {
