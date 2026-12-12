@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ReviewActions from "./ReviewActions";
+import { formatPriceLevel } from "@/domain/reviews/rating";
 import { NETWORK_ERROR, TEXT_MISSING } from "@/domain/reviews/review-form";
 
 const { refresh } = vi.hoisted(() => ({
@@ -71,7 +72,9 @@ describe("ReviewActions (Task #41)", () => {
     await user.click(screen.getByRole("button", { name: "Edit" }));
 
     await user.click(screen.getByRole("button", { name: /5 ★/ }));
-    await user.click(screen.getByRole("button", { name: "€€" }));
+    await user.click(
+      screen.getByRole("button", { name: formatPriceLevel("€€") })
+    );
 
     const textarea = screen.getByLabelText("Review text");
 

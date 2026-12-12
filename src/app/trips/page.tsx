@@ -14,6 +14,7 @@ import {
   tripStatus,
 } from "@/domain/trips/trip-labels";
 import CreateTripDialog from "@/components/CreateTripDialog";
+import TripNotificationToggle from "@/components/TripNotificationToggle";
 import TripStatusChip from "@/components/TripStatusChip";
 
 export const dynamic = "force-dynamic";
@@ -151,6 +152,11 @@ export default async function MyTripsPage() {
           ))}
         </div>
       )}
+
+      <TripNotificationToggle
+        userId={session.user.id}
+        userEmail={session.user.email ?? null}
+      />
     </main>
   );
 }

@@ -263,7 +263,7 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
     );
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(priceSummary().getByText("€€")).toBeTruthy();
+    expect(priceSummary().getByText("€€ · €16–40")).toBeTruthy();
     expect(limitsCard().getByText("09:00–20:00")).toBeTruthy();
     expect(limitsCard().getByRole("status").textContent).toBe("Limits saved.");
     const [url, request] = fetchMock.mock.calls[0];
@@ -336,7 +336,9 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
       dialog().getByLabelText("Day end").getAttribute("aria-invalid")
     ).toBe("true");
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(priceSummary().getByText("€", { exact: true })).toBeTruthy();
+    expect(
+      priceSummary().getByText("€ · €1–15", { exact: true })
+    ).toBeTruthy();
   });
 
   it("refuses a half-typed time instead of clearing the limit", async () => {
@@ -765,6 +767,7 @@ describe("ItineraryEditor: trip price summary", () => {
 
     expect(screen.getByText("2.5 / 3")).toBeTruthy();
     expect(screen.getByText("Trip budget")).toBeTruthy();
+    expect(screen.getByText("€ · €1–15")).toBeTruthy();
 
     expect(
       screen.getByText("Warning: the average trip price exceeds your budget.")
@@ -776,8 +779,8 @@ describe("ItineraryEditor: trip price summary", () => {
       )
     ).toBeTruthy();
 
-    expect(screen.getByText("Price: €€")).toBeTruthy();
-    expect(screen.getByText("Price: €€€")).toBeTruthy();
+    expect(screen.getByText("Price: €€ · €16–40")).toBeTruthy();
+    expect(screen.getByText("Price: €€€ · €41+")).toBeTruthy();
   });
 
   it("does not show a warning when the average is within budget", () => {

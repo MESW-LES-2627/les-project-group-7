@@ -4,6 +4,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render } from "@testing-library/react";
+import { formatPriceLevel } from "@/domain/reviews/rating";
 import PriceText from "./PriceText";
 
 afterEach(cleanup);
@@ -13,7 +14,7 @@ describe("PriceText: the price of a place written the same way everywhere (#187)
     const { container } = render(<PriceText level="€€" />);
     const text = container.firstElementChild!;
 
-    expect(text.textContent).toBe("€€");
+    expect(text.textContent).toBe(formatPriceLevel("€€"));
     expect(text.className).toContain("tracking-tight");
     expect(text.className).toContain("whitespace-nowrap");
     expect(text.className).not.toContain("font-mono");

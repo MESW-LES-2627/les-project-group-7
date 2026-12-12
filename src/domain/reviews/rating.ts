@@ -1,3 +1,5 @@
+import { formatPriceDisplay } from "./price-bands";
+
 export const PRICE_LEVELS = ["FREE", "€", "€€", "€€€"] as const;
 
 export type PriceLevel = (typeof PRICE_LEVELS)[number];
@@ -18,14 +20,11 @@ export function isPriceLevel(value: unknown): value is PriceLevel {
 }
 
 /**
- * The text shown for a price level. A place without one is "Price unknown": it is never shown as
- * free or as a price that nobody gave (the price comes from OpenStreetMap's `fee=no` or from reviews).
+ * The text shown for a price or budget level: euro icon plus the typical amount from
+ * prisma/data/price-bands.json. A place without a level is "Price unknown".
  */
 export function formatPriceLevel(level: string | null | undefined): string {
-  if (!isPriceLevel(level)) {
-    return "Price unknown";
-  }
-  return level === "FREE" ? "Free" : level;
+  return formatPriceDisplay(level);
 }
 
 /**
