@@ -255,6 +255,8 @@ Status: run on dev on 5 Nov 2026. Not run on prod yet.
 
 `test:coverage` fails when coverage drops below the thresholds in `vitest.config.ts`. Raise them when
 coverage goes up.
+Each run also writes the coverage totals in its job summary and uploads the `coverage/` report (open
+`index.html`) as an artifact for 14 days.
 
 `deploy.yml` deploys after the merge; `ci.yml` only checks, it never deploys and uses no Vercel or
 database secret.

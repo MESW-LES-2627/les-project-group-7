@@ -2,6 +2,8 @@
 
 > Group 7 · MESW LES / DOO 2026-27 · FEUP
 
+[![CI](https://github.com/MESW-LES-2627/les-project-group-7/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/MESW-LES-2627/les-project-group-7/actions/workflows/ci.yml)
+
 A web application that combines place reviews and community rankings (TripAdvisor / Letterboxd style) with automated, day-by-day trip itinerary planning. Users choose a city, dates, and budget, and receive a customized itinerary generated from top-rated places, which can then be freely adjusted.
 
 ---
