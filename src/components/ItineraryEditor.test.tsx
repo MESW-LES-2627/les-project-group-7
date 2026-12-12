@@ -263,7 +263,7 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
     );
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(priceSummary().getByText("€€")).toBeTruthy();
+    expect(priceSummary().getByText("€€ · €16–40")).toBeTruthy();
     expect(limitsCard().getByText("09:00–20:00")).toBeTruthy();
     expect(limitsCard().getByRole("status").textContent).toBe("Limits saved.");
     const [url, request] = fetchMock.mock.calls[0];
@@ -336,7 +336,9 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
       dialog().getByLabelText("Day end").getAttribute("aria-invalid")
     ).toBe("true");
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(priceSummary().getByText("€", { exact: true })).toBeTruthy();
+    expect(
+      priceSummary().getByText("€ · €1–15", { exact: true })
+    ).toBeTruthy();
   });
 
   it("refuses a half-typed time instead of clearing the limit", async () => {

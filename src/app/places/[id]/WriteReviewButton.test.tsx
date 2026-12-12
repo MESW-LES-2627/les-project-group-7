@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
+import { formatPriceLevel } from "@/domain/reviews/rating";
 import WriteReviewButton from "./WriteReviewButton";
 import type { PlaceItem } from "@/components/PlaceExplorer";
 
@@ -65,7 +66,9 @@ describe("WriteReviewButton: the person is told the review was posted (#187, AC1
       screen.getByRole("button", { name: /Write the first review/ })
     );
     await user.click(await screen.findByRole("button", { name: "4 ★" }));
-    await user.click(screen.getByRole("button", { name: "€€" }));
+    await user.click(
+      screen.getByRole("button", { name: formatPriceLevel("€€") })
+    );
     await user.type(screen.getByLabelText(/Review text/), "Lovely");
     await user.click(screen.getByRole("button", { name: "Post review" }));
 

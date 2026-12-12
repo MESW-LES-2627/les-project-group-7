@@ -163,6 +163,8 @@ model SavedList {
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   entries   ListEntry[]
+
+  @@unique([userId, name])
 }
 
 model ListEntry {

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
+import { formatPriceLevel } from "@/domain/reviews/rating";
 import ReviewModal, { type ReviewItem } from "./ReviewModal";
 import type { PlaceItem } from "./PlaceExplorer";
 import {
@@ -180,7 +181,9 @@ describe("ReviewModal: the form that writes a review", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "4 ★" }));
-    await user.click(screen.getByRole("button", { name: /^€\s?€$/ }));
+    await user.click(
+      screen.getByRole("button", { name: formatPriceLevel("€€") })
+    );
     await user.type(screen.getByRole("textbox"), "  Great place  ");
     await user.click(postButton());
 
