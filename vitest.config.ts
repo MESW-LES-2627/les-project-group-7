@@ -16,7 +16,7 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       // CI fails when a change lowers coverage below the level of 2026-12-11 (#215).
       // Raise these when coverage goes up.
-      thresholds: { statements: 86, branches: 93, functions: 87, lines: 86 },
+      thresholds: { statements: 92, branches: 94, functions: 90, lines: 92 },
       // Only the app code counts: scripts/ and prisma/ are one-off tools, and a local .gemini/ or .next/ must not move the number.
       include: ["src/**"],
       exclude: [
