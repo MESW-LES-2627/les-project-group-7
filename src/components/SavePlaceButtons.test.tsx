@@ -15,6 +15,7 @@ function render(loggedIn: boolean, children: React.ReactNode) {
   );
 }
 
+// @covers US-D1-01 AC5 AC6
 describe("SavePlaceButtons", () => {
   it("shows nothing outside a SavedPlacesProvider", () => {
     expect(renderToStaticMarkup(<SavePlaceButtons place={LELLO} />)).toBe("");

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildLoginRequest, loginErrorMessage } from "./login";
 
+// @covers US-A1-02 AC1 AC2
 describe("buildLoginRequest", () => {
   it("uses the e-mail endpoint when the text has an @", () => {
     expect(buildLoginRequest(" ana@mail.pt ", "secret123")).toEqual({

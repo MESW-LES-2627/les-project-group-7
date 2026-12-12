@@ -21,6 +21,7 @@ function place(
   };
 }
 
+// @covers US-E5-01 AC1 AC2 AC4 AC5 AC6
 describe("nearbyPlaces: AC1, the best rated first with distance and walking time", () => {
   it("orders by rating, highest first, and gives each place its distance and walking time", () => {
     const { suggestions } = nearbyPlaces(

@@ -6,6 +6,7 @@ const place = {
   address: "Rua de Santa Catarina 112, Porto",
 };
 
+// @covers US-B3-01 AC3
 describe("placeMatchesSearch", () => {
   it("finds a place by part of its name", () => {
     expect(placeMatchesSearch(place, "majes")).toBe(true);

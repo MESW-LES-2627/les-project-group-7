@@ -15,6 +15,9 @@ const db = {
   $queryRaw: queryRaw,
 } as unknown as PrismaClient;
 
+// @covers US-B6-01 AC4
+// @covers US-C1-01 AC2
+// @covers US-C2-01 AC2 AC3
 describe("refreshPlaceStats", () => {
   beforeEach(() => {
     vi.resetAllMocks();

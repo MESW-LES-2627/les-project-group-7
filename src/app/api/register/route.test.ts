@@ -41,6 +41,7 @@ function libraryAnswer(status: number, json: unknown, cookies: string[] = []) {
   return new Response(JSON.stringify(json), { status, headers });
 }
 
+// @covers US-A1-01 AC1 AC2 AC3
 describe("POST /api/register", () => {
   beforeEach(() => {
     vi.resetAllMocks();

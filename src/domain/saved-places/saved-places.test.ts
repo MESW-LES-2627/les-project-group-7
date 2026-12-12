@@ -30,6 +30,7 @@ function ready(saved: SavedPlace[]): SavedPlacesState {
   return { status: "ready", saved, pending: [], message: null };
 }
 
+// @covers US-D1-01 AC5
 describe("isSavedPlaceType", () => {
   it("accepts the two types only", () => {
     expect(isSavedPlaceType("WISHLIST")).toBe(true);

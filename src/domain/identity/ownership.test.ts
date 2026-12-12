@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { canModify } from "./ownership";
 
+// @covers US-A1-02 AC5
 describe("canModify", () => {
   it("lets a user change what they own", () => {
     expect(canModify("user-1", "user-1")).toBe(true);

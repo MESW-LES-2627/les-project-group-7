@@ -58,6 +58,7 @@ const names = () =>
     .getAllByRole("listitem")
     .map((item) => within(item).getByRole("heading", { level: 3 }).textContent);
 
+// @covers US-E5-01 AC1 AC2 AC3 AC4 AC5 AC6
 describe("NearbySuggestions: AC1, the best rated first with distance and walking time", () => {
   const near = [
     place("ok", 0.005, 4.2),

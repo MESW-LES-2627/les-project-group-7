@@ -13,6 +13,7 @@ import {
   ratingScore,
 } from "./rating";
 
+// @covers US-B6-01 AC1 AC5
 describe("Rating calculations", () => {
   it("calculates average rating rounded to one decimal place", () => {
     expect(calculateAverageRating([4, 5, 4])).toBe(4.3);

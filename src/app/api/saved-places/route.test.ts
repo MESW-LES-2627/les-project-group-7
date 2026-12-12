@@ -41,6 +41,7 @@ function makeRequest(body: unknown, method = "POST"): Request {
   });
 }
 
+// @covers US-D1-01 AC1 AC2 AC3 AC4 AC6
 describe("POST /api/saved-places", () => {
   beforeEach(() => {
     vi.resetAllMocks();

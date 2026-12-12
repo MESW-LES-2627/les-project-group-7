@@ -5,6 +5,7 @@ import {
   filterPlacesByBounds,
 } from "./geo";
 
+// @covers US-B5-01 AC4
 describe("Geographical calculations", () => {
   // Approximate coordinates: Torre dos Clérigos (Porto) to Livraria Lello (Porto) ~ 250m
   const clerigos = { lat: 41.1458, lon: -8.6146 };

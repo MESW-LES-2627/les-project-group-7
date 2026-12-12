@@ -48,6 +48,8 @@ function stop(
   };
 }
 
+// @covers US-E4-01 AC12 AC13
+// @covers US-E7-01 AC1 AC2 AC3 AC4
 describe("stopsByDay", () => {
   it("gives every day its stops in the order of their positions, and empty days too", () => {
     const stops = [stop("b", "d1", 2), stop("c", "d2", 1), stop("a", "d1", 1)];

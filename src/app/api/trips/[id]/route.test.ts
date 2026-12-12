@@ -37,6 +37,8 @@ function call(id = "t1") {
   });
 }
 
+// @covers US-E2-01 AC1 AC2 AC3 AC4 AC5
+// @covers US-E3-01 AC1 AC2
 describe("DELETE /api/trips/[id]", () => {
   beforeEach(() => {
     deleteMany.mockReset();

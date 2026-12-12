@@ -27,6 +27,7 @@ const record: TripRecord = {
   },
 };
 
+// @covers US-E1-01 AC2
 describe("toTripResponse", () => {
   it("sends the dates as YYYY-MM-DD", () => {
     const response = toTripResponse(record);

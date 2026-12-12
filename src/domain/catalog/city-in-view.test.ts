@@ -19,6 +19,7 @@ function around(lat: number, lng: number, km: number) {
   };
 }
 
+// @covers US-B3-01 AC2
 describe("cityInView: the city the home map shows (#187)", () => {
   it("is the city whose centre is near the middle of a close map", () => {
     expect(cityInView(around(41.15, -8.61, 20), CITIES)).toBe("city-porto");

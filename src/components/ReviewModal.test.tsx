@@ -81,6 +81,7 @@ const reviewTexts = () =>
     .getAllByText(/^(newer|mine|older) review$/)
     .map((el) => el.textContent);
 
+// @covers US-C1-01 AC1
 describe("ReviewModal: the page of the place", () => {
   it("has a button that opens the page of a place of the catalog", () => {
     renderModal();
