@@ -6,7 +6,6 @@
 #   bash scripts/ci-local.sh static       lint, types, tests, build
 #   bash scripts/ci-local.sh integration  tests against a PostgreSQL in a temporary Docker container
 #
-# SonarCloud is not run here: it needs the SONAR_TOKEN secret and only runs on GitHub.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
