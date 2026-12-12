@@ -2,6 +2,8 @@
 
 > Group 7 · MESW LES / DOO 2026-27 · FEUP
 
+[![CI](https://github.com/MESW-LES-2627/les-project-group-7/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/MESW-LES-2627/les-project-group-7/actions/workflows/ci.yml)
+
 A web application that combines place reviews and community rankings (TripAdvisor / Letterboxd style) with automated, day-by-day trip itinerary planning. Users choose a city, dates, and budget, and receive a customized itinerary generated from top-rated places, which can then be freely adjusted.
 
 ---
@@ -143,7 +145,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 | `npm run format` / `format:check`       | Prettier on `src/` (write / check only)                         |
 | `npm run lint:docs` / `format:docs`     | Checks the links and anchors in `docs/` / formats `docs/*.md`   |
 | `npm run lint`                          | ESLint (`next lint`)                                            |
-| `npm run test:coverage`                 | Unit tests with a coverage report (read by SonarCloud)          |
+| `npm run test:coverage`                 | Unit tests with a coverage report (fails below thresholds)     |
 | `npm run test:integration`              | Tests of the API routes against a real PostgreSQL (needs `DATABASE_URL`; see `bash scripts/ci-local.sh`) |
 | `npm run knip`                          | Finds unused files, exports and dependencies                    |
 | `npm run analyze`                       | Production build with the bundle analyzer                       |

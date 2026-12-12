@@ -17,7 +17,7 @@ pull requests that deliver them. A story counts as done only when all its issues
 | US-E6-02 Compare the trip's average price with the budget (#68) | #69 Trip average, #70 Average and warning in the trip view | #179, #193, #180 |
 | US-E7-01 See the walking time between stops (#71) | #72 Estimates in the day view | #194 |
 | US-P1-01 Use the app on any browser and phone (#77) | #78 Responsive check and fixes for the existing pages | #195 |
-| US-P2-01 Separate dev and prod environments (#79) | #80 Pipeline for dev and prod: the deploy workflow of the two environments, and CI on every pull request with integration tests on a real PostgreSQL and SonarCloud ([ADR-012](../../design.md#adr-012-ci-on-every-pull-request-with-integration-tests-on-a-real-postgresql-and-the-sonarcloud-quality-gate), [deployment.md](../../deployment.md#ci-on-pull-requests)) | #152 |
+| US-P2-01 Separate dev and prod environments (#79) | #80 Pipeline for dev and prod: the deploy workflow of the two environments, and CI on every pull request with integration tests on a real PostgreSQL and a coverage threshold ([ADR-012](../../design.md#adr-012-ci-on-every-pull-request-with-integration-tests-on-a-real-postgresql-and-a-coverage-threshold), [deployment.md](../../deployment.md#ci-on-pull-requests)) | #152 |
 | US-P1-02 Clear feedback and the same behavior on every page (#185) | #186 Trip pages, #187 Place, review and account pages. The findings are in [usability.md](usability.md) | #198, #192 |
 
 ## Not planned for this iteration

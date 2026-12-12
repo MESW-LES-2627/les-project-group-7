@@ -12,8 +12,13 @@ export default defineConfig({
     exclude: ["**/*.integration.test.ts", "node_modules/**"],
     coverage: {
       provider: "v8",
-      reporter: ["text", "json", "html", "lcov"],
+      reporter: ["text", "json", "json-summary", "html"],
       reportsDirectory: "./coverage",
+      // CI fails when a change lowers coverage below the level of 2026-12-11 (#215).
+      // Raise these when coverage goes up.
+      thresholds: { statements: 86, branches: 93, functions: 87, lines: 86 },
+      // Only the app code counts: scripts/ and prisma/ are one-off tools, and a local .gemini/ or .next/ must not move the number.
+      include: ["src/**"],
       exclude: [
         "node_modules/**",
         ".next/**",
