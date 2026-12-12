@@ -14,16 +14,22 @@ Three levels: [Story](#1-story-done) (merged into `dev`),
 
 ## 1. Story Done
 
-A story or task is Done when it is merged into `prd` and all of this is true.
+A story or task is Done when it is merged into `dev` and all of this is true.
 
 - [ ] The issue has **acceptance criteria** that a person can check, and says which
       MVP feature it belongs to (see [mvp.md](mvp.md)).
 - [ ] **One teammate other than the author** reviewed and approved it.
-- [ ] Build, lint and tests **pass** on the pull request.
+- [ ] Build, lint and tests **pass** on the pull request (the CI of [ADR-012](design.md#adr-012-ci-on-every-pull-request-with-integration-tests-on-a-real-postgresql-and-the-sonarcloud-quality-gate) runs them).
 - [ ] Business rules have **automated unit tests** (for example rating recalculation,
       days from trip dates, opening-hours check, generator rules).
 
 A rule can be skipped only if it clearly does not apply. Say so in the pull request.
+
+The Product Owner can push planning and documentation changes (sprint plans, snapshots,
+docs) straight to `dev` without a teammate's approval. The branch rules let the Maintain
+role, which only the Product Owner holds, bypass them
+([#205](https://github.com/MESW-LES-2627/les-project-group-7/issues/205)). Code from
+anyone goes through a pull request that a teammate approves.
 
 ---
 
@@ -39,7 +45,6 @@ The review dates are 23 Oct, 6 Nov, 20 Nov, 4 Dec and 18 Dec.
       far as the iteration covers it) passes on prod.
 - [ ] [vision.md](vision.md), [mvp.md](mvp.md), [design.md](design.md) and the
       [glossary](GLOSSARY.md) match what was built. Changes of scope are written down.
-      
 
 ---
 

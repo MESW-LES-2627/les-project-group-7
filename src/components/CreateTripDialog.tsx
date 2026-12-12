@@ -16,12 +16,15 @@ import TripForm from "@/components/TripForm";
 interface CreateTripDialogProps {
   cities: { id: string; name: string; country: string }[];
   loggedIn: boolean;
+  /** The size of the button: large by default, normal in the title row of the home map (#187). */
+  size?: "default" | "lg";
 }
 
 /** The one way to plan a trip: a button that opens the create-trip form in a dialog. */
 export default function CreateTripDialog({
   cities,
   loggedIn,
+  size = "lg",
 }: CreateTripDialogProps) {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -34,7 +37,7 @@ export default function CreateTripDialog({
 
   if (!loggedIn) {
     return (
-      <Button asChild size="lg">
+      <Button asChild size={size}>
         <Link href="/login">
           <Plus />
           Log in to plan a trip
@@ -45,7 +48,7 @@ export default function CreateTripDialog({
 
   return (
     <>
-      <Button size="lg" onClick={() => setOpen(true)}>
+      <Button size={size} onClick={() => setOpen(true)}>
         <Plus />
         Plan a trip
       </Button>

@@ -113,11 +113,11 @@ When we do not know a value, such as a price level or opening hours, we leave it
 
 ### Problems we found in code written with AI
 
-| Problem | How we found it | Fix |
-| :-- | :-- | :-- |
-| The Stops API ran every change in a serializable transaction. Two parallel moves deadlocked and the person got a 500, and in a rare case a change that was not saved. When several changes arrived together, all but one failed with "try again". | Calling the API with parallel requests against a real PostgreSQL, while reviewing #157. The unit tests did not show it. | Every writer locks the itinerary first (`FOR NO KEY UPDATE`), the transaction is read committed, and a deadlock that still happens is answered 409 and not 500 ([#161](https://github.com/MESW-LES-2627/les-project-group-7/pull/161)). Convention 12. |
-| The planner of #61 was merged working, but it was a form above columns that scrolled sideways, with no map to choose from, and a stop said nothing about its place. A review by a tool had not said anything about it: on #158 the only review was a Copilot comment that said it could not review because of quota, and no teammate approved it. | Using the page on 19 Nov, after the merge. | A usability review of the whole demo scenario in Iteration 3, a redesign of the planner ([#174](https://github.com/MESW-LES-2627/les-project-group-7/pull/174)), and convention 11. |
-| The header of the logged-in pages was 411 px wide with the link "My places", and 467 px with the link of #166, so every page scrolled sideways on a phone. The two pull requests also conflicted in the same file. | The review of #160 and #166, with a real browser at 390 px. | The username is only for screen readers below `sm`, and the two links were solved together. |
+| Problem                                                                                                                                                                                                                                                                                                                                           | How we found it                                                                                                         | Fix                                                                                                                                                                                                                                                    |
+| :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Stops API ran every change in a serializable transaction. Two parallel moves deadlocked and the person got a 500, and in a rare case a change that was not saved. When several changes arrived together, all but one failed with "try again".                                                                                                 | Calling the API with parallel requests against a real PostgreSQL, while reviewing #157. The unit tests did not show it. | Every writer locks the itinerary first (`FOR NO KEY UPDATE`), the transaction is read committed, and a deadlock that still happens is answered 409 and not 500 ([#161](https://github.com/MESW-LES-2627/les-project-group-7/pull/161)). Convention 12. |
+| The planner of #61 was merged working, but it was a form above columns that scrolled sideways, with no map to choose from, and a stop said nothing about its place. A review by a tool had not said anything about it: on #158 the only review was a Copilot comment that said it could not review because of quota, and no teammate approved it. | Using the page on 19 Nov, after the merge.                                                                              | A usability review of the whole demo scenario in Iteration 3, a redesign of the planner ([#174](https://github.com/MESW-LES-2627/les-project-group-7/pull/174)), and convention 11.                                                                    |
+| The header of the logged-in pages was 411 px wide with the link "My places", and 467 px with the link of #166, so every page scrolled sideways on a phone. The two pull requests also conflicted in the same file.                                                                                                                                | The review of #160 and #166, with a real browser at 390 px.                                                             | The username is only for screen readers below `sm`, and the two links were solved together.                                                                                                                                                            |
 
 ### How we checked the work
 
@@ -137,3 +137,60 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 - GitHub Copilot (asked to review pull requests; its review did not run on #158)
 - ChatGPT
 
+## Iteration 3 (20 Nov to 4 Dec 2026)
+
+### What the team used it for
+
+- GalaxyXYZ888: I used Claude Code to review the pull requests ([#194](https://github.com/MESW-LES-2627/les-project-group-7/pull/194), [#195](https://github.com/MESW-LES-2627/les-project-group-7/pull/195), [#196](https://github.com/MESW-LES-2627/les-project-group-7/pull/196), [#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198) and [#199](https://github.com/MESW-LES-2627/les-project-group-7/pull/199)). It built the merged tree of `dev` and the pull request, ran the type check, the tests and the format check, and tested the pages in a real browser with a real database before I wrote anything on GitHub. After that i did manual testing for every pull request reviewed in my local branch. I used it for the fix of the city of a place found on the map and then reviewed ([#197](https://github.com/MESW-LES-2627/les-project-group-7/pull/197)), and for the fixes, the tests and the documentation of the pipeline ([#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152)). I also used it to write the drafts of the claim and the stories of this iteration ([#200](https://github.com/MESW-LES-2627/les-project-group-7/pull/200)), and to bring the glossary, the user stories, the deployment guide and the README up to date.
+- joaopachecowork1: I used Claude Code for the opening-hours check
+  ([#181](https://github.com/MESW-LES-2627/les-project-group-7/pull/181)), the nearby ranking
+  ([#183](https://github.com/MESW-LES-2627/les-project-group-7/pull/183)) and the suggestions panel on a stop
+  ([#189](https://github.com/MESW-LES-2627/les-project-group-7/pull/189)), each written test first, and for the single
+  definition of the budget levels ([#193](https://github.com/MESW-LES-2627/les-project-group-7/pull/193)). I used it for
+  the UI/UX pass of the trip pages and their rows in the usability table
+  ([#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198)), for my commits to the pass of the other pages
+  (My trips, [#192](https://github.com/MESW-LES-2627/les-project-group-7/pull/192)), and for the CI pipeline with
+  GalaxyXYZ888: the conflicts with `dev`, a script that runs the steps of `ci.yml` on a computer
+  (`scripts/ci-local.sh`), ADR-012 and the CI section of `deployment.md`
+  ([#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152)). I also used it to write the sprint plan
+  ([#178](https://github.com/MESW-LES-2627/les-project-group-7/pull/178)) and to translate the sprint plans and snapshots
+  into English.
+
+### Problems we found in code written with AI
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| The first tests of the suggestions panel passed even with the panel wired wrong: without the `key` of the panel, searching around the first stop instead of the chosen one, taking the places of the trip from the open day only, or with Add always enabled ([#189](https://github.com/MESW-LES-2627/les-project-group-7/pull/189)). | A review by five reviewer agents (TypeScript, React, accessibility, tests and code) before the pull request; the tests reviewer listed the four gaps. | One editor test for each gap: each of the four mistakes now makes a test fail. |
+
+### Problems found in pull requests by reviewing them with AI
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| The budget levels were defined twice, in `trip-average.ts` ([#179](https://github.com/MESW-LES-2627/les-project-group-7/pull/179), [#180](https://github.com/MESW-LES-2627/les-project-group-7/pull/180)) and in `itinerary-settings.ts` ([#182](https://github.com/MESW-LES-2627/les-project-group-7/pull/182)). A level added to one copy only would be saved by the settings and never give the over-budget warning, and no test would fail. | While applying a review comment on #179 and #180 (the free level stays out of the budget levels). | One definition, and a test that the trip average accepts every level the settings accept ([#193](https://github.com/MESW-LES-2627/les-project-group-7/pull/193)). |
+
+### Problems with the AI tool itself
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| The tool created the branch of #66 from `origin/dev` with `origin/dev` as its upstream, so the commit and sync of VS Code pushed the commit straight to `dev` on 26 Nov. | Opening the pull request failed: the commit was already on `dev`. | `dev` was put back with `--force-with-lease` and the commit went through [#181](https://github.com/MESW-LES-2627/les-project-group-7/pull/181). A new branch is created with `--no-track`. |
+| The tool staged `usability.md` for the next commit before the previous one existed, so the commit of the trip dialogs (`8f21dd1`, [#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198)) also added the usability table. | Reading the commit after it was made. | The content was right, so the commit stayed. The files of a commit are staged only when the commit before it exists. |
+
+### How we checked the work
+
+- The functions were written test by test (red, then green). The opening-hours check has 82 tests, including every
+  minute of the day for each weekday, intervals that cross midnight, real OpenStreetMap values and input that must not
+  throw ([#181](https://github.com/MESW-LES-2627/les-project-group-7/pull/181)). In the nearby ranking the code was
+  changed on purpose in 8 places (radius, `<=`, sort direction, tie, exclusion…) and each change made a test fail
+  ([#183](https://github.com/MESW-LES-2627/les-project-group-7/pull/183)).
+- Each fix of the UI/UX pass of the trip pages has a test that failed before the fix, for example the error of a failed removal
+  shown at the top of the page instead of in the area of the plan
+  ([#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198)). GalaxyXYZ888 then went through the pages in
+  dark and light mode, at 1280 and 390 px, with the mouse and with the keyboard.
+- Until the pipeline was merged, `scripts/ci-local.sh` ran the steps of `ci.yml` on a computer, with PostgreSQL in a
+  temporary Docker container for the integration tests ([#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152)).
+
+### Tools
+
+- Claude Code (Anthropic)
+- Chat GPT (OpenAI)
+- Gemini (Google)

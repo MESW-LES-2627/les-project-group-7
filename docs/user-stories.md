@@ -895,7 +895,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Business rules**
 
-- Estimate = straight-line distance at a fixed walking speed, rounded to whole minutes. Unit tested (exists).
+- Estimate = straight-line distance with a street detour of 1.3, at a walking speed of 4.5 km/h, rounded to whole minutes; below one minute it reads "< 1 min walk". It is the same estimate as the suggestions near a stop and the generator use (`estimateWalkingMinutes`). Unit tested.
 
 **Out of scope**
 

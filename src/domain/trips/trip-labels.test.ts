@@ -3,6 +3,7 @@ import {
   formatDayLabel,
   formatTripDateRange,
   formatTripDuration,
+  tripStatus,
 } from "./trip-labels";
 
 describe("formatDayLabel", () => {
@@ -50,5 +51,27 @@ describe("formatTripDuration", () => {
   it("formats multiple days plural", () => {
     expect(formatTripDuration(3)).toBe("3 days");
     expect(formatTripDuration(14)).toBe("14 days");
+  });
+});
+
+describe("tripStatus", () => {
+  it("is upcoming before the first day", () => {
+    expect(tripStatus("2026-12-01", "2026-12-03", "2026-11-30")).toBe(
+      "upcoming"
+    );
+  });
+
+  it("is now from the first day to the last, both included", () => {
+    expect(tripStatus("2026-12-01", "2026-12-03", "2026-12-01")).toBe("now");
+    expect(tripStatus("2026-12-01", "2026-12-03", "2026-12-03")).toBe("now");
+  });
+
+  it("is past after the last day", () => {
+    expect(tripStatus("2026-12-01", "2026-12-03", "2026-12-04")).toBe("past");
+  });
+
+  it("handles a one-day trip and a change of year", () => {
+    expect(tripStatus("2026-12-31", "2026-12-31", "2026-12-31")).toBe("now");
+    expect(tripStatus("2026-12-31", "2027-01-02", "2027-01-01")).toBe("now");
   });
 });

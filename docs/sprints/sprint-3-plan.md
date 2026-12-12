@@ -1,66 +1,66 @@
-# Plano do Sprint 3 (Iteration 3)
+# Sprint 3 plan (Iteration 3)
 
-Group 7 · Iteration 3 (20 Nov a 4 Dez 2026, igual ao campo Iteration do board #20)
+Group 7 · Iteration 3 (20 Nov to 4 Dec 2026, same as the Iteration field on board #20)
 
-Regras da retrospective da Iteration 2: nenhum PR é merged sem aprovação de um colega, um PR cobre um issue ("Part of #N"), o freeze é mantido, o pipeline corre, o início do sprint tem tag, e alguém que não é o autor usa o produto em `dev` na primeira semana.
+Rules from the Iteration 2 retrospective: no PR is merged without a teammate's approval, one PR covers one issue ("Part of #N"), the freeze holds, the pipeline runs, the sprint start has a tag, and someone who is not the author uses the product on `dev` in the first week.
 
-Regra deste sprint: **uma story só entra se todas as suas tasks entram, e nenhuma epic fica a meio.** O que não cabe inteiro fica inteiro para a Iteration 4.
+Rule for this sprint: **a story comes in only if all its tasks come in, and no epic is left half done.** What does not fit whole moves whole to Iteration 4.
 
-## Calendário
+## Calendar
 
-| Data       | Marco                                                                                  |
+| Date       | Milestone                                                                              |
 | :--------- | :------------------------------------------------------------------------------------- |
-| Ter 24 Nov | Planning, ok às estimativas, tag `sprint-3-start`                                      |
-| Qui 26 Nov | #66 e #146 merged: desbloqueiam o #67. #144 merged: desbloqueia o #145                 |
-| Sex 27 Nov | `docs/iterations/3/usability.md` (uma pessoa que não é autora usa o demo em `dev`)     |
-| Seg 30 Nov | Checkpoint: board e PRs abertos de cada membro                                         |
-| Qua 2 Dez  | Freeze: nada novo de uma story é merged depois deste dia                               |
-| Qui 3 Dez  | Só fixes da review. `prod` pronto para a review                                        |
-| Sex 4 Dez  | Fim da iteração, demo e retrospective                                                  |
+| Tue 24 Nov | Planning, estimates agreed, tag `sprint-3-start`                                       |
+| Thu 26 Nov | #66 and #146 merged: unblock #67. #144 merged: unblocks #145                           |
+| Fri 27 Nov | `docs/iterations/3/usability.md` (someone who is not an author uses the demo on `dev`) |
+| Mon 30 Nov | Checkpoint: board and open PRs of each member                                          |
+| Wed 2 Dec  | Freeze: nothing new from a story is merged after this day                              |
+| Thu 3 Dec  | Review fixes only. `prod` ready for the review                                         |
+| Fri 4 Dec  | End of the iteration, demo and retrospective                                           |
 
-## Stories fechadas inteiras nesta iteração
+## Stories closed whole in this iteration
 
-| Epic | Story | Tasks (todas) |
-| :--- | :---- | :------------ |
-| E4 | #58 US-E4-01 Build an itinerary by hand | #144, #145 (as restantes já estão merged) |
-| E5 | #62 US-E5-01 Nearby suggestions | #63, #64 |
-| E6 | #65 US-E6-01 Warn outside opening hours or hour limits | #66, #146, #67 |
-| E6 | #68 US-E6-02 Average price vs budget | #69, #70 |
-| E7 | #71 US-E7-01 Walking time between stops | #72 |
-| P1 | #77 US-P1-01 Any browser and phone | #78 |
-| P2 | #79 US-P2-01 Dev and prod environments | #80 |
+| Epic | Story                                                  | Tasks (all)                                |
+| :--- | :----------------------------------------------------- | :----------------------------------------- |
+| E4   | #58 US-E4-01 Build an itinerary by hand                | #144, #145 (the others are already merged) |
+| E5   | #62 US-E5-01 Nearby suggestions                        | #63, #64                                   |
+| E6   | #65 US-E6-01 Warn outside opening hours or hour limits | #66, #146, #67                             |
+| E6   | #68 US-E6-02 Average price vs budget                   | #69, #70                                   |
+| E7   | #71 US-E7-01 Walking time between stops                | #72                                        |
+| P1   | #77 US-P1-01 Any browser and phone                     | #78                                        |
+| P2   | #79 US-P2-01 Dev and prod environments                 | #80                                        |
 
-## Issues e responsáveis
+## Issues and assignees
 
-As estimativas ficam para o planning: cada um estima os seus.
+Estimates are left for planning: each person estimates their own.
 
-| Responsável      | Issues                                                                      |
-| :--------------- | :-------------------------------------------------------------------------- |
-| GalaxyXYZ888     | #144 Settings API, #146 Hour-limits check, #80 Pipeline (co-owner)          |
-| joaopachecowork1 | #66 Opening-hours check, #63 Nearby ranking, #64 Suggestions panel, #80     |
-| mclcavalcante    | #78 Responsive, #145 Settings box, #72 Estimates in the day view            |
-| JorgeCaldas78    | #69 Trip average, #70 Average in the trip view, #67 Warning on the stop     |
+| Assignee         | Issues                                                                  |
+| :--------------- | :---------------------------------------------------------------------- |
+| GalaxyXYZ888     | #144 Settings API, #146 Hour-limits check, #80 Pipeline (co-owner)      |
+| joaopachecowork1 | #66 Opening-hours check, #63 Nearby ranking, #64 Suggestions panel, #80 |
+| mclcavalcante    | #78 Responsive, #145 Settings box, #72 Estimates in the day view        |
+| JorgeCaldas78    | #69 Trip average, #70 Average in the trip view, #67 Warning on the stop |
 
-## Ordem por pessoa
+## Order per person
 
-| Quem             | Semana 1 (24–27 Nov)                 | Semana 2 (30 Nov–2 Dez)                |
-| :--------------- | :----------------------------------- | :------------------------------------- |
-| GalaxyXYZ888     | #144 e #146 (merge até qui 26), #80  | #80 merged                             |
-| joaopachecowork1 | #66 (merge até qui 26), #63          | #64, revisão do #80                    |
-| mclcavalcante    | #78                                  | #145 depois do #144, #72               |
-| JorgeCaldas78    | #69                                  | #70, #67 depois do #66 e do #146       |
+| Who              | Week 1 (24–27 Nov)                    | Week 2 (30 Nov–2 Dec)       |
+| :--------------- | :------------------------------------ | :-------------------------- |
+| GalaxyXYZ888     | #144 and #146 (merged by Thu 26), #80 | #80 merged                  |
+| joaopachecowork1 | #66 (merged by Thu 26), #63           | #64, review of #80          |
+| mclcavalcante    | #78                                   | #145 after #144, #72        |
+| JorgeCaldas78    | #69                                   | #70, #67 after #66 and #146 |
 
-## Dependências
+## Dependencies
 
-- #67 espera pelo #66 e pelo #146. #145 espera pelo #144. #64 espera pelo #63. #70 espera pelo #69.
-- #72 e #67 usam a Stops API, que já está merged.
+- #67 waits for #66 and #146. #145 waits for #144. #64 waits for #63. #70 waits for #69.
+- #72 and #67 use the Stops API, which is already merged.
 
-## Fora da Iteration 3 (inteiro na Iteration 4)
+## Outside Iteration 3 (whole in Iteration 4)
 
-- E8 #73 e as tasks #74, #75, #76 e #147. Depende de #144, #146 e #66.
-- D2 #47 a #52 (listas).
-- As stories Stretch (S1 a S19).
+- E8 #73 and the tasks #74, #75, #76 and #147. Depends on #144, #146 and #66.
+- D2 #47 to #52 (lists).
+- The Stretch stories (S1 to S19).
 
-## Risco
+## Risk
 
-- Se o #66 ou o #146 falharem o merge de quinta 26, o #67 e a story #65 não fecham. Nesse caso decide-se no checkpoint de 30 Nov, e a story inteira passa para a Iteration 4 em vez de ficar a meio.
+- If #66 or #146 misses the merge on Thursday 26, #67 and story #65 do not close. In that case the decision is made at the 30 Nov checkpoint, and the whole story moves to Iteration 4 instead of being left half done.
