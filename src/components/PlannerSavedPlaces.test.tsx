@@ -23,6 +23,7 @@ const entry = (id: string, type: "WISHLIST" | "BOOKMARK") => ({
 function setup(saved: ReturnType<typeof entry>[], planned: string[] = []) {
   useSavedPlaces.mockReturnValue({ status: "ready", saved, reload: vi.fn() });
   const onAdd = vi.fn();
+  const onShowOnMap = vi.fn();
   render(
     <PlannerSavedPlaces
       cityName="Porto"
@@ -31,9 +32,10 @@ function setup(saved: ReturnType<typeof entry>[], planned: string[] = []) {
       dayLabel="Day 2"
       disabled={false}
       onAdd={onAdd}
+      onShowOnMap={onShowOnMap}
     />
   );
-  return onAdd;
+  return Object.assign(onAdd, { onShowOnMap });
 }
 
 describe("PlannerSavedPlaces", () => {
@@ -45,6 +47,23 @@ describe("PlannerSavedPlaces", () => {
     );
 
     expect(onAdd).toHaveBeenCalledWith("a");
+  });
+
+  it("opens a saved place in the map, also when it is already planned", async () => {
+    const onAdd = setup(
+      [entry("a", "WISHLIST"), entry("b", "BOOKMARK")],
+      ["b"]
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open Place b in the map" })
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open Place a in the map" })
+    );
+
+    expect(onAdd.onShowOnMap.mock.calls).toEqual([["b"], ["a"]]);
+    expect(onAdd).not.toHaveBeenCalled();
   });
 
   it("says Planned, with no button, for a place already on the trip", () => {
@@ -71,6 +90,7 @@ describe("PlannerSavedPlaces", () => {
         dayLabel="Day 1"
         disabled={false}
         onAdd={vi.fn()}
+        onShowOnMap={vi.fn()}
       />
     );
 
