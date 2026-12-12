@@ -20,6 +20,7 @@ A story or task is Done when it is merged into `dev` and all of this is true.
       MVP feature it belongs to (see [mvp.md](mvp.md)).
 - [ ] **One teammate other than the author** reviewed and approved it.
 - [ ] Build, lint and tests **pass** on the pull request (the CI of [ADR-012](design.md#adr-012-ci-on-every-pull-request-with-integration-tests-on-a-real-postgresql-and-a-coverage-threshold) runs them).
+- [ ] Each acceptance criterion of the story has a test with `// @covers US-... ACn` or is marked manual in `scripts/acceptance-table.ts`; `npm run docs:acceptance` updated [acceptance-tests.md](acceptance-tests.md).
 - [ ] Business rules have **automated unit tests** (for example rating recalculation,
       days from trip dates, opening-hours check, generator rules).
 
