@@ -8,12 +8,20 @@ import {
   type SelectablePlace,
 } from "./place-selection";
 
+// 10 reviews each by default: with the same count, the weighted rating keeps the order of the averages
 const place = (
   id: string,
   priceLevel: string | null,
   averageRating: number | null,
-  isWishlist = false
-): SelectablePlace => ({ id, priceLevel, averageRating, isWishlist });
+  isWishlist = false,
+  reviewCount = 10
+): SelectablePlace => ({
+  id,
+  priceLevel,
+  averageRating,
+  reviewCount,
+  isWishlist,
+});
 
 const ids = (places: SelectablePlace[]) => places.map((p) => p.id);
 
@@ -27,6 +35,15 @@ describe("rankPlaces", () => {
     ]);
 
     expect(ids(result)).toEqual(["wish", "best", "good", "unrated"]);
+  });
+
+  it("ranks by the weighted rating of ADR-008: one review of 5 does not beat 4.7 from 20 reviews", () => {
+    const result = rankPlaces([
+      place("one-review", "€", 5, false, 1),
+      place("many-reviews", "€", 4.7, false, 20),
+    ]);
+
+    expect(ids(result)).toEqual(["many-reviews", "one-review"]);
   });
 
   it("breaks ties on id by code unit, the same on every machine and locale", () => {

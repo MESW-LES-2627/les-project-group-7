@@ -1,13 +1,14 @@
 /**
- * How the generator prefers one place over another (US-E8-01, #74: AC3, AC4, AC5).
- * `itinerary.ts` handles time and distance; this module handles preference.
- * - `rankPlaces`: the order the generator looks at the places, wishlist first, then the best rated.
+ * Two facts about a place that the generator uses to prefer it (US-E8-01, #74: AC3, AC4, AC5):
+ * - `rankPlaces`: the order the generator looks at the places, wishlist first, then the best weighted
+ *   rating (ADR-008).
  * - `budgetTier`: whether a place keeps the trip inside the budget. The generator asks again for every
  *   stop, against the stops it already chose. A city has hundreds of places and a trip has a few stops,
  *   so the average of the catalog says nothing about the average of the plan.
+ * How a tier weighs against distance and visit length is `isBetter` in `itinerary.ts`.
  */
 
-import { COST_POINTS, isPriceLevel } from "../reviews/rating";
+import { COST_POINTS, isPriceLevel, ratingScore } from "../reviews/rating";
 import type { BudgetLevel } from "./itinerary-settings";
 import { calculateTripAverage } from "./trip-average";
 
@@ -15,6 +16,8 @@ export interface SelectablePlace {
   id: string;
   priceLevel?: string | null;
   averageRating?: number | null;
+  /** How many reviews `averageRating` comes from: the weighted rating needs both. */
+  reviewCount?: number | null;
   isWishlist?: boolean;
 }
 
@@ -26,19 +29,22 @@ export type BudgetTier =
   typeof WISHLIST | typeof FITS_BUDGET | typeof OVER_BUDGET;
 
 /**
- * The places in the order the generator looks at them: wishlist first, then the best rating, and a place
- * with no rating last. Ties break on `id`, compared by code unit and not with `localeCompare`, so the
- * order is the same on every machine and in every locale.
+ * The places in the order the generator looks at them: wishlist first, then the best weighted rating
+ * (`ratingScore`, ADR-008, as every other list of the app), and a place with no reviews last. One review
+ * of 5 does not beat 4.7 from 20 reviews. Ties break on `id`, compared by code unit and not with
+ * `localeCompare`, so the order is the same on every machine and in every locale.
  *
  * @param places the candidates (not changed)
  */
 export function rankPlaces<T extends SelectablePlace>(
   places: readonly T[]
 ): T[] {
+  const score = (p: T) => ratingScore(p.averageRating, p.reviewCount) ?? -1;
+
   return [...places].sort(
     (a, b) =>
       Number(Boolean(b.isWishlist)) - Number(Boolean(a.isWishlist)) ||
-      (b.averageRating ?? -1) - (a.averageRating ?? -1) ||
+      score(b) - score(a) ||
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   );
 }

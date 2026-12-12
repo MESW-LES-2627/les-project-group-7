@@ -938,7 +938,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 - The first stop starts at the first hour limit (`dayStart`, 09:00 by default). A stop is placed only if its visit and the walk to it end by the second (`dayEnd`, 20:00 by default). This replaces the prototype's `maxHoursPerDay`.
 - Visit duration per category and the lunch time (for example 12:00 to 14:30) are named constants chosen by the team.
 - Lunch: one restaurant per day, starting between 12:00 and 14:30. Before lunch, a stop must end by 14:00, so a longer visit waits for the afternoon. If no restaurant fits, the day has no lunch. A restaurant is not an ordinary stop while a sight still fits. Among the restaurants that fit, the best budget tier wins (wishlist, then within the budget, then the cheapest over it), then the nearest to the last morning stop.
-- Accepted limit of AC3: a wishlist visit longer than both the morning and the afternoon fits no day and is shown as left out (team decision, PR #211).
+- A wishlist visit too long for the morning keeps that morning to 12:00, so lunch is early and the afternoon can hold it. Accepted limit of AC3: a wishlist visit longer than both the morning and the afternoon fits no day and is shown as left out (team decision, PR #211).
 - If a place is known to be closed at a time, the generator tries another time or another place. If hours are unknown it does not check.
 - The same input gives the same result (deterministic). Unit tested.
 - The types are used only for that generation and are not saved. The budget level and the hour limits are saved as the settings of the itinerary. After a generation the itinerary is edited like a manual one and the generator is not involved any more.
@@ -951,6 +951,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 - Change the existing function (`src/domain/itinerary/itinerary.ts`) from a per-day budget to the trip average, from `maxHoursPerDay` to the hour limits of the generation, and add the opening-hours check from US-E6-01.
 - The input of a generation is validated on the server with the same rules as the itinerary settings (US-E4-01).
+- Places are ranked by the weighted rating (ADR-008), so the caller must pass `averageRating` and `reviewCount` for each place. Without `reviewCount` a place counts as unrated.
 
 **Issues**
 

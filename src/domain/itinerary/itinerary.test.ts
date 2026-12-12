@@ -34,6 +34,8 @@ const place = (
   longitude,
   category: "MONUMENT",
   visitDurationMinutes: 60,
+  // The same count for every place, so the weighted rating keeps the order of the averages
+  reviewCount: 10,
   ...over,
 });
 
@@ -400,6 +402,36 @@ describe("generateItinerary: lunch (AC2)", () => {
     expect(stops[0].isLunch).toBe(true);
   });
 
+  it("keeps the morning short when a wishlist visit fits only an afternoon that starts after a 12:00 lunch (AC3)", () => {
+    // Every morning could run to 13:50 (170 + 120 min), lunch to 14:50, and 6 h would end at 20:50.
+    // With the morning cut at 12:00, lunch ends at 13:00 and the 6 h visit ends by 19:00.
+    const sights = Array.from({ length: 20 }, (_, n) =>
+      place(
+        `s${n}`,
+        41.15,
+        -8.61,
+        n % 2
+          ? { averageRating: 4, visitDurationMinutes: 120 }
+          : { averageRating: 5, visitDurationMinutes: 170 }
+      )
+    );
+
+    const result = generateItinerary(constraints({ numberOfDays: 3 }), [
+      ...sights,
+      place("long", 41.15, -8.61, {
+        isWishlist: true,
+        visitDurationMinutes: 6 * 60,
+      }),
+      restaurant("r1", 41.1501),
+      restaurant("r2", 41.1501),
+      restaurant("r3", 41.1501),
+    ]);
+
+    const day = result.days.find((d) => ids(d.stops).includes("long"));
+    expect(day).toBeDefined();
+    expect(day!.stops.find((s) => s.isLunch)?.startMinute).toBe(LUNCH_START);
+  });
+
   it("leaves out a wishlist visit longer than both the morning and the afternoon", () => {
     // Accepted limit of AC3 (team decision, PR #211). The day ends at 16:00: 6 h ends after 14:00 in the
     // morning and after 16:00 once lunch is over, so the visit goes to excludedPlaces.
@@ -526,5 +558,16 @@ describe("generateItinerary: deterministic", () => {
     expect(backward.days.map((d) => ids(d.stops))).toEqual(
       forward.days.map((d) => ids(d.stops))
     );
+  });
+});
+
+describe("generateItinerary: weighted rating (ADR-008, review of PR #211)", () => {
+  it("starts the day at the place with many good reviews, not at one with a single 5", () => {
+    const plan = generateItinerary(constraints(), [
+      clerigos({ averageRating: 5, reviewCount: 1 }),
+      lello({ averageRating: 4.7, reviewCount: 20 }),
+    ]);
+
+    expect(ids(plan.days[0].stops)[0]).toBe("lello");
   });
 });

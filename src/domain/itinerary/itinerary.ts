@@ -1,22 +1,18 @@
 /**
  * Architecture Summary:
- * Pure domain module of the itinerary generator (US-E8-01, #74).
- * `place-selection.ts` says which place is preferred (wishlist, budget); this module spreads the places
- * over the days by time and distance.
+ * Pure domain module of the itinerary generator (US-E8-01, #74). It spreads the places over the days:
+ * `place-selection.ts` gives the rank order and the budget tier of a place, `isBetter` below picks the
+ * next stop among the places that fit.
  *
  * Domain Policies:
  * - Day window: the first stop starts at `dayStartMinute`; a stop is placed only if its visit ends by
  *   `dayEndMinute` (the walk to it comes before the visit).
- * - Choice of the next stop (`isBetter`): wishlist, then what keeps the trip average at or under the
- *   budget, then the rest cheapest first; inside a tier, the nearest to the last stop, so a day stays
- *   in one area; at the same distance, the longest wishlist visit first. The budget tier is worked out
- *   again for every stop, against the stops already chosen.
- * - Morning: before lunch, a stop must end by `MORNING_END` (14:00). A longer visit waits for the afternoon.
- * - Lunch: one restaurant per day, starting between `LUNCH_START` and `LUNCH_END`, chosen like any
- *   stop: the best tier first, then the nearest to the last stop. If none fits, the day has no lunch.
- *   A restaurant is not an ordinary stop while a sight still fits.
- * - Accepted limit of AC3: a wishlist visit longer than both the morning and the afternoon fits no day
- *   and goes to `excludedPlaces` (team decision, PR #211).
+ * - A day has three phases. Morning: sights that end by `MORNING_END`. Lunch: one restaurant starting
+ *   between `LUNCH_START` and `LUNCH_END`, or no lunch if none fits. Afternoon: sights and wishlist
+ *   restaurants, then the other restaurants when nothing else fits.
+ * - A wishlist visit too long for the morning keeps the morning to `LUNCH_START`, so the afternoon can
+ *   hold it. One longer than both the morning and the afternoon fits no day and goes to
+ *   `excludedPlaces` (accepted limit of AC3, team decision, PR #211).
  * - Deterministic: the same places give the same plan, whatever the order of the input.
  *
  * Times are minutes after midnight. Turning them into "HH:mm" and checking opening hours is #75.
@@ -64,6 +60,8 @@ export interface PlaceCandidate {
   category: PlaceCategory;
   priceLevel?: string | null;
   averageRating?: number | null;
+  /** How many reviews `averageRating` comes from: the rank uses both (ADR-008). */
+  reviewCount?: number | null;
   /** A place of the trip's wishlist: always included. */
   isWishlist?: boolean;
   /** Overrides `VISIT_MINUTES` for this place. */
@@ -182,12 +180,16 @@ export function generateItinerary(
   for (const day of days) {
     let clock = dayStartMinute;
     let last: PlaceCandidate | null = null;
-    let lunchDone = false;
 
-    /** The places that still fit the window, with when they would start and their tier. */
+    /**
+     * The places that `accept` takes and that fit now: the visit starts no earlier than `notBefore` and
+     * no later than `latestStart`, and ends by `endBy`.
+     */
     const options = (
       accept: (place: PlaceCandidate) => boolean,
-      lunch: boolean
+      endBy: number,
+      notBefore = 0,
+      latestStart = Infinity
     ): Option[] => {
       const result: Option[] = [];
       for (const place of pool) {
@@ -196,13 +198,9 @@ export function generateItinerary(
         const km = last ? distanceKm(last, place) : 0;
         const walk = estimateWalkingMinutes(km);
         const duration = visitMinutes(place);
-        const arrival = last ? clock + walk : clock;
         // A lunch never starts before LUNCH_START: if the morning ends early, the person waits
-        const startMinute = lunch ? Math.max(arrival, LUNCH_START) : arrival;
-
-        if (startMinute + duration > dayEndMinute) continue;
-        if (lunch && startMinute > LUNCH_END) continue;
-        if (!lunch && !lunchDone && startMinute + duration > MORNING_END)
+        const startMinute = Math.max(last ? clock + walk : clock, notBefore);
+        if (startMinute + duration > endBy || startMinute > latestStart)
           continue;
 
         const tier = budgetTier(place, counted, budgetLevel);
@@ -240,39 +238,44 @@ export function generateItinerary(
       counted.push(o.place);
     };
 
-    /** Tries the lunch of the day once: the best restaurant that can start inside the lunch window. */
-    const haveLunch = (): boolean => {
-      lunchDone = true;
-      const lunch = best(options(isRestaurant, true));
-      if (lunch) schedule(lunch, true);
-      return lunch !== undefined;
-    };
+    // A wishlist visit too long for the morning fits the afternoon only if lunch is early: then the
+    // morning ends at LUNCH_START, so the stops before it do not push lunch to 14:00 (AC3)
+    const longWishlistWaits = pool.some(
+      (p) =>
+        p.isWishlist &&
+        dayStartMinute + visitMinutes(p) > MORNING_END &&
+        LUNCH_START + VISIT_MINUTES.RESTAURANT + visitMinutes(p) <= dayEndMinute
+    );
+    const morningEnd = Math.min(
+      longWishlistWaits ? LUNCH_START : MORNING_END,
+      dayEndMinute
+    );
+    let next: Option | undefined;
 
-    while (pool.length > 0) {
-      if (!lunchDone && clock >= LUNCH_START && haveLunch()) continue;
-
-      // While a sight fits, a restaurant is lunch and nothing else. After lunch, a wishlist restaurant
-      // becomes an ordinary stop, because every wishlist place must go in (AC3).
-      const sights = () =>
-        options(
-          (p) => !isRestaurant(p) || (lunchDone && p.isWishlist === true),
-          false
-        );
-      let next = best(sights());
-
-      if (!next && !lunchDone) {
-        // No morning sight fits: have lunch now (it starts at LUNCH_START at the earliest)
-        if (haveLunch()) continue;
-        // No lunch fits today: the afternoon starts now
-        next = best(sights());
-      }
-
-      // Only restaurants fit: they fill the rest of the day as ordinary stops (AC5)
-      next ??= best(options(isRestaurant, false));
-
-      if (!next) break;
+    // Morning: sights only, until lunch time
+    while (
+      clock < LUNCH_START &&
+      (next = best(options((p) => !isRestaurant(p), morningEnd)))
+    )
       schedule(next, false);
-    }
+
+    // Lunch: the best restaurant that can start inside the window. If none fits, the day has no lunch.
+    const lunch = best(
+      options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END)
+    );
+    if (lunch) schedule(lunch, true);
+
+    // Afternoon: sights and wishlist restaurants (AC3); the other restaurants only when nothing else fits
+    while (
+      (next =
+        best(
+          options(
+            (p) => !isRestaurant(p) || p.isWishlist === true,
+            dayEndMinute
+          )
+        ) ?? best(options(isRestaurant, dayEndMinute)))
+    )
+      schedule(next, false);
   }
 
   const scheduled = days.flatMap((d) => d.stops.map((s) => s.place));
