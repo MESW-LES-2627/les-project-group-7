@@ -24,6 +24,8 @@ const OSM_IDS = [
   "node/990000002",
   "node/990000003",
   "node/990000004",
+  "node/990000005",
+  "node/990000006",
 ];
 
 describe("places found on the map (ADR-011, #171)", () => {
@@ -32,7 +34,7 @@ describe("places found on the map (ADR-011, #171)", () => {
     await prisma.$disconnect();
   });
 
-  it("saves a new place in the city it is given (AC1, AC2)", async () => {
+  it("saves a new place in the city it is given (AC1 and AC2 of #171)", async () => {
     const saved = await saveDiscoveredPlace(
       prisma,
       discoveredPlace(990000001),
@@ -63,7 +65,7 @@ describe("places found on the map (ADR-011, #171)", () => {
     ).toEqual({ osmPriceLevel: "FREE", priceLevel: "FREE" });
   });
 
-  it("keeps one place when two people save the same new place at the same moment (AC5)", async () => {
+  it("keeps one place when two people save the same new place at the same moment (AC5 of #171)", async () => {
     const place = discoveredPlace(990000002);
 
     const [first, second] = await Promise.all([
@@ -75,7 +77,20 @@ describe("places found on the map (ADR-011, #171)", () => {
     expect(await prisma.place.count({ where: { osmId: place.osmId } })).toBe(1);
   });
 
-  it("finds a place of the catalog by its OpenStreetMap id, so no second copy is made (AC3)", async () => {
+  it("returns the place that already has the id when its OpenStreetMap id is another", async () => {
+    const place = discoveredPlace(990000005);
+    await prisma.place.create({
+      data: { ...place, osmId: "node/990000006", cityId: "city-porto" },
+    });
+
+    const saved = await prisma.$transaction((tx) =>
+      saveDiscoveredPlace(tx, place, "city-porto")
+    );
+
+    expect(saved.id).toBe(place.id);
+  });
+
+  it("finds a place of the catalog by its OpenStreetMap id, so no second copy is made (AC3 of #171)", async () => {
     await prisma.place.create({
       data: {
         ...discoveredPlace(990000003),

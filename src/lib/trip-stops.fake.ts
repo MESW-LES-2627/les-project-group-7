@@ -172,8 +172,16 @@ export function fakePrisma(
         }
       },
       // Reads after the insert, so it sees a place another request has just saved.
-      findUniqueOrThrow: async ({ where }: { where: { osmId: string } }) => {
-        const found = data.places.find((item) => item.osmId === where.osmId);
+      findFirstOrThrow: async ({
+        where,
+      }: {
+        where: { OR: { osmId?: string; id?: string }[] };
+      }) => {
+        const found = data.places.find((item) =>
+          where.OR.some(
+            (match) => match.osmId === item.osmId || match.id === item.id
+          )
+        );
         if (found === undefined) throw new Error("No place found");
         return { ...found };
       },

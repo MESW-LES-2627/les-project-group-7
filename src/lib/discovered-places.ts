@@ -59,11 +59,10 @@ export async function saveDiscoveredPlace(
     skipDuplicates: true,
   });
 
-  // The insert either saved this place or skipped one with the same OpenStreetMap id, so it is there.
-  // It throws only if a place with this id but another OpenStreetMap id appeared since the caller
-  // looked (ids are made from OpenStreetMap ids, so in practice never): the transaction is undone.
-  return db.place.findUniqueOrThrow({
-    where: { osmId: place.osmId },
+  // The insert either saved this place or skipped one with the same OpenStreetMap id or the same id, so
+  // one of them is there. It throws only if neither is: the transaction is undone.
+  return db.place.findFirstOrThrow({
+    where: { OR: [{ osmId: place.osmId }, { id: place.id }] },
     select: PLACE_REF,
   });
 }

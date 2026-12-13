@@ -451,6 +451,30 @@ describe("POST /api/trips/[id]/stops: a place of the map that is not in the cata
     expect(data.stops).toHaveLength(1);
     expect(data.places.filter((p) => p.osmId === "node/4242")).toHaveLength(1);
   });
+
+  it("refuses the stop when the place that won the race is in another city (AC6)", async () => {
+    data.places.push({
+      id: "osm-node-4243",
+      osmId: "node/4243",
+      name: "x",
+      category: "OTHER",
+      address: "x",
+      latitude: 0,
+      longitude: 0,
+      priceLevel: null,
+      cityId: "city-paris",
+    });
+    state.prisma = fakePrisma(data, { placesLookupMisses: true });
+
+    const response = await call({
+      dayId: "d1",
+      placeId: "osm-node-4243",
+      place: { ...MAP_PLACE, osmId: "node/4243" },
+    });
+
+    expect(response.status).toBe(400);
+    expect(data.stops).toHaveLength(0);
+  });
 });
 
 function list(tripId = "t1") {

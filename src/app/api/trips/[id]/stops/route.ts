@@ -153,6 +153,19 @@ export async function POST(
 
       if (discovered !== null) {
         place = await saveDiscoveredPlace(tx, discovered, state.layout.cityId);
+
+        // Another request can have saved this place first, in another city: the stop is refused in
+        // the same way as a place of another city (AC6)
+        const again = placeNewStop(
+          state.stops,
+          state.layout,
+          place,
+          dayId,
+          visitTime.value
+        );
+        if (!again.ok) {
+          return { kind: "refused", failure: again } as const;
+        }
       }
 
       await savePlacements(tx, placed.changes);
