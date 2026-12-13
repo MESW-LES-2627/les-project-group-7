@@ -1,11 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { findMany, getSession, sendTripListEmail } = vi.hoisted(() => ({
-  findMany: vi.fn(),
-  getSession: vi.fn(),
-  sendTripListEmail: vi.fn(),
-}));
+const { findMany, getSession, sendTripListEmail, consumeNotifyAttempt } =
+  vi.hoisted(() => ({
+    consumeNotifyAttempt: vi.fn(),
+    findMany: vi.fn(),
+    getSession: vi.fn(),
+    sendTripListEmail: vi.fn(),
+  }));
 
+vi.mock("@/lib/notify-rate-limit", () => ({ consumeNotifyAttempt }));
 vi.mock("@/lib/prisma", () => ({ prisma: { trip: { findMany } } }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession } } }));
 vi.mock("@/lib/trip-email", async (importOriginal) => {
@@ -32,6 +35,11 @@ beforeEach(() => {
   findMany.mockReset();
   getSession.mockReset();
   sendTripListEmail.mockReset();
+  consumeNotifyAttempt.mockReset();
+  consumeNotifyAttempt.mockResolvedValue({
+    allowed: true,
+    retryAfterSeconds: 1,
+  });
   getSession.mockResolvedValue({
     user: { id: "u1", name: "Ana", email: "ana@example.com" },
   });
@@ -101,6 +109,20 @@ describe("POST /api/trips/notify", () => {
     expect(sendTripListEmail).not.toHaveBeenCalled();
   });
 
+  it("answers 429 with Retry-After and sends nothing when the user sent too many", async () => {
+    consumeNotifyAttempt.mockResolvedValue({
+      allowed: false,
+      retryAfterSeconds: 120,
+    });
+
+    const res = await callPost();
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("120");
+    expect(consumeNotifyAttempt).toHaveBeenCalledWith("u1");
+    expect(findMany).not.toHaveBeenCalled();
+    expect(sendTripListEmail).not.toHaveBeenCalled();
+  });
+
   it("returns 500 when sending email fails", async () => {
     findMany.mockResolvedValue([]);
     sendTripListEmail.mockRejectedValue(new Error("SMTP down"));
@@ -108,7 +130,7 @@ describe("POST /api/trips/notify", () => {
     const res = await callPost();
     expect(res.status).toBe(500);
     const body = await res.json();
-    expect(body).toEqual({ error: "SMTP down" });
+    expect(body).toEqual({ error: "Failed to send trip list e-mail" });
   });
 });
 

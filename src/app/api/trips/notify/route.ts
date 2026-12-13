@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/guard";
 import { sendTripListEmail } from "@/lib/trip-email";
+import { consumeNotifyAttempt } from "@/lib/notify-rate-limit";
 
 /**
  * POST /api/trips/notify
@@ -18,6 +19,17 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Your account does not have an e-mail address" },
       { status: 400 }
+    );
+  }
+
+  const limit = await consumeNotifyAttempt(guard.user.id);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Too many e-mails. Try again in a few minutes." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
     );
   }
 
@@ -48,12 +60,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("POST /api/trips/notify failed:", error);
     return NextResponse.json(
-      {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to send trip list e-mail",
-      },
+      { error: "Failed to send trip list e-mail" },
       { status: 500 }
     );
   }

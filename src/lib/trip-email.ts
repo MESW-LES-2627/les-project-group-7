@@ -276,7 +276,7 @@ export async function sendTripListEmail(
   }
 
   if ((smtpHost || smtpService) && smtpUser && smtpPass) {
-    const port = Number(process.env.MAIL_PORT ?? process.env.SMTP_PORT ?? 587);
+    const port = Number(process.env.MAIL_PORT || process.env.SMTP_PORT || 587);
     const encryption = process.env.MAIL_ENCRYPTION?.trim().toLowerCase();
     const secure = encryption === "ssl" || port === 465;
 
