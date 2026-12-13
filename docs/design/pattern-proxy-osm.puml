@@ -1,0 +1,41 @@
+@startuml pattern-proxy-osm
+title Proxy: GET /api/osm stands in front of the Overpass mirrors
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam class {
+  BackgroundColor #FFF8E1
+  BorderColor #666666
+}
+hide empty members
+
+class "PlaceExplorer" as Client <<client>> {
+  fetch("/api/osm?south=&west=&north=&east=")
+}
+
+class "GET /api/osm" as Proxy <<Proxy>> {
+  -osmCache : Map<quantized box, {timestamp, data}>
+  +GET(request): CachedPoi[]
+}
+
+class "Overpass mirrors" as Real <<RealSubject (external)>> {
+  overpass-api.de
+  lz4.overpass-api.de
+  overpass.kumi.systems
+}
+
+class "Place table" as Db <<fallback>> {
+  seeded places of the box
+}
+
+Client ..> Proxy : the same box again\nwithin 15 minutes: no call out
+Proxy ..> Real : tries the mirrors one by one,\n2 s each
+Proxy ..> Db : when no mirror answers
+note right of Proxy
+  1. quantized key: the same ~100 m grid cell
+     is one cache entry
+  2. mirror list: next one on timeout, 429, 50x
+  3. database places when all fail
+  4. overlays ratings and review counts
+end note
+@enduml

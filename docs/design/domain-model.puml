@@ -91,6 +91,7 @@ class Place #FFF3C4 {
   latitude
   longitude
   openingHours [0..1]
+  osmCharge [0..1]
   /priceLevel : PriceLevel [0..1]
   /averageRating
   /reviewCount
@@ -105,6 +106,9 @@ note right of Place
   /averageRating and /reviewCount: from its reviews.
   /ratingScore: weighted rating used to rank places, so
   that one review cannot outrank many (ADR-008).
+  osmCharge: the ticket price as OpenStreetMap writes it
+  ("5 EUR", "3 EUR;1.5 EUR @ students"), kept as text and
+  shown as given. Empty when the place has no charge tag.
 end note
 
 class DiscoveredPlace <<value object>> #FFF3C4 {
@@ -232,10 +236,31 @@ note right of Itinerary
   The only hard limit of a visit time is the day
   (00:00 to 23:59).
   To generate, the budget level is required, and the
-  types of place are asked: they are not saved.
+  types of place are asked: they are not saved (see
+  GenerationRequest). The hour limits start at 09:00
+  and 22:00. A generation replaces the stops, after a
+  question when there are some, and sets the mode to
+  GENERATED and saves the budget level and the hours.
+  A generated day: sights in the morning, one lunch
+  (12:00 to 14:30), sights, one dinner (19:00 to 21:00),
+  then bars (from 17:00). A restaurant is only a lunch
+  or a dinner. The wishlist places come first.
   /averageCostPoints: mean of the cost points of its
   stops with a known price. Over budget when it is
   above the budget level, if one is set.
+end note
+
+class GenerationRequest <<value object>> #FFE3CC {
+  budgetLevel : € | €€ | €€€
+  dayStart : HH:mm
+  dayEnd : HH:mm
+  types : PlaceCategory [1..*]
+}
+note right of GenerationRequest
+  What the person gives to Generate itinerary. It is
+  checked before anything is done and is not stored:
+  the budget level and the hours become the settings
+  of the Itinerary, the types are used once.
 end note
 
 class ItineraryStop #FFE3CC {
@@ -305,6 +330,7 @@ Trip "*" -- "1" City : goes to >
 Trip *-- "*" Day : is divided into >
 Trip *-- "1" Itinerary : has >
 Itinerary *-- "*" ItineraryStop : schedules >
+GenerationRequest ..> Itinerary : fills >
 ItineraryStop "*" -- "1" Day : on >
 ItineraryStop "*" -- "1" Place : visits >
 Reminder "*" -- "1" ItineraryStop : reminds of >

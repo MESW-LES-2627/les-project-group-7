@@ -222,8 +222,8 @@ Design notes:
 - **Source:** [component-diagram.puml](design/component-diagram.puml) (PlantUML)
 
 The component diagram is **the solution**: how the system is built to solve the problem
-described by the [domain model](#22-domain-model). Green components are built (3 December,
-Iteration 3), light green ones are partly built (the label says what), yellow ones are
+described by the [domain model](#22-domain-model). Green components are built (13 December,
+Iteration 4), light green ones are partly built (the label says what), yellow ones are
 MVP and not built yet, grey ones are Stretch: designed, not in the MVP.
 
 **How to read the diagram** (the same legend is inside the diagram):
@@ -243,11 +243,11 @@ MVP and not built yet, grey ones are Stretch: designed, not in the MVP.
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
 | Web App (built)      | Browser UI for users and admins, including the map and the place page                                                                                                         | Backend REST API, Map tiles (external)                                  |
 | Identity (built)     | Users, authentication (Better Auth, see ADR-009), roles                                                                                                                                                 | Database                                                                |
-| Place Catalog (built) | The whole Place aggregate: places, the city buttons, import, opening hours, the visited marker and the list of visited places, rating recalculation, the top-rated list, the best places near a point, and saving the places found on the map (ADR-011). Live discovery of places and search outside the catalog are built but outside the committed MVP. Suggestions and moderation are post-MVP | Database, Places data source (external), Geocoding service (external) |
+| Place Catalog (built) | The whole Place aggregate: places, the city buttons, import, opening hours, the visited marker and the list of visited places, rating recalculation, the top-rated list, the best places near a point, the ticket price of a place (the `charge` tag of OpenStreetMap, kept as text), and saving the places found on the map (ADR-011). Live discovery of places and search outside the catalog are built but outside the committed MVP. Suggestions and moderation are post-MVP | Database, Places data source (external), Geocoding service (external) |
 | Reviews (built) | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011) | Place Catalog |
 | Saved Places (partly built) | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks, the My places page and the saved places panel of the trip planner. Not yet: the lists. Saving a place found on the map would go through Place Catalog (ADR-011) | Place Catalog |
-| Trip Planner (built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the settings box for the optional budget level and hour limits (form and API), the warning when the average price of the trip is above its budget, the warnings when a visit is outside the opening hours of the place or outside the hour limits (and a note when the hours of the place are not known), the walking time estimated between two stops of a day, and the places near a stop. Not in the MVP: real travel times from a routing service (Stretch). A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
-| Itinerary Generator  | Builds a basic itinerary from top-rated places, type filters, distance, the budget average, the wishlist, the hour limits given for the generation and known opening hours. A first algorithm is in `src/domain/itinerary/itinerary.ts`, not connected to the app yet. | Place Catalog, Saved Places                                             |
+| Trip Planner (built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the settings box for the optional budget level and hour limits (form and API), the warning when the average price of the trip is above its budget, the warnings when a visit is outside the opening hours of the place or outside the hour limits (and a note when the hours of the place are not known), the walking time estimated between two stops of a day, the places near a stop, and the Generate itinerary button with its panel (budget level, hours, types) and the question before the stops are replaced. Not in the MVP: real travel times from a routing service (Stretch). A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
+| Itinerary Generator (partly built) | Builds an itinerary from the places of the city. Built: the wishlist first, then the best rated, the budget average, the distance, the hour limits given for the generation, one lunch and one dinner a day, bars from 17:00 and a visit time for each kind of place (`src/domain/itinerary/itinerary.ts`), connected to the Generate button through `POST /api/trips/[id]/generate`. The generator is passed to that endpoint as a function, so it can be replaced (section 5.4). Not yet: the opening hours of the places (#75) | Place Catalog, Saved Places |
 | Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, and loads the demo users, places and sample reviews. They are run by hand and reuse the rules of `src/domain` | Database, Geocoding service (external), Place Catalog rules |
 | Publishing (Stretch) | Published itineraries, sharing, bookmarks                                                                                                                                    | Trip Planner                                                            |
 | Reminders (Stretch)  | Scheduler that sends visit reminders                                                                                                                                         | Trip Planner, Notification service (external)                           |
@@ -789,7 +789,8 @@ Before and after:
 
 ## 5. Existing design pattern instances
 
-Pattern instances found in the code at the end of Iteration 3 (1 Dec 2026). The patterns are those of the
+Pattern instances found in the code at the end of Iteration 4 (13 Dec 2026): sections 5.1 to 5.3 were written in
+Iteration 3 and sections 5.4 to 5.7 are new. The patterns are those of the
 Design Patterns book (Gamma et al.). The code is written with functions and React components rather than
 classes, so here a "class" of a pattern is a module, a function or a component. The mapping tables name each one.
 
@@ -802,8 +803,8 @@ places, visits) has to answer the same three questions before it does anything: 
 cookie, read through Better Auth, ADR-009), whether the request may change data at all (a request that changes
 data must come from the site itself, US-A1-02 AC4), and what to answer when one of them fails (401 or 403 with a
 message the page can show). The three pieces live in different places: the authentication library, the access
-policy in the domain, and the Web `Response`. There are 17 handlers in 9 route files. If each handler asked the
-three pieces itself, the order of the checks, the status codes and the messages would be repeated 17 times. A change
+policy in the domain, and the Web `Response`. There are 18 calls in 10 route files (24 handlers in all, the rest are public). If each handler asked the
+three pieces itself, the order of the checks, the status codes and the messages would be repeated 18 times. A change
 to any of them would touch every handler, and a handler that skipped one check would open a hole that the others do
 not have.
 
@@ -881,9 +882,10 @@ behind one interface, chosen at run time by a context that owns the data. `Place
   explicit and let the compiler check both. The pagination controls are also drawn by each layout, so they are
   duplicated too (see section 6 for this kind of smell).
 - _Limit of the example:_ the two strategies differ in markup, not in an algorithm, so this is a light instance of the pattern
-  (the same idea as the layout managers of Swing, which the course uses as its example). A stronger instance is planned,
-  not built: the city rules of ADR-011 (`cityOfTrip` and `nearestCity`, functions from a position to a city) behind one
-  call. It will be described here once #171 is merged.
+  (the same idea as the layout managers of Swing, which the course uses as its example). A stronger instance is section 5.4 (the
+  generator of the itinerary, an algorithm that is passed as a function). A second one is planned: the city rules
+  of ADR-011 (`cityOfTrip` and `nearestCity`, functions from a position to a city) behind one call. It will be described
+  here once #171 is merged.
 - _Alternative: one component with a `layout` flag_ and `if`s inside: fewer files, but every change to one layout
   would be made next to the other, and the two layouts have little markup in common (a `<table>` against a grid of
   cards). _Alternative: CSS only_ (one markup restyled as cards): not workable here, because the table needs header
@@ -936,19 +938,201 @@ the mechanism.
   above, with one request per button. _Alternative: a global store library_ (Redux, Zustand): the same pattern
   with selectors, but a new dependency for one list is not justified at this size.
 
+### 5.4. The generation is given the algorithm that plans the days — Strategy
+
+#### Problem in context
+
+The Generate itinerary button (US-E8-01, #76) does a fixed series of steps: check the request, choose the places the
+generator may use (the wishlist and the best rated places of the chosen types), ask the question when the trip
+already has stops, plan the days, replace the stops and save the settings, all in one database transaction. Only
+one step is likely to change: how the days are planned. The generator of #74 was written by another person and
+changed its signature while the button was being built (it takes constraints and places, and answers with stops
+that have a start minute), and the next change is already planned: the opening hours of the places (#75), and
+later real travel times from a routing service (Stretch). If the button called the generator directly, every one
+of those changes would reach the endpoint, the choice of places and their tests.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** Strategy: the part that changes is a function behind one type, and the code that uses it
+receives it as an argument instead of importing it. `generateAndSaveItinerary` does everything around the plan and
+calls `options.generate(request, candidates)`. It does not know how the days are planned.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Strategy (interface) | `PlanGenerator` in [`src/domain/itinerary/generation-plan.ts`](../src/domain/itinerary/generation-plan.ts) | A function type: a `PlanRequest` (days, budget level, hour limits) and the candidate places in, the planned days with `"HH:mm"` times out. Written in the language of the trip, so it holds no type of the generator. |
+| Concrete strategy | [`runGenerator`](../src/lib/run-generator.ts) in `src/lib/run-generator.ts` | Translates the request into the constraints of [`generateItinerary`](../src/domain/itinerary/itinerary.ts) (the five phases of a day: sights, lunch, sights, dinner, bars) and reads the plan back as days and times. The only file that knows the shape of the algorithm. |
+| Context | [`generateAndSaveItinerary`](../src/lib/generate-itinerary.ts) in `src/lib/generate-itinerary.ts` | Picks the candidates, asks the question, saves the result. Holds the strategy in `options.generate`. |
+| Client | [`POST /api/trips/[id]/generate`](../src/app/api/trips/[id]/generate/route.ts) | Chooses the strategy: it passes `generate: runGenerator`. |
+| Other concrete strategies | The fakes of `generate-itinerary.test.ts` | A test passes a function that returns a fixed plan, so the saving and the question are tested without the real algorithm. |
+
+**Illustration:**
+
+![Strategy: the generator](design/pattern-strategy-generator.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ the evidence is in the history. When #211 changed the generator, only `run-generator.ts` and its test
+  changed (commit 8537a66): the endpoint, the choice of candidates and the transaction stayed as they were. The context is
+  tested with a fake in a few lines, and the opening hours of #75 can be added inside the strategy, or as a second
+  one, without touching the endpoint.
+- _Costs and limits:_ there is one strategy in production, so for now the flexibility is paid for and used only by the
+  tests. The type is synchronous: real travel times from a routing service would need `Promise<PlannedDay[]>`, and the
+  context would have to wait for it inside the transaction. The strategy is chosen by the route, not by the person:
+  there is no way to ask for another algorithm.
+- _Alternative: call `generateItinerary` from the context:_ one file less, but the endpoint would depend on the
+  generator's types, which changed once already. _Alternative: a class hierarchy_ (`PlanGenerator` as an abstract
+  class): the same flexibility with more code, and the project writes its domain as functions.
+
+### 5.5. One cached and protected entry to the map data — Proxy
+
+#### Problem in context
+
+The map shows the places of OpenStreetMap that the catalog does not have (ADR-002). They come from the Overpass
+API, a public service that is slow at times, limits the requests and has several mirrors. A person who moves the map
+a little asks for almost the same box again. If the page called Overpass itself, every pan would be a request to a
+service we do not control, the page would need the list of mirrors and the answers would have no rating, because
+only our database knows the reviews.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** Proxy: a stand-in with the same job as the real service, placed in front of it to add
+control: a cache, a retry and a fallback. `GET /api/osm` accepts the box, answers from its cache when it can, and
+calls Overpass only when it cannot. The page asks the proxy and never learns whether the answer was cached, came from
+the second mirror or came from our own database. The proxy is a caching and failover proxy, and it also adds
+the ratings, so the interface it offers is not the one of Overpass (see the limit below).
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Proxy | [`GET /api/osm`](../src/app/api/osm/route.ts) | Quantizes the box (about 100 m, `getQuantizedKey`), looks in `osmCache`, queries the mirrors, falls back to the saved places and overlays the rating and the review count. |
+| Real subject | The Overpass API (three mirrors, 2 s of waiting for each) | External. It is the only one that knows the places of the map. |
+| Client | [`PlaceExplorer`](../src/components/PlaceExplorer.tsx), through `fetch("/api/osm?...")` | The only caller. It receives a list of places with an optional rating. |
+| Protection and fallback | The cache with a 15 minute lifetime (at most 200 boxes), the failover to the next mirror on a timeout, a 429 or a 5xx, and the places of the database when every mirror fails | The answer is always a list: an empty one when everything fails. |
+
+**Illustration:**
+
+![Proxy: GET /api/osm](design/pattern-proxy-osm.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ a repeated box does not leave the server (a test checks that Overpass is not called again within 15
+  minutes), a slow or broken mirror does not reach the person, and the ratings are added where the database is. The
+  mirrors can change without a change to the page.
+- _Costs and limits:_ the cache is a `Map` in the memory of one server instance. On Vercel each instance has its own and it is empty after
+  a cold start, so the hit rate is lower than the test suggests. The proxy is not transparent: it answers with
+  another shape than Overpass (places with ratings), so it is also an Adapter, and the three jobs (cache, failover,
+  overlay) are in one file of 286 lines. The cache removes the first box inserted, not the least recently used
+  one, although the comments say LRU (this is part of the smell in section 6.4).
+- _Alternative: call Overpass from the browser:_ no server, but no shared rating overlay and no cache that survives a
+  reload. _Alternative: Next.js data cache_ (`fetch` with `revalidate`) or the runtime cache of Vercel: shared between
+  instances, and it would replace the hand-written `Map`. It is worth trying once the smell of section 6.4 is
+  refactored.
+
+### 5.6. OpenStreetMap vocabulary stays at the border — Adapter
+
+#### Problem in context
+
+OpenStreetMap describes a place with free tags (`tourism=museum`, `fee=yes`, `charge="5 EUR"`, `opening_hours`) and
+Nominatim answers with another format (`display_name`, `extratags`, `address`). The domain speaks of a
+`PlaceCategory`, a `PriceLevel`, a name, an address and coordinates. Five parts of the system need the translation: the import and
+backfill scripts, the live discovery on the map, the search outside the catalog, the review of a place found on the map and the
+addition of such a place to a trip. If each part read the tags, the rule that a museum is a museum, or that a
+place with `fee=no` is free, would exist five times and would change five times when OpenStreetMap or the product changes.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** Adapter: a class (here, a module of functions) that converts the interface of an existing
+component into the one the clients expect. The adaptee is the format of OpenStreetMap and Nominatim, which we do not
+control. The target is the types of the domain. Nothing past the adapter sees a tag.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Target | `PlaceCategory`, `PriceLevel`, `OsmSearchResult`, `ImportedPlace`, `DiscoveredPlace` | What the rest of the application understands. |
+| Adapter | [`src/domain/osm/osm.ts`](../src/domain/osm/osm.ts): `mapOsmCategory`, `mapOsmPriceLevel`, `osmChargeFromTags`, `openingHoursFromTags`, `parseNominatimResult`, `placeFromNominatim` | Pure functions from tags and raw items to domain values. They reject what they cannot translate (`null`) instead of guessing. |
+| Second adapter, for input from the browser | [`parseDiscoveredPlace`](../src/domain/osm/discovered-place.ts) | Validates the place that the page sends (a place found on the map) and builds the domain value with the rule for its city. |
+| Adaptee | The `OsmTags` and `NominatimRawItem` formats | Defined in the same file as the types that describe what we read. |
+| Clients | `prisma/seed.ts`, the scripts of `scripts/`, the routes `/api/osm`, `/api/osm/search`, `/api/reviews`, `/api/trips/[id]/stops` | Ten of the twelve files that import the adapter. The other two are the components that use `discoveredPlaceId`. |
+
+**Illustration:**
+
+![Adapter: OpenStreetMap](design/pattern-adapter-osm.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ the ticket price of #190 touched one function (`osmChargeFromTags`) plus the clients that store it. A new
+  tag is one test of a pure function. The functions need no network and no database, which is why they are tested as
+  plain unit tests.
+- _Costs and limits:_ it is a module of functions with the types of the adaptee next to the adapter, so a
+  second source of places (another service than OpenStreetMap) would need a common interface that does not exist yet.
+  The file has 468 lines and groups several jobs (tags, Nominatim, addresses, grids for the import), a Divergent
+  Change like the one of section 6.2. Two components (`PlaceExplorer` and `ItineraryEditor`) import `discoveredPlaceId` from it in the browser, so the
+  border of the adapter is not only the server.
+- _Alternative: a class per source_ (`OverpassSource`, `NominatimSource`) implementing one `PlaceSource` interface:
+  the right shape if a second provider is ever added (ADR-002 keeps the door open). With one provider it would be an abstraction without a
+  second implementation.
+
+### 5.7. One database client for the server — Singleton
+
+#### Problem in context
+
+Every route handler, server page and script that reads or writes data needs the database client. A `PrismaClient`
+keeps a pool of connections to PostgreSQL. In development Next.js reloads the modules at every save, so a
+client created at the top of a module would open a new pool each time, until the database refuses connections. On
+Vercel each server instance has a small number of connections to share (ADR-007, a pooled connection on Neon).
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** Singleton: a class that has one instance, which the others reach at a known point. In
+TypeScript the module system gives most of it: the module `src/lib/prisma.ts` is evaluated once per process and its
+export is the one instance. The only extra piece is development: the instance is also kept on `global`, because a
+hot reload creates the module again but not `global`.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Singleton | `prisma` in [`src/lib/prisma.ts`](../src/lib/prisma.ts) | `globalForPrisma.prisma \|\| new PrismaClient(...)`, so a second evaluation reuses the first instance. |
+| Access point | `import { prisma } from "@/lib/prisma"` | Imported by 20 files that are not tests: the routes, the server pages and the seed. |
+| Clients | The route handlers, `prisma/seed.ts`, the server pages | They call `prisma` directly. |
+
+**Illustration:**
+
+![Singleton: prisma](design/pattern-singleton-prisma.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ one pool for the process, no exhausted connections in development, and nothing to pass around.
+- _Costs and limits:_ a hidden global dependency: the code that imports `prisma` cannot be given another database,
+  so 19 test files replace the whole module with `vi.mock("@/lib/prisma")`. The domain code avoids the problem
+  in the other direction: `refreshPlaceStats` and `markPlaceVisited` (`src/lib/place-stats.ts`, ADR-010) receive a
+  `DatabaseClient` as an argument, so they run inside a transaction and are tested with a fake. The route handlers do
+  not follow that rule. The singleton is also per process: with several instances each one has its own pool,
+  so the total number of connections still has to be limited on the database side.
+- _Alternative: pass the client in_ (dependency injection from the route to every function): explicit and
+  testable, and what the `DatabaseClient` argument already does inside `src/lib`. It would add a parameter to
+  every handler. _Alternative: create the client in each handler:_ not viable, for the reason above.
+
 ## 6. Existing code smells and possible refactorings
 
-Smells found in the code in Iteration 3 (measured again on 3 Dec 2026), named after the catalogue of _Refactoring:
-Improving the Design of Existing Code_ (Fowler, 2nd edition). Each one makes a change that the backlog already plans
-harder than it needs to be, and the third one caused a bug (fixed in #197, the duplicated code remains).
+Smells found in the code in Iteration 3 (sections 6.1 to 6.3, measured again on 13 Dec 2026) and in Iteration 4
+(sections 6.4 to 6.6), named after the catalogue of _Refactoring: Improving the Design of Existing Code_ (Fowler, 2nd
+edition). Each one makes a change that the backlog already plans harder than it needs to be, and the third one caused a bug
+(fixed in #197, the duplicated code remains). None of the six is refactored yet: they are collected in one epic of the
+backlog (see the status of each).
 
 ### 6.1. Large Class (and Long Function): the itinerary editor
 
-**Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 1112 lines (933 on 1 Dec).
-The component `ItineraryEditor` alone runs from line 119 to line 725 (about 607 lines) and makes 13 React hook calls.
+**Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 1113 lines on `dev` on 13 Dec (933 on 1 Dec), and 1205 lines with the Generate button of #76 (#216), which
+added about 90 lines to the same file. The component `ItineraryEditor` alone runs from line 120 to line 727 on `dev` (about 608 lines)
+and makes 13 React hook calls.
 It owns, at the same time: the stops of every day and their order, the visit times being typed (`timeDrafts`),
 the add-a-place search, the tabs of the side panel (Search, Saved, Map, Nearby), the HTTP calls for adding, moving,
-timing and removing a stop with their error messages, the leave-the-page guard, the trip price summary (#70), the limits of the day and their dialog (#145) and, in `StopCard`, the removal question (#186) and the warnings of a stop (#67).
+timing and removing a stop with their error messages, the leave-the-page guard, the trip price summary (#70), the limits of the day and their dialog (#145) and, in `StopCard`, the removal question (#186), the warnings of a stop (#67) and, in #216, the Generate button with its panel and its question.
 `StopCard`, `TabStrip` and `TimeField` are in the same file.
 
 **Design consequences.** Several stories of Iteration 3 changed this one file at the same time: the walking time
@@ -980,7 +1164,7 @@ file, so each step should be merged on its own.
 
 ### 6.2. Divergent Change: `rating.ts`
 
-**Location and evidence.** [`src/domain/reviews/rating.ts`](../src/domain/reviews/rating.ts) (210 lines) holds four
+**Location and evidence.** [`src/domain/reviews/rating.ts`](../src/domain/reviews/rating.ts) (210 lines, unchanged on 13 Dec) holds four
 unrelated groups of code:
 
 - The price levels and how they are shown: `PRICE_LEVELS`, `isPriceLevel`, `formatPriceLevel` (imported by nine
@@ -1034,10 +1218,104 @@ or the nearest city). The _Substitute Algorithm_ step, making the reviews route 
 like the stops route, was done in #197, together with a test that a place reviewed outside Porto is saved in its own
 city. The tests to keep are the route tests of both endpoints.
 
-**Implementation status.** Planned in #171 (not started). The bug was fixed on 2 Dec in #197, without removing the copies.
+**Implementation status.** Planned in #171 (open on 13 Dec, assigned to João, to be merged by the sprint plan of 14 Dec). The two copies
+remain on `dev`. The bug was fixed on 2 Dec in #197, without removing the copies.
 A smaller instance of the same smell was fixed on
 1 Dec 2026: the budget levels (`€`, `€€`, `€€€`) were defined twice, in `itinerary-settings.ts` and in
 `trip-average.ts`, and could drift so that a level saved by the settings API would never warn. PR #193 removed the
 second copy and made `trip-average.ts` import the original, with a test that the trip average accepts every level
 the settings accept.
 
+### 6.4. Duplicated Code: the same cache written twice, and not as it says
+
+**Location and evidence.** Two route handlers keep an in-memory cache with a time to live:
+[`src/app/api/osm/route.ts`](../src/app/api/osm/route.ts) (`osmCache`, the boxes of the map) and
+[`src/app/api/osm/search/route.ts`](../src/app/api/osm/search/route.ts) (`searchCache`, the searches outside the
+catalog). Both declare the same `CacheEntry` (a timestamp and the data), the same `CACHE_TTL_MS` of 15 minutes, a
+maximum number of entries (200 and 100), the same check on reading (`Date.now() - cached.timestamp < CACHE_TTL_MS`),
+and the same eviction on writing (take `keys().next().value` and delete it when the map is full). The comments of both
+files say "LRU cache", but the code removes the first key that was inserted, and reading an entry does not move it:
+the policy is FIFO. A box that is asked for all the time leaves the cache when 200 other boxes have been cached after
+it. The comment of the proxy also says that the mirrors have a timeout of 4.5 s, and the code waits 2 s (line 71).
+A neighbouring concern is already extracted: the minimum time between two calls to Nominatim is
+`createMinIntervalLimiter` in [`src/domain/osm/rate-limit.ts`](../src/domain/osm/rate-limit.ts), a small factory with
+its own tests.
+
+**Design consequences.** A change to the lifetime, the size or the eviction has to be made twice, and the two have
+already drifted (200 and 100 entries). A third endpoint that needs a cache (the routing service of the Stretch scope, or the
+Overpass lookups of #75) would copy the block a third time. The wrong comment makes a reader trust a policy that is
+not there, and the cache has no test for the policy that is claimed (the test says "evicts the oldest box", which
+is what the code does and not what the comment says).
+
+**Possible refactoring.** _Extract Function_ (here a small factory) `createTtlCache<T>({ ttlMs, maxEntries })` in
+`src/domain/osm/ttl-cache.ts`, with `get(key)` and `set(key, value)`, taking `now` as an optional argument so it can be
+tested without waiting. Both routes then declare one line. In the same step the policy is decided and named: either
+refresh the entry on a read (a real LRU) or call it FIFO in the comments. The tests to keep are the existing cache tests
+of both routes (repeated box, older than 15 minutes, full cache); a unit test of the factory covers the policy.
+
+**Implementation status.** Not started.
+
+### 6.5. Primitive Obsession: the time of day is text in one place and minutes in another
+
+**Location and evidence.** A time of the day is a value with rules (two digits, up to 23:59, the order inside the day,
+opening hours that pass midnight), and the code treats it as a bare string or number in six places:
+
+- [`src/domain/itinerary/visit-time.ts`](../src/domain/itinerary/visit-time.ts): `parseVisitTime` checks the form `HH:mm` of a stop.
+- [`src/domain/itinerary/hour-limits.ts`](../src/domain/itinerary/hour-limits.ts) and
+  [`itinerary-settings.ts`](../src/domain/itinerary/itinerary-settings.ts): the hour limits are text, and the two
+  files compare them with `<` and `>` on strings (a comment says that `HH:mm` with two digits compares as text in the
+  order of the day).
+- [`src/domain/itinerary/itinerary.ts`](../src/domain/itinerary/itinerary.ts): the generator counts in minutes since midnight
+  (`LUNCH_START`, `DINNER_START`, `VISIT_MINUTES`...).
+- [`src/lib/run-generator.ts`](../src/lib/run-generator.ts) (lines 16 to 23): `toTime` and `minutesOf`, the two
+  conversions between those minutes and `HH:mm`, written for the generator.
+- [`src/domain/osm/opening-hours.ts`](../src/domain/osm/opening-hours.ts) (`toMinutes`) and
+  [`opening-hours-rows.ts`](../src/domain/osm/opening-hours-rows.ts) (`afterMidnight`): a third and a fourth way of
+  reading and shifting a time, for the opening hours.
+
+**Design consequences.** Every change of the rules of the time of day has to be found in six places, and the
+next stories need exactly that: the opening hours in the generator (#75) have to compare the minutes of the generator with
+the text of the opening hours. The conversions do not agree on the edges: `toTime` takes the hours modulo 24, so a
+time after midnight would be shown as an early morning time (today the end of the day cannot pass 23:59, so it does not
+happen), and the comparison of text works only because every other part writes two digits. A small defect in one of
+them is not caught by the tests of the others.
+
+**Possible refactoring.** _Replace Primitive with Object_, in small steps. A module `src/domain/time/time-of-day.ts`
+with `parseTimeOfDay(text)`, `formatTimeOfDay(minutes)`, `minutesOf(text)` and `isBefore(a, b)`, written first with
+unit tests for the edges (00:00, 23:59, 24:00 in opening hours, a bad string). Then _Move Function_ for the conversions of
+`run-generator.ts`, the comparison of the hour limits and the parsing of `visit-time.ts`, one file per step. The
+opening hours keep their own parser (their grammar is larger) but use the module for the minutes. The tests to keep are
+those of each file; none of them changes.
+
+**Implementation status.** Not started.
+
+### 6.6. Data Clumps and Shotgun Surgery: the same facts about a place, declared nine times
+
+**Location and evidence.** The pure domain does not import the Prisma types, so every module declares the small
+shape of a place that it needs. The result is nine declarations that repeat the same facts (an id, a name,
+coordinates, a category, a price level, a rating, a number of reviews):
+`PlaceItem` in [`src/types/place.ts`](../src/types/place.ts), `FilterablePlace` and `RankablePlace` in
+[`catalog/filters.ts`](../src/domain/catalog/filters.ts), `NearbyCandidate` in
+[`catalog/nearby.ts`](../src/domain/catalog/nearby.ts), `PlaceCandidate` in
+[`itinerary/itinerary.ts`](../src/domain/itinerary/itinerary.ts), `GenerationCandidate` in
+[`itinerary/generation-plan.ts`](../src/domain/itinerary/generation-plan.ts), `SelectablePlace` in
+[`itinerary/place-selection.ts`](../src/domain/itinerary/place-selection.ts), and `AddablePlace` and `StopMapPin` in
+[`itinerary/itinerary-editor.ts`](../src/domain/itinerary/itinerary-editor.ts). The evidence that this costs is recent: when
+the generator needed the number of reviews (#211, then #76), the field `reviewCount` had to be added to
+`PlaceCandidate`, `SelectablePlace` and `GenerationCandidate`, to the copy of the candidate in `run-generator.ts` and to
+the `select` of `generate-itinerary.ts`. Nothing told the author where the next copy was: the compiler caught the
+ones that were typed, and the tests the rest.
+
+**Design consequences.** A change of what a place is (the ticket price of #190 added `osmCharge`; the opening hours of
+#75 will be passed to the generator) is a Shotgun Surgery: a small change in many files. The shapes also drift
+(`priceLevel` is `string | null` in one and a union in another), and a mapping between two of them is easy to
+write wrong. The counter-argument is real: small structural interfaces keep each module independent of the others and
+of Prisma, and they are what makes the domain tests short. The cost is paid at the border, not inside a module.
+
+**Possible refactoring.** _Extract Type_ for a base `PlaceFacts` (id, name, coordinates, category, price level,
+rating, review count) in `src/domain/place-facts.ts`, and let each module declare `Pick<PlaceFacts, "id" | "name" | ...>`
+plus its own fields. The modules stay independent of Prisma and of each other, and a new fact is added once and
+selected where it is used. The first step is mechanical: `PlaceCandidate`, `GenerationCandidate` and `SelectablePlace`,
+which already move together. The tests to keep are the domain tests; the compiler finds the rest.
+
+**Implementation status.** Not started.
