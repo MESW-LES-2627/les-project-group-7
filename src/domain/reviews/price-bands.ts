@@ -52,7 +52,7 @@ export const PRICE_BANDS = loadBands();
 export function priceBandOf(
   level: string | null | undefined
 ): PriceBand | null {
-  if (typeof level !== "string" || !(level in PRICE_BANDS)) {
+  if (typeof level !== "string" || !Object.hasOwn(PRICE_BANDS, level)) {
     return null;
   }
   return PRICE_BANDS[level as PriceBandId];
@@ -104,9 +104,7 @@ function amountLabel(options: {
 }
 
 /** Icon and typical amount range for a stored price / budget level. */
-export function formatPriceDisplay(
-  level: string | null | undefined
-): string {
+export function formatPriceDisplay(level: string | null | undefined): string {
   const band = priceBandOf(level);
   if (!band) {
     return "Price unknown";

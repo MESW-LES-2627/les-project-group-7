@@ -10,9 +10,7 @@ import {
 
 describe("price bands", () => {
   it("has one band for every price level, related by id", () => {
-    expect(Object.keys(PRICE_BANDS).sort()).toEqual(
-      [...PRICE_LEVELS].sort()
-    );
+    expect(Object.keys(PRICE_BANDS).sort()).toEqual([...PRICE_LEVELS].sort());
     for (const level of PRICE_LEVELS) {
       expect(priceBandOf(level)?.id).toBe(level);
     }
@@ -21,6 +19,8 @@ describe("price bands", () => {
   it("does not invent a band for an unknown level", () => {
     expect(priceBandOf(null)).toBeNull();
     expect(priceBandOf("cheap")).toBeNull();
+    expect(priceBandOf("constructor")).toBeNull();
+    expect(priceBandOf("toString")).toBeNull();
   });
 });
 
@@ -53,5 +53,6 @@ describe("formatPriceDisplay", () => {
     expect(formatPriceDisplay("€€")).toBe("€€ · €16–40");
     expect(formatPriceDisplay("€€€")).toBe("€€€ · €41+");
     expect(formatPriceDisplay(null)).toBe("Price unknown");
+    expect(formatPriceDisplay("constructor")).toBe("Price unknown");
   });
 });
