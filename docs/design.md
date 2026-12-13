@@ -547,7 +547,7 @@ place, apply the rules, write the three values", exists in these places:
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | `POST /api/reviews` ([`src/app/api/reviews/route.ts`](../src/app/api/reviews/route.ts))                            | Steps 5 and 6 of the handler, after creating the review                                         |
 | [`prisma/seed.ts`](../prisma/seed.ts) (`recalculateRatings`)                                         | The same sequence for the demo data, because the seed writes reviews straight into the database |
-| The migration of #37 (`prisma/migrations/..._unique_review_per_user_and_place`) | The average and the count again, in SQL, once                                                   |
+| The migration of #37 ([`prisma/migrations/20261105190000_unique_review_per_user_and_place`](../prisma/migrations/20261105190000_unique_review_per_user_and_place)) | The average and the count again, in SQL, once                                                   |
 
 Marking the place as visited (the other policy of the Review aggregate, see the EventStorming) is written inline
 in the same handler. The decision of this scenario was built in Iteration 2 (see the status of [ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place)), so the post, edit and delete handlers and the seed now call the same two functions.
@@ -676,8 +676,8 @@ step are volatile.
 
 | Where                                    | How a place from the map is saved                                                                                                                                                                                                                         |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/reviews` (about 80 lines)     | Before the review. City: the first city whose name contains "Porto", created if it does not exist. A missing position becomes the centre of Porto. The position is not checked. Name, address and category fall back to defaults. No handling of two requests creating the same place. |
-| `POST /api/trips/[id]/stops` (about 60 lines) | After the stop is accepted, so a refusal saves nothing (#60). City: the city of the trip, and only if the position is inside its area (`city-areas.ts`). The data is checked by `parseDiscoveredPlace`. A lost race on the unique OpenStreetMap id answers 409. |
+| `POST /api/reviews` ([`route.ts`](../src/app/api/reviews/route.ts), about 80 lines)     | Before the review. City: the first city whose name contains "Porto", created if it does not exist. A missing position becomes the centre of Porto. The position is not checked. Name, address and category fall back to defaults. No handling of two requests creating the same place. |
+| `POST /api/trips/[id]/stops` ([`route.ts`](../src/app/api/trips/[id]/stops/route.ts), about 60 lines) | After the stop is accepted, so a refusal saves nothing (#60). City: the city of the trip, and only if the position is inside its area ([`city-areas.ts`](../src/domain/osm/city-areas.ts)). The data is checked by `parseDiscoveredPlace`. A lost race on the unique OpenStreetMap id answers 409. |
 
 **Update, 3 December.** The table above is the state when the scenario was written (19 Nov). PR #197 (2 Dec) changed the first row: the reviews route now
 checks the data with `parseDiscoveredPlace`, takes the city whose area holds the position (`cityContaining`), refuses a place outside Porto, Paris
