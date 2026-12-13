@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { OPEN_PIN_WINDOW_MS, opensNow } from "./open-pin";
 
+// @covers US-B5-01 AC3
 describe("opensNow: the pin of a place asked from the ranking opens its popup (#187)", () => {
   const request = { placeId: "p1", at: 10_000 };
 

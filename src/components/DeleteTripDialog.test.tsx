@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({
 
 import DeleteTripDialog from "./DeleteTripDialog";
 
+// @covers US-E3-01 AC1 AC3
 describe("DeleteTripDialog", () => {
   it("shows the delete button, with the confirmation closed until it is clicked", () => {
     const html = renderToStaticMarkup(

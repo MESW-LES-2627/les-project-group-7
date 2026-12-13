@@ -56,6 +56,7 @@ beforeEach(() => {
   update.mockImplementation(async ({ data }) => data);
 });
 
+// @covers US-E4-01 AC9 AC10
 describe("GET /api/trips/[id]/itinerary", () => {
   it("answers the settings of the itinerary of a trip of the user", async () => {
     findFirst.mockResolvedValue(settings);

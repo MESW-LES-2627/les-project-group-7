@@ -7,6 +7,7 @@ const valid = {
   password: "correct-horse-9",
 };
 
+// @covers US-A1-01 AC3
 describe("validateRegistration", () => {
   it("accepts valid input and cleans it", () => {
     const result = validateRegistration({

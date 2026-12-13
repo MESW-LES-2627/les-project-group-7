@@ -7,7 +7,7 @@
  *   npm run import:osm -- <city> --grid             a search in every tile of the city, added to the snapshot
  *
  * Nothing is written, in the database or in the file, unless every request to OpenStreetMap
- * answered. The rules about what is saved (name, category, opening hours, price level) are in
+ * answered. The rules about what is saved (name, category, opening hours, price level, charge) are in
  * src/domain/osm/osm.ts and are unit tested.
  */
 
@@ -370,7 +370,7 @@ async function main() {
     list.filter((place) => pick(place)).length;
   console.log(
     `\n${list.length} distinct places: ${count((p) => p.priceLevel === "FREE")} free (fee=no), ` +
-      `${count((p) => p.openingHours)} with opening hours.`
+      `${count((p) => p.openingHours)} with opening hours, ${count((p) => p.osmCharge)} with a charge.`
   );
   const byCategory = new Map<string, number>();
   for (const place of list) {
@@ -429,6 +429,8 @@ async function main() {
         latitude: place.latitude,
         longitude: place.longitude,
         openingHours: place.openingHours,
+        // The text of the charge tag (US-S11-01). A snapshot made before it has none: nothing changes then
+        osmCharge: place.osmCharge,
         // What OpenStreetMap says, also for a place with reviews: they never change it
         osmPriceLevel: osmPriceLevelOf(place.priceLevel),
         ...(reviewed.has(place.osmId) ? {} : { priceLevel: place.priceLevel }),

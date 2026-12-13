@@ -12,6 +12,8 @@ export default defineConfig({
     exclude: ["**/*.integration.test.ts", "node_modules/**"],
     coverage: {
       provider: "v8",
+      // The CI summary step reads the report, so it must exist when a test fails too.
+      reportOnFailure: true,
       reporter: ["text", "json", "json-summary", "html"],
       reportsDirectory: "./coverage",
       // CI fails when a change lowers coverage below the level of 2026-12-11 (#215).

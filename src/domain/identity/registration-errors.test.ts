@@ -5,6 +5,7 @@ import {
   registrationFormMessage,
 } from "./registration-errors";
 
+// @covers US-A1-01 AC2 AC3
 describe("registrationFailureFromCode", () => {
   it("answers 409 and names the taken username", () => {
     expect(registrationFailureFromCode("USERNAME_IS_ALREADY_TAKEN")).toEqual({

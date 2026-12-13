@@ -8,6 +8,7 @@ import NotFound from "./not-found";
 
 afterEach(cleanup);
 
+// @covers US-B4-01 AC5
 describe("Place not found (#187)", () => {
   it("has a main region, a level 1 heading and a way back, like the page not found", () => {
     render(<NotFound />);

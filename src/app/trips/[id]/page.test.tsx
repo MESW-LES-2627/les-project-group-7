@@ -83,6 +83,7 @@ beforeEach(() => {
   getSession.mockResolvedValue({ user: { id: "u1" } });
 });
 
+// @covers US-E1-01 AC2
 describe("TripPage", () => {
   it("shows Day 1, Day 2 and Day 3 with their dates, in order (AC2)", async () => {
     findFirst.mockResolvedValue(mockTrip());
