@@ -31,6 +31,8 @@ interface TimePickerProps {
   disabled?: boolean;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
+  /** `sm` for a list row. */
+  size?: "default" | "sm";
   className?: string;
 }
 
@@ -48,8 +50,10 @@ function TimePicker({
   value,
   onChange,
   disabled,
+  size,
   className,
-  ...aria
+  "aria-invalid": invalid,
+  "aria-describedby": describedBy,
 }: TimePickerProps) {
   const [hour = "", minute = ""] = value.split(":");
   const minutes =
@@ -66,8 +70,10 @@ function TimePicker({
       >
         <SelectTrigger
           id={id}
+          size={size}
           aria-labelledby={`${labelId} ${id}-hour`}
-          {...aria}
+          aria-invalid={invalid}
+          aria-describedby={describedBy}
         >
           <SelectValue>{hour || NONE}</SelectValue>
         </SelectTrigger>
@@ -90,8 +96,9 @@ function TimePicker({
       >
         <SelectTrigger
           id={`${id}-minute`}
+          size={size}
           aria-labelledby={`${labelId} ${id}-minute-name`}
-          {...aria}
+          aria-invalid={invalid}
         >
           <SelectValue>{minute}</SelectValue>
         </SelectTrigger>

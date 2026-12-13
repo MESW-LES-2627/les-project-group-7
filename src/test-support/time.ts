@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { chooseOption } from "@/test-support/select";
 
 /** Sets a TimePicker by the label of the field: "09:30" picks hour 09, then minute 30. */
@@ -13,4 +14,9 @@ export function shownTime(label: string) {
   const hour = screen.getByRole("combobox", { name: `${label} hour` });
   const minute = screen.getByRole("combobox", { name: `${label} minute` });
   return `${hour.textContent}:${minute.textContent}`;
+}
+
+/** Leaves a time field: a stop's time is saved when the focus goes out of it. */
+export async function leaveTimeField() {
+  await userEvent.click(document.body);
 }

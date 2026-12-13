@@ -5,7 +5,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
-  fireEvent,
   render,
   screen,
   waitFor,
@@ -15,7 +14,7 @@ import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
 import "@/test-support/dom";
 import { chooseOption } from "@/test-support/select";
-import { chooseTime, shownTime } from "@/test-support/time";
+import { chooseTime, leaveTimeField, shownTime } from "@/test-support/time";
 import ItineraryEditor from "./ItineraryEditor";
 import type {
   EditorDay,
@@ -590,6 +589,35 @@ describe("ItineraryEditor: the page is read again", () => {
     await chooseDay(1);
     expect(screen.getByText("Place A")).toBeTruthy();
   });
+
+  it("forgets the unsaved time of a stop that is gone", async () => {
+    const view = render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
+
+    await chooseOption("Visit time of Place D hour", "10");
+    expect(screen.getByText(/1 visit time is not saved yet/)).toBeTruthy();
+
+    view.rerender(
+      <ItineraryEditor
+        {...base}
+        initialStops={stops.filter((item) => item.id !== "D")}
+      />
+    );
+
+    expect(screen.queryByText(/not saved yet/)).toBeNull();
+  });
+
+  it("does not save a time while the focus is still in its field, between the hour and the minute", async () => {
+    render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
+
+    await chooseOption("Visit time of Place D hour", "10");
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Visit time of Place D minute" })
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 describe("ItineraryEditor: removing a stop and saving a time", () => {
@@ -619,6 +647,7 @@ describe("ItineraryEditor: removing a stop and saving a time", () => {
     await chooseDay(2);
 
     await chooseOption("Visit time of Place D hour", "10");
+    await leaveTimeField();
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const hour = screen.getByRole("combobox", {
@@ -1284,6 +1313,7 @@ describe("the question before a removal closes (#186, review)", () => {
     );
 
     await chooseOption("Visit time of Place B hour", "10");
+    await leaveTimeField();
 
     await waitFor(() =>
       expect(
@@ -1573,6 +1603,7 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
     expect(screen.getByText(personalWarning)).toBeTruthy();
 
     await chooseTime("Visit time of Place A", "10:00");
+    await leaveTimeField();
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalled();

@@ -592,7 +592,9 @@ export default function ItineraryEditor({
                       }
                       timeValue={timeDrafts[stop.id] ?? stop.visitTime ?? ""}
                       onTimeChange={(value) => typeTime(stop, value)}
-                      onTimeSave={(value) => void saveTime(stop, value)}
+                      onTimeSave={() =>
+                        void saveTime(stop, timeDrafts[stop.id] ?? "")
+                      }
                       onRemove={() => remove(stop)}
                       onNearby={() => openNearby(stop)}
                     />
@@ -649,7 +651,9 @@ export default function ItineraryEditor({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label id="add-place-time-label">Visit time (optional)</Label>
+                  <Label id="add-place-time-label" htmlFor="add-place-time">
+                    Visit time (optional)
+                  </Label>
                   <TimePicker
                     id="add-place-time"
                     labelId="add-place-time-label"
@@ -820,7 +824,7 @@ interface StopCardProps {
   onMove: (body: UpdateStopBody, label: string) => void;
   timeValue: string;
   onTimeChange: (value: string) => void;
-  onTimeSave: (value: string) => void;
+  onTimeSave: () => void;
   onRemove: () => void;
   onNearby: () => void;
   // The catalog place of the stop; a place found on OpenStreetMap is not there, so it has no rating or page.
@@ -875,7 +879,7 @@ function StopCard({
   const outsidePersonalHours = isOutsideHourLimits(dayStart, dayEnd, savedTime);
 
   return (
-    <li className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
+    <li className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
       {walkingMinutes !== null && (
         <p className="col-start-2 mb-2 text-xs text-slate-600">
           <span aria-hidden="true">
@@ -887,12 +891,13 @@ function StopCard({
         </p>
       )}
       <div className="col-start-1 pt-0.5">
-        <span id={`${timeId}-label`} className="sr-only">
+        <label id={`${timeId}-label`} htmlFor={timeId} className="sr-only">
           Visit time of {stop.place.name}
-        </span>
+        </label>
         <TimeField
           id={timeId}
           value={timeValue}
+          changed={timeValue !== (stop.visitTime ?? "")}
           disabled={busy}
           onChange={onTimeChange}
           onSave={onTimeSave}
@@ -1072,24 +1077,43 @@ function StopCard({
 interface TimeFieldProps {
   id: string;
   value: string;
+  changed: boolean;
   disabled: boolean;
   onChange: (value: string) => void;
-  onSave: (value: string) => void;
+  onSave: () => void;
 }
 
-/** The time of a stop: every choice is saved at once, because a select has no "leave the field". */
-function TimeField({ id, value, disabled, onChange, onSave }: TimeFieldProps) {
+/**
+ * The time of a stop. A choice only changes the draft; the time is saved when the focus leaves the
+ * field, so a half-finished time (the hour chosen, the minute not yet) is never sent. The list of a
+ * select is drawn outside the field: moving into it does not count as leaving.
+ */
+function TimeField({
+  id,
+  value,
+  changed,
+  disabled,
+  onChange,
+  onSave,
+}: TimeFieldProps) {
   return (
-    <TimePicker
-      id={id}
-      labelId={`${id}-label`}
-      value={value}
-      onChange={(next) => {
-        onChange(next);
-        onSave(next);
+    <div
+      onBlur={(event) => {
+        const next = event.relatedTarget as HTMLElement | null;
+        if (event.currentTarget.contains(next)) return;
+        if (next?.closest('[role="listbox"]')) return;
+        if (changed) onSave();
       }}
-      disabled={disabled}
-      className="w-full"
-    />
+    >
+      <TimePicker
+        id={id}
+        labelId={`${id}-label`}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        size="sm"
+        className="w-full"
+      />
+    </div>
   );
 }

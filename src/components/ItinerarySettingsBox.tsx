@@ -27,7 +27,6 @@ interface ItinerarySettingsBoxProps {
 }
 
 type Values = Record<SettingsField, string>;
-type HourField = "dayStart" | "dayEnd";
 type Errors = Partial<Record<SettingsField, string>>;
 
 const HOUR_FIELDS = [
@@ -239,12 +238,13 @@ export default function ItinerarySettingsBox({
                             </span>
                           )}
                           <div className="min-w-0 space-y-1">
-                            <span
+                            <label
                               id={`${fieldId}-label`}
+                              htmlFor={fieldId}
                               className="block text-xs text-slate-600"
                             >
                               {label}
-                            </span>
+                            </label>
                             <TimePicker
                               id={fieldId}
                               labelId={`${fieldId}-label`}
