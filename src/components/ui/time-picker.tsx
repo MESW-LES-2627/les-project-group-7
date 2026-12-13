@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 /** Radix does not allow an empty value on an item, so the empty choice has this one. */
 const NONE = "--";
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+// shortcut: the list has steps of 5 minutes; a minute that is not one (a generated time) is kept while it is the value, upgrade to all 60 if people ask for 10:07
 const MINUTE_STEP = 5;
 const MINUTES = Array.from({ length: 60 / MINUTE_STEP }, (_, i) =>
   String(i * MINUTE_STEP).padStart(2, "0")
@@ -23,8 +24,6 @@ interface TimePickerProps {
   id: string;
   /** The id of the visible label: both selects are named by it, plus "hour" or "minute". */
   labelId: string;
-  /** Sent with the form, as a hidden input. */
-  name?: string;
   /** `HH:mm`, or "" when there is no time. */
   value: string;
   onChange: (value: string) => void;
@@ -46,7 +45,6 @@ interface TimePickerProps {
 function TimePicker({
   id,
   labelId,
-  name,
   value,
   onChange,
   disabled,
@@ -99,6 +97,7 @@ function TimePicker({
           size={size}
           aria-labelledby={`${labelId} ${id}-minute-name`}
           aria-invalid={invalid}
+          aria-describedby={describedBy}
         >
           <SelectValue>{minute}</SelectValue>
         </SelectTrigger>
@@ -116,7 +115,6 @@ function TimePicker({
       <span id={`${id}-minute-name`} className="sr-only">
         minute
       </span>
-      {name && <input type="hidden" name={name} value={value} />}
     </div>
   );
 }

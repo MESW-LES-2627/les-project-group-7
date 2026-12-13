@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -617,6 +618,33 @@ describe("ItineraryEditor: the page is read again", () => {
     );
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("saves a time when the focus goes into the list of another select, and not when it goes into its own", async () => {
+    fetchMock.mockImplementation(async () => json({ stops }));
+    render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
+    await chooseOption("Visit time of Place D hour", "10");
+    const hour = screen.getByRole("combobox", {
+      name: "Visit time of Place D hour",
+    });
+
+    // The list of its own select: open it, the trigger then names it with aria-controls
+    await userEvent.click(hour);
+    const own = await screen.findByRole("listbox");
+    fireEvent.blur(hour, { relatedTarget: own });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+
+    // The list of another select
+    const other = document.createElement("div");
+    other.setAttribute("role", "listbox");
+    other.id = "another-list";
+    document.body.append(other);
+    fireEvent.blur(hour, { relatedTarget: other });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    other.remove();
   });
 });
 

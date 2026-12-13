@@ -28,7 +28,6 @@ function Field({
       <TimePicker
         id="t"
         labelId="t-label"
-        name="start"
         value={value}
         disabled={disabled}
         onChange={(next) => {
@@ -96,15 +95,6 @@ describe("TimePicker (#230)", () => {
 
     expect(onChange).toHaveBeenLastCalledWith("");
     expect(minute().hasAttribute("disabled")).toBe(true);
-  });
-
-  it("sends the value with the form in a hidden input", () => {
-    const { container } = render(<Field initial="08:15" />);
-
-    const hidden = container.querySelector<HTMLInputElement>(
-      'input[type="hidden"][name="start"]'
-    );
-    expect(hidden?.value).toBe("08:15");
   });
 
   it("can be used with the keyboard alone (AC2)", async () => {

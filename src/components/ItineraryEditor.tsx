@@ -879,7 +879,7 @@ function StopCard({
   const outsidePersonalHours = isOutsideHourLimits(dayStart, dayEnd, savedTime);
 
   return (
-    <li className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
+    <li className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
       {walkingMinutes !== null && (
         <p className="col-start-2 mb-2 text-xs text-slate-600">
           <span aria-hidden="true">
@@ -1101,7 +1101,12 @@ function TimeField({
       onBlur={(event) => {
         const next = event.relatedTarget as HTMLElement | null;
         if (event.currentTarget.contains(next)) return;
-        if (next?.closest('[role="listbox"]')) return;
+        // Only the list of one of its own selects: the trigger names its list with aria-controls
+        const list = next?.closest('[role="listbox"]');
+        const ownLists = Array.from(
+          event.currentTarget.querySelectorAll("[aria-controls]")
+        ).map((trigger) => trigger.getAttribute("aria-controls"));
+        if (list && ownLists.includes(list.id)) return;
         if (changed) onSave();
       }}
     >
