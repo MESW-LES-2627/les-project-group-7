@@ -16,13 +16,18 @@
  * - The nearest place is always taken next, and a wishlist place comes before any other: wishlist places
  *   far apart can give a day with long walks (accepted limit of AC3). "Top-rated" (AC1) is chosen by the
  *   caller (#76), which passes only the best places; here the distance decides and the rating breaks ties.
+ * - Opening hours (#75, AC6): a visit starts only when the place is open and stays open for the next
+ *   hour. Unknown hours, or hours `openingStatus` cannot read, never block a visit. Each pick takes the
+ *   places that can start now; only when none can, the day waits for the first place that opens
+ *   (tried every `WAIT_STEP_MINUTES`).
  * - Deterministic: the same places give the same plan, whatever the order of the input.
  *
- * Times are minutes after midnight. Turning them into "HH:mm" and checking opening hours is #75.
+ * Times are minutes after midnight; each stop also has its `visitTime` as "HH:mm".
  */
 
 import type { PlaceCategory } from "@prisma/client";
 import { haversineDistanceKm, estimateWalkingMinutes } from "../catalog/geo";
+import { openingStatus } from "../osm/opening-hours";
 import type { BudgetLevel } from "./itinerary-settings";
 import {
   budgetTier,
@@ -69,13 +74,17 @@ export interface PlaceCandidate {
   isWishlist?: boolean;
   /** Overrides `VISIT_MINUTES` for this place. */
   visitDurationMinutes?: number;
+  /** The OSM `opening_hours` of the place, `null` or missing when unknown. */
+  openingHours?: string | null;
 }
 
 /**
  * What the generator needs to know about the trip.
  */
 export interface GeneratorConstraints {
-  numberOfDays: number;
+  /** The date of each day of the trip, in day order (Day.date, midnight UTC): its weekday picks the
+   * opening hours. Day N of the plan is `dayDates[N - 1]`. */
+  dayDates: Date[];
   budgetLevel: BudgetLevel;
   /** First stop of the day starts here: 540 for 09:00. */
   dayStartMinute: number;
@@ -91,6 +100,8 @@ export interface ScheduledStop {
   position: number;
   /** When the visit starts, after the walk, in minutes after midnight. */
   startMinute: number;
+  /** `startMinute` as "HH:mm", the form of a stop's visit time. */
+  visitTime: string;
   visitDurationMinutes: number;
   walkingMinutesFromPrevious: number;
   isLunch: boolean;
@@ -102,7 +113,7 @@ export interface ScheduledStop {
 export interface DayPlan {
   dayNumber: number;
   stops: ScheduledStop[];
-  /** Minutes of walks and visits. A wait before lunch (when the morning ends early) is not counted. */
+  /** Minutes of walks and visits. A wait (before lunch, or for a place to open) is not counted. */
   totalDurationMinutes: number;
 }
 
@@ -155,6 +166,35 @@ const distanceKm = (a: PlaceCandidate, b: PlaceCandidate) =>
 const visitMinutes = (p: PlaceCandidate) =>
   p.visitDurationMinutes ?? VISIT_MINUTES[p.category];
 
+/** When no place can start now, the next start time tried is this many minutes later. */
+const WAIT_STEP_MINUTES = 15;
+
+const MINUTES_PER_DAY = 24 * 60;
+const MS_PER_DAY = MINUTES_PER_DAY * 60 * 1000;
+
+const hhmm = (minute: number) =>
+  `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+
+/**
+ * Whether a visit can start at `startMinute` on `date` (AC6): the place is not closed then, nor 59
+ * minutes later. The end of an opening interval is already closed, so a place that closes at 18:00
+ * takes a visit at 17:00 and not at 17:01. A minute after midnight is read on the next day.
+ */
+const openForAnHour = (
+  place: PlaceCandidate,
+  date: Date,
+  startMinute: number
+) =>
+  [startMinute, startMinute + 59].every((minute) => {
+    const nextDay = minute >= MINUTES_PER_DAY;
+    const status = openingStatus(
+      place.openingHours,
+      nextDay ? new Date(date.getTime() + MS_PER_DAY) : date,
+      hhmm(nextDay ? minute - MINUTES_PER_DAY : minute)
+    );
+    return status !== "outside";
+  });
+
 /**
  * Builds a day-by-day itinerary from candidate places. The same places give the same plan.
  *
@@ -175,24 +215,28 @@ export function generateItinerary(
   // counts once it is a stop, so one that fits no day stays out of the average.
   const counted: PlaceCandidate[] = [];
 
-  const days: DayPlan[] = Array.from(
-    { length: Math.max(0, constraints.numberOfDays) },
-    (_, i) => ({ dayNumber: i + 1, stops: [], totalDurationMinutes: 0 })
-  );
+  const days: DayPlan[] = constraints.dayDates.map((_, i) => ({
+    dayNumber: i + 1,
+    stops: [],
+    totalDurationMinutes: 0,
+  }));
 
   for (const day of days) {
+    const date = constraints.dayDates[day.dayNumber - 1];
     let clock = dayStartMinute;
     let last: PlaceCandidate | null = null;
 
     /**
      * The places that `accept` takes and that fit now: the visit starts no earlier than `notBefore` and
-     * no later than `latestStart`, and ends by `endBy`.
+     * no later than `latestStart`, ends by `endBy`, and the place is open (AC6). With `wait`, a place
+     * closed when the visit could start is tried again every WAIT_STEP_MINUTES until it opens.
      */
     const options = (
       accept: (place: PlaceCandidate) => boolean,
       endBy: number,
       notBefore = 0,
-      latestStart = Infinity
+      latestStart = Infinity,
+      wait = false
     ): Option[] => {
       const result: Option[] = [];
       for (const place of pool) {
@@ -202,8 +246,15 @@ export function generateItinerary(
         const walk = estimateWalkingMinutes(km);
         const duration = visitMinutes(place);
         // A lunch never starts before LUNCH_START: if the morning ends early, the person waits
-        const startMinute = Math.max(last ? clock + walk : clock, notBefore);
-        if (startMinute + duration > endBy || startMinute > latestStart)
+        let startMinute = Math.max(last ? clock + walk : clock, notBefore);
+        const lastStart = Math.min(endBy - duration, latestStart);
+        while (
+          wait &&
+          startMinute <= lastStart &&
+          !openForAnHour(place, date, startMinute)
+        )
+          startMinute += WAIT_STEP_MINUTES;
+        if (startMinute > lastStart || !openForAnHour(place, date, startMinute))
           continue;
 
         const tier = budgetTier(place, counted, budgetLevel);
@@ -230,6 +281,7 @@ export function generateItinerary(
         place: o.place,
         position: day.stops.length + 1,
         startMinute: o.startMinute,
+        visitTime: hhmm(o.startMinute),
         visitDurationMinutes: o.duration,
         walkingMinutesFromPrevious: o.walk,
         isLunch,
@@ -255,28 +307,34 @@ export function generateItinerary(
     );
     let next: Option | undefined;
 
+    // Every pick takes the places that can start now first, and waits for one to open only when none can
+    const sight = (p: PlaceCandidate) => !isRestaurant(p);
+    const afternoonPlace = (p: PlaceCandidate) =>
+      !isRestaurant(p) || p.isWishlist === true;
+
     // Morning: sights only, until lunch time
     while (
       clock < LUNCH_START &&
-      (next = best(options((p) => !isRestaurant(p), morningEnd)))
+      (next =
+        best(options(sight, morningEnd)) ??
+        best(options(sight, morningEnd, 0, Infinity, true)))
     )
       schedule(next, false);
 
     // Lunch: the best restaurant that can start inside the window. If none fits, the day has no lunch.
-    const lunch = best(
-      options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END)
-    );
+    const lunch =
+      best(options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END)) ??
+      best(options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END, true));
     if (lunch) schedule(lunch, true);
 
-    // Afternoon: sights and wishlist restaurants (AC3); the other restaurants only when nothing else fits
+    // Afternoon: sights and wishlist restaurants (AC3); the other restaurants only when nothing else fits.
+    // A wait comes after both, so the day keeps going while something is open.
     while (
       (next =
-        best(
-          options(
-            (p) => !isRestaurant(p) || p.isWishlist === true,
-            dayEndMinute
-          )
-        ) ?? best(options(isRestaurant, dayEndMinute)))
+        best(options(afternoonPlace, dayEndMinute)) ??
+        best(options(isRestaurant, dayEndMinute)) ??
+        best(options(afternoonPlace, dayEndMinute, 0, Infinity, true)) ??
+        best(options(isRestaurant, dayEndMinute, 0, Infinity, true)))
     )
       schedule(next, false);
   }
