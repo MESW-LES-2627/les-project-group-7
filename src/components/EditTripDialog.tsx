@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
@@ -47,6 +48,23 @@ export default function EditTripDialog({
   const [errors, setErrors] = useState<TripErrors>({});
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const backToForm = useRef(false);
+
+  // "Go back" mounts the form again and the button that had the focus is gone: the focus goes to the first field.
+  useEffect(() => {
+    if (!removal && backToForm.current) {
+      backToForm.current = false;
+      formRef.current?.querySelector<HTMLElement>("input")?.focus();
+    }
+  }, [removal]);
+
+  // A refused form puts the focus on its first field with an error, so a keyboard user lands on what to fix.
+  useEffect(() => {
+    formRef.current
+      ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?.focus();
+  }, [errors]);
 
   function handleOpen() {
     setValues(initial);
@@ -72,7 +90,7 @@ export default function EditTripDialog({
       // The router keeps the "My trips" it showed: clear that copy so the list shows the new name.
       await revalidateMyTrips().catch(() => {});
       router.refresh();
-      // `sending` stays true until the dialog is closed, so a second click cannot send it again.
+      // The dialog closes with the result, so a second click has nothing to press.
       setOpen(false);
       setSending(false);
       return;
@@ -133,7 +151,7 @@ export default function EditTripDialog({
               <RemovalList days={removal} />
 
               {message && (
-                <p role="alert" className="mt-4 text-sm text-red-600">
+                <p role="alert" className="mt-4 text-sm text-rose-700">
                   {message}
                 </p>
               )}
@@ -143,7 +161,10 @@ export default function EditTripDialog({
                 <Button
                   autoFocus
                   variant="outline"
-                  onClick={() => setRemoval(null)}
+                  onClick={() => {
+                    backToForm.current = true;
+                    setRemoval(null);
+                  }}
                   disabled={sending}
                 >
                   Go back
@@ -179,12 +200,13 @@ export default function EditTripDialog({
               </DialogHeader>
 
               <form
+                ref={formRef}
                 onSubmit={handleSubmit}
                 noValidate
                 className="mt-5 space-y-4"
               >
                 {message && (
-                  <p role="alert" className="text-sm text-red-600">
+                  <p role="alert" className="text-sm text-rose-700">
                     {message}
                   </p>
                 )}
@@ -206,11 +228,13 @@ export default function EditTripDialog({
                     label="Start date"
                     error={errors.startDate}
                   >
-                    <Input
+                    <DatePicker
                       id="startDate"
                       name="startDate"
-                      type="date"
-                      defaultValue={values.startDate}
+                      value={values.startDate}
+                      onChange={(startDate) =>
+                        setValues((current) => ({ ...current, startDate }))
+                      }
                       aria-invalid={!!errors.startDate}
                       aria-describedby={
                         errors.startDate ? "startDate-error" : undefined
@@ -219,11 +243,13 @@ export default function EditTripDialog({
                   </Field>
 
                   <Field id="endDate" label="End date" error={errors.endDate}>
-                    <Input
+                    <DatePicker
                       id="endDate"
                       name="endDate"
-                      type="date"
-                      defaultValue={values.endDate}
+                      value={values.endDate}
+                      onChange={(endDate) =>
+                        setValues((current) => ({ ...current, endDate }))
+                      }
                       aria-invalid={!!errors.endDate}
                       aria-describedby={
                         errors.endDate ? "endDate-error" : undefined
@@ -281,10 +307,12 @@ function Field({
 }) {
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{label}</Label>
+      <Label id={`${id}-label`} htmlFor={id}>
+        {label}
+      </Label>
       {children}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-red-600">
+        <p id={`${id}-error`} role="alert" className="text-sm text-rose-700">
           {error}
         </p>
       )}

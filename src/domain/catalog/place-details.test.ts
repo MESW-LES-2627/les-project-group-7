@@ -8,6 +8,7 @@ import {
 
 const r = (id: string, iso: string) => ({ id, createdAt: new Date(iso) });
 
+// @covers US-B4-01 AC1 AC3 AC4
 describe("ownReviewsFirst", () => {
   const list = [
     { id: "a", by: "ana" },

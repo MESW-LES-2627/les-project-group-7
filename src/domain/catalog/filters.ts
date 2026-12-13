@@ -17,6 +17,15 @@ export const NO_PLACE_FILTERS: PlaceFilters = {
   minRating: null,
 };
 
+/** Whether any filter is set, so the home page shows "Clear filters" only when it does something (#187). */
+export function hasPlaceFilters(filters: PlaceFilters): boolean {
+  return (
+    filters.category !== null ||
+    filters.priceLevel !== null ||
+    filters.minRating !== null
+  );
+}
+
 // Only the fields the filters read, so database places, OpenStreetMap places and test data all fit.
 interface FilterablePlace {
   category: PlaceCategory;

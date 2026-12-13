@@ -15,7 +15,7 @@ import { placeMatchesSearch } from "@/domain/catalog/place-search";
 import { CategorySymbol } from "./CategorySymbol";
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
-import { formatPriceLevel } from "@/domain/reviews/rating";
+import PriceText from "@/components/PriceText";
 
 interface PlaceSearchAutocompleteProps {
   searchQuery: string;
@@ -127,7 +127,8 @@ export default function PlaceSearchAutocomplete({
               void submitOsmSearch();
             }
           }}
-          placeholder="Search places by name or address (Enter searches OSM)..."
+          aria-label="Search places by name or address"
+          placeholder="Search places by name or address…"
           className="pl-9 pr-8 text-xs"
         />
         {isLoadingOsm && (
@@ -175,7 +176,7 @@ export default function PlaceSearchAutocomplete({
                             variant="secondary"
                             className="whitespace-nowrap text-[10px]"
                           >
-                            {formatPriceLevel(place.priceLevel)}
+                            <PriceText level={place.priceLevel} />
                           </Badge>
                         </div>
                         <div className="flex items-center gap-1 text-[11px] text-slate-400">

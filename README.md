@@ -2,6 +2,8 @@
 
 > Group 7 · MESW LES / DOO 2026-27 · FEUP
 
+[![CI](https://github.com/MESW-LES-2627/les-project-group-7/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/MESW-LES-2627/les-project-group-7/actions/workflows/ci.yml)
+
 A web application that combines place reviews and community rankings (TripAdvisor / Letterboxd style) with automated, day-by-day trip itinerary planning. Users choose a city, dates, and budget, and receive a customized itinerary generated from top-rated places, which can then be freely adjusted.
 
 ---
@@ -13,7 +15,8 @@ All design deliverables and domain specifications are stored in this repository:
 - **[Vision](docs/vision.md):** The long-term product vision and feature roadmap.
 - **[MVP Specification](docs/mvp.md):** Target scope committed for release by 18 Dec 2026.
 - **[User stories](docs/user-stories.md):** One user story per MVP and Stretch feature, with acceptance criteria and the issues each is split into.
-- **[Design Report](docs/design.md):** Project overview, EventStorming, domain model, component diagram and ADRs, change scenarios with coupling and cohesion analysis (design patterns and code smells to come).
+- **[Acceptance criteria and their tests](docs/acceptance-tests.md):** For each acceptance criterion of the MVP stories, the automated tests that check it. Generated, and checked in CI.
+- **[Design Report](docs/design.md):** Project overview, EventStorming, domain model, component diagram and ADRs, change scenarios with coupling and cohesion analysis (three design pattern instances and three code smells with refactorings).
 - **[Domain Glossary & Rules (Ubiquitous Language)](docs/GLOSSARY.md):** Canonical definitions of `Place`, `Review`, `Visit`, `Wishlist`, `Bookmark`, `Trip`, `Itinerary`, cost points, and budget calculations.
 - **[Deployment](docs/deployment.md):** How the app reaches the two sites (Vercel and Neon), the backup steps before a release and the known problems.
 
@@ -140,8 +143,12 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 | `npm run prisma:studio`                 | Opens Prisma Studio to browse the database                      |
 | `npm run import:osm -- <city>`          | Imports the places of one city from OpenStreetMap (see above) |
 | `npm run backfill:osm-price`            | Sets what OpenStreetMap says about the price of each place, from the snapshots (once, after the migration of #40; `--dry-run` only counts) |
+| `npm run backfill:osm-charge`           | Sets the OpenStreetMap `charge` tag (the ticket price text) of each place, asking OpenStreetMap (once, after the migration of #202; `--dry-run` only counts) |
 | `npm run format` / `format:check`       | Prettier on `src/` (write / check only)                         |
 | `npm run lint:docs` / `format:docs`     | Checks the links and anchors in `docs/` / formats `docs/*.md`   |
+| `npm run lint`                          | ESLint (`next lint`)                                            |
+| `npm run test:coverage`                 | Unit tests with coverage (fails below the `vitest.config.ts` limits) |
+| `npm run test:integration`              | Tests of the API routes against a real PostgreSQL (needs `DATABASE_URL`; see `bash scripts/ci-local.sh`) |
 | `npm run knip`                          | Finds unused files, exports and dependencies                    |
 | `npm run analyze`                       | Production build with the bundle analyzer                       |
 | `npm run ui:detect`                     | Runs the `impeccable` UI checks on `src/`                       |

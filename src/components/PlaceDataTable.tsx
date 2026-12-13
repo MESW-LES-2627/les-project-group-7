@@ -11,11 +11,12 @@ import { Star, MapPin, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { PlaceItem } from "./PlaceExplorer";
-import { formatPriceLevel } from "@/domain/reviews/rating";
 import { formatAverageRating } from "@/domain/catalog/place-details";
 import { getCategoryConfig } from "@/domain/catalog/categories";
 import { CategorySymbol } from "./CategorySymbol";
 import SavePlaceButtons from "./SavePlaceButtons";
+import { showMap } from "@/lib/show-map";
+import PriceText from "@/components/PriceText";
 
 export interface PlaceDataTableProps {
   paginatedPlaces: PlaceItem[];
@@ -24,7 +25,8 @@ export interface PlaceDataTableProps {
   totalPages: number;
   pageSize: number;
   onPageChange: (newPage: number) => void;
-  onSelectMapCenter: (coords: [number, number]) => void;
+  /** Centres the map on the place and opens its pin (#187). */
+  onSelectMapCenter: (coords: [number, number], placeId: string) => void;
   onOpenReview: (place: PlaceItem) => void;
 }
 
@@ -99,7 +101,8 @@ export default function PlaceDataTable({
                             {!place.isDiscovered ? (
                               <Link
                                 href={`/places/${place.id}`}
-                                className="hover:underline"
+                                // 24 px high at least, so it is easy to touch
+                                className="inline-block py-1 hover:underline"
                               >
                                 {place.name}
                               </Link>
@@ -146,9 +149,9 @@ export default function PlaceDataTable({
                       <td className="px-4 py-3 text-center">
                         <Badge
                           variant="secondary"
-                          className="font-mono text-xs shadow-none"
+                          className="text-xs shadow-none"
                         >
-                          {formatPriceLevel(place.priceLevel)}
+                          <PriceText level={place.priceLevel} />
                         </Badge>
                       </td>
 
@@ -175,11 +178,11 @@ export default function PlaceDataTable({
                             size="sm"
                             variant="outline"
                             onClick={() => {
-                              onSelectMapCenter([
-                                place.latitude,
-                                place.longitude,
-                              ]);
-                              window.scrollTo({ top: 180, behavior: "smooth" });
+                              onSelectMapCenter(
+                                [place.latitude, place.longitude],
+                                place.id
+                              );
+                              showMap();
                             }}
                             className="h-7 gap-1 px-2.5 text-xs text-slate-700 hover:text-slate-900"
                             title="Center on map"

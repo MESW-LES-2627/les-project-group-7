@@ -12,6 +12,7 @@ export interface StopPlace {
   latitude: number;
   longitude: number;
   priceLevel: string | null;
+  openingHours: string | null;
 }
 
 export interface StopRecord {
@@ -38,6 +39,7 @@ export function toStopResponse(stop: StopRecord) {
       latitude: stop.place.latitude,
       longitude: stop.place.longitude,
       priceLevel: stop.place.priceLevel,
+      openingHours: stop.place.openingHours,
     },
   };
 }

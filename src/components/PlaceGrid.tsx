@@ -17,11 +17,12 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import type { PlaceItem } from "./PlaceExplorer";
-import { formatPriceLevel } from "@/domain/reviews/rating";
 import { formatAverageRating } from "@/domain/catalog/place-details";
 import { getCategoryConfig } from "@/domain/catalog/categories";
 import { CategorySymbol } from "./CategorySymbol";
 import SavePlaceButtons from "./SavePlaceButtons";
+import { showMap } from "@/lib/show-map";
+import PriceText from "@/components/PriceText";
 
 export interface PlaceGridProps {
   paginatedPlaces: PlaceItem[];
@@ -30,7 +31,8 @@ export interface PlaceGridProps {
   totalPages: number;
   pageSize: number;
   onPageChange: (newPage: number) => void;
-  onSelectMapCenter: (coords: [number, number]) => void;
+  /** Centres the map on the place and opens its pin (#187). */
+  onSelectMapCenter: (coords: [number, number], placeId: string) => void;
   onOpenReview: (place: PlaceItem) => void;
 }
 
@@ -54,7 +56,8 @@ export default function PlaceGrid({
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* 6 a row from 1800 px, where 3 cards were stretched; 18 a page fill whole rows (#187) */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[1800px]:grid-cols-6">
         {paginatedPlaces.map((place) => {
           const config = getCategoryConfig(place.category);
 
@@ -99,9 +102,9 @@ export default function PlaceGrid({
                     )}
                     <Badge
                       variant="secondary"
-                      className="font-mono text-[11px] shadow-sm"
+                      className="text-[11px] shadow-sm"
                     >
-                      {formatPriceLevel(place.priceLevel)}
+                      <PriceText level={place.priceLevel} />
                     </Badge>
                   </div>
                 </div>
@@ -125,29 +128,33 @@ export default function PlaceGrid({
                 </CardHeader>
               </div>
 
-              <CardFooter className="flex items-center justify-between border-t border-slate-100 p-4 pt-3">
+              {/* Six a row are narrower: the rating on one line, the buttons on the next */}
+              <CardFooter className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 p-4 pt-3 min-[1800px]:flex-col min-[1800px]:items-start min-[1800px]:gap-2">
                 <div>
                   <div className="flex items-center gap-1.5 text-xs">
                     <span className="inline-flex items-center gap-0.5 font-bold text-amber-600">
                       <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
                       {formatAverageRating(place.averageRating)}
                     </span>
-                    <span className="text-slate-400">
+                    <span className="whitespace-nowrap text-slate-400">
                       ({place.reviewCount}{" "}
                       {place.reviewCount === 1 ? "review" : "reviews"})
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 min-[1800px]:w-full min-[1800px]:justify-between">
                   <SavePlaceButtons place={place} />
 
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => {
-                      onSelectMapCenter([place.latitude, place.longitude]);
-                      window.scrollTo({ top: 180, behavior: "smooth" });
+                      onSelectMapCenter(
+                        [place.latitude, place.longitude],
+                        place.id
+                      );
+                      showMap();
                     }}
                     className="h-8 gap-1 text-xs text-slate-700 hover:text-slate-900"
                     title="Center on map"
