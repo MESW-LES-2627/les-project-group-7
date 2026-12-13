@@ -1120,9 +1120,9 @@ because a hot reload creates the module again but not `global`.
 ## 6. Existing code smells and possible refactorings
 
 Smells found in the code in Iteration 3 (sections 6.1 to 6.3, measured again on 13 Dec 2026) and in Iteration 4
-(sections 6.4 to 6.6), named after the catalogue of _Refactoring: Improving the Design of Existing Code_ (Fowler, 2nd
+(sections 6.4 and 6.5), named after the catalogue of _Refactoring: Improving the Design of Existing Code_ (Fowler, 2nd
 edition). Each one makes a change that the backlog already plans harder than it needs to be, and the third one caused a bug
-(fixed in #197, the duplicated code remains). None of the six is refactored yet: they are collected in one epic of the
+(fixed in #197, the duplicated code remains). None of the five is refactored yet: they are collected in one epic of the
 backlog (see the status of each).
 
 ### 6.1. Large Class (and Long Function): the itinerary editor
@@ -1286,40 +1286,5 @@ unit tests for the edges (00:00, 23:59, 24:00 in opening hours, a bad string). T
 `run-generator.ts`, the comparison of the hour limits and the parsing of `visit-time.ts`, one file per step. The
 opening hours keep their own parser (their grammar is larger) but use the module for the minutes. The tests to keep are
 those of each file; none of them changes.
-
-**Implementation status.** Not started.
-
-### 6.6. Data Clumps and Shotgun Surgery: the same facts about a place, declared again and again
-
-**Location and evidence.** The pure domain does not import the Prisma types, so every module declares the small
-shape of a place that it needs. The shapes overlap a lot. `PlaceCandidate` in
-[`itinerary/itinerary.ts`](../src/domain/itinerary/itinerary.ts) and `GenerationCandidate` in
-[`itinerary/generation-plan.ts`](../src/domain/itinerary/generation-plan.ts) hold the same nine fields (id, name,
-latitude, longitude, category, price level, average rating, review count, wishlist flag) and differ only in
-`visitDurationMinutes` against `openingHours`. `SelectablePlace` in
-[`itinerary/place-selection.ts`](../src/domain/itinerary/place-selection.ts) and `NearbyCandidate` in
-[`catalog/nearby.ts`](../src/domain/catalog/nearby.ts) repeat four to five of them, and so do `PlaceItem` in
-[`src/types/place.ts`](../src/types/place.ts), `FilterablePlace` and `RankablePlace` in
-[`catalog/filters.ts`](../src/domain/catalog/filters.ts), and `AddablePlace` and `StopMapPin` in
-[`itinerary/itinerary-editor.ts`](../src/domain/itinerary/itinerary-editor.ts): nine declarations in all. The
-cost is recent. When the generator needed the number of reviews (#74, then #76), the field `reviewCount` was added
-to `PlaceCandidate`, `SelectablePlace` and `GenerationCandidate`, to the copy of the candidate in `run-generator.ts`
-and to the `select` of `generate-itinerary.ts`. Nothing told the author where the next copy was. The compiler caught
-the ones that were typed, and the tests the rest.
-
-**Design consequences.** A change of what a place is (the ticket price of #190 added `osmCharge`; the opening hours of
-#75 will be passed to the generator) is a Shotgun Surgery: a small change in many files. The shapes also drift. The
-price level is optional in some and required in others, and `StopMapPin` calls the rating `rating` where the others
-say `averageRating`, so a mapping between two of them is easy to write wrong. The counter-argument is real. Small
-structural interfaces keep each module independent of the others and of Prisma, and they are what makes the domain
-tests short. The cost is paid at the border, not inside a module. This is the weakest of the six smells, and the
-refactoring below is worth doing only for the three types that already move together.
-
-**Possible refactoring.** _Extract Class_ (here a shared base type) `PlaceFacts` (id, name, coordinates, category,
-price level, rating, review count) in `src/domain/place-facts.ts`, and let each module declare
-`Pick<PlaceFacts, "id" | "name" | ...>` plus its own fields. The modules stay independent of Prisma and of each other,
-and a new fact is added once and selected where it is used. The first step is mechanical and covers
-`PlaceCandidate`, `GenerationCandidate` and `SelectablePlace`, which already move together. The tests to keep are the
-domain tests; the compiler finds the rest.
 
 **Implementation status.** Not started.
