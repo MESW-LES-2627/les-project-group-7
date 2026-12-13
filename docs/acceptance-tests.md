@@ -5,7 +5,7 @@ lines of the test files. Do not edit it by hand. `npm run lint:docs` (it runs in
 is out of date, or when an MVP criterion has no test and is not marked as manual in
 `scripts/acceptance-table.ts`.
 
-**113 of 141** MVP criteria have an automated test, 14 are checked by hand and 14 are not built yet.
+**115 of 141** MVP criteria have an automated test, 12 are checked by hand and 14 are not built yet.
 
 ## US-A1-01 Register
 
@@ -39,8 +39,8 @@ is out of date, or when an MVP criterion has no test and is not marked as manual
 
 | AC | Criterion | Tests |
 | --- | --- | --- |
-| AC1 | Given an empty migrated database, when I run the seed, then the three cities exist (Porto, Paris and Berlin). | Manual: The seed runs in CI before the integration tests; its result is checked on dev. |
-| AC2 | Given the seed finished, when I open the ranking of any city, then it shows places with ratings, and the ratings match the sample reviews. | Manual: The seed runs in CI before the integration tests; its result is checked on dev. |
+| AC1 | Given an empty migrated database, when I run the seed, then the three cities exist (Porto, Paris and Berlin). | [tests/integration/seed.integration.test.ts](../tests/integration/seed.integration.test.ts) |
+| AC2 | Given the seed finished, when I open the ranking of any city, then it shows places with ratings, and the ratings match the sample reviews. | [tests/integration/seed.integration.test.ts](../tests/integration/seed.integration.test.ts) |
 | AC3 | Given the seed finished, when I log in with a demo user and its documented password, then I am logged in. | [domain/reviews/demo-data.test.ts](../src/domain/reviews/demo-data.test.ts) |
 | AC4 | Given I run the seed twice, when it finishes, then nothing is duplicated. | Manual: Run the seed twice on a database by hand. |
 

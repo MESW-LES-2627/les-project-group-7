@@ -23,10 +23,6 @@ const OUTPUT = path.join(ROOT, "docs/acceptance-tests.md");
 const MANUAL: Record<string, string> = {
   "US-B1-01:AC3":
     "The import is a script run by hand; it needs OpenStreetMap to be down.",
-  "US-B2-01:AC1":
-    "The seed runs in CI before the integration tests; its result is checked on dev.",
-  "US-B2-01:AC2":
-    "The seed runs in CI before the integration tests; its result is checked on dev.",
   "US-B2-01:AC4": "Run the seed twice on a database by hand.",
   "US-B5-01:AC1": "The map is Leaflet; it needs a real browser.",
   "US-E6-02:AC5":
