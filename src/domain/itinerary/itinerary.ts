@@ -18,8 +18,8 @@
  *   caller (#76), which passes only the best places; here the distance decides and the rating breaks ties.
  * - Opening hours (#75, AC6): a visit starts only when the place is open and stays open for the next
  *   hour. Unknown hours, or hours `openingStatus` cannot read, never block a visit. Each pick takes the
- *   places that can start now; only when none can, the day waits for the first place that opens
- *   (tried every `WAIT_STEP_MINUTES`).
+ *   places that can start now; only when none can, the day waits for the place that opens first
+ *   (tried every `WAIT_STEP_MINUTES`). In the morning it waits only for a start by `LUNCH_START`.
  * - Deterministic: the same places give the same plan, whatever the order of the input.
  *
  * Times are minutes after midnight; each stop also has its `visitTime` as "HH:mm".
@@ -276,6 +276,12 @@ export function generateItinerary(
         undefined
       );
 
+    /** After a wait: the place that opens first, so a place that ranks better cannot make a sooner one close (AC6). */
+    const soonest = (list: Option[]): Option | undefined => {
+      const first = Math.min(...list.map((o) => o.startMinute));
+      return best(list.filter((o) => o.startMinute === first));
+    };
+
     const schedule = (o: Option, isLunch: boolean) => {
       day.stops.push({
         place: o.place,
@@ -317,14 +323,17 @@ export function generateItinerary(
       clock < LUNCH_START &&
       (next =
         best(options(sight, morningEnd)) ??
-        best(options(sight, morningEnd, 0, Infinity, true)))
+        // A wait in the morning ends by LUNCH_START, so it never takes the lunch away
+        soonest(options(sight, morningEnd, 0, LUNCH_START, true)))
     )
       schedule(next, false);
 
     // Lunch: the best restaurant that can start inside the window. If none fits, the day has no lunch.
     const lunch =
       best(options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END)) ??
-      best(options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END, true));
+      soonest(
+        options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END, true)
+      );
     if (lunch) schedule(lunch, true);
 
     // Afternoon: sights and wishlist restaurants (AC3); the other restaurants only when nothing else fits.
@@ -333,8 +342,8 @@ export function generateItinerary(
       (next =
         best(options(afternoonPlace, dayEndMinute)) ??
         best(options(isRestaurant, dayEndMinute)) ??
-        best(options(afternoonPlace, dayEndMinute, 0, Infinity, true)) ??
-        best(options(isRestaurant, dayEndMinute, 0, Infinity, true)))
+        soonest(options(afternoonPlace, dayEndMinute, 0, Infinity, true)) ??
+        soonest(options(isRestaurant, dayEndMinute, 0, Infinity, true)))
     )
       schedule(next, false);
   }

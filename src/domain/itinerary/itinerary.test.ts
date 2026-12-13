@@ -54,7 +54,7 @@ const lello = (over: Partial<PlaceCandidate> = {}) =>
 const serralves = (over: Partial<PlaceCandidate> = {}) =>
   place("serralves", 41.1596, -8.6596, over);
 
-// @covers US-E8-01 AC2 AC3 AC4 AC5 AC7
+// @covers US-E8-01 AC2 AC3 AC4 AC5 AC6 AC7
 describe("generateItinerary: day window", () => {
   it("starts the first stop of a day at dayStartMinute", () => {
     const result = generateItinerary(constraints(), [clerigos()]);
@@ -648,6 +648,35 @@ describe("opening hours (#75, AC6)", () => {
     const [stop] = visit("Mo-Su 08:00-10:00").days[0].stops;
     expect(stop.startMinute).toBe(NINE);
     expect(stop.visitTime).toBe("09:00");
+  });
+
+  it("waits for the place that opens first, not for the one that ranks best", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({ isWishlist: true, openingHours: "Mo-Su 17:00-20:00" }),
+      lello({ openingHours: "Mo-Su 15:00-16:30" }),
+    ]);
+
+    expect(ids(plan.days[0].stops)).toEqual(["lello", "clerigos"]);
+    expect(plan.days[0].stops[0].visitTime).toBe("15:00");
+    expect(plan.excludedPlaces).toEqual([]);
+  });
+
+  it("does not wait in the morning for a sight that opens after lunch time, so lunch keeps its place", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({ openingHours: "Mo-Su 13:00-18:00" }),
+      place("far-restaurant", 41.1728, -8.6146, {
+        category: "RESTAURANT",
+        visitDurationMinutes: 60,
+      }),
+    ]);
+
+    const [first, second] = plan.days[0].stops;
+    expect(first).toMatchObject({
+      isLunch: true,
+      visitTime: "12:00",
+    });
+    expect(second.place.id).toBe("clerigos");
+    expect(second.startMinute).toBeGreaterThanOrEqual(13 * 60);
   });
 
   it("reads the hours of the weekday of each day", () => {
