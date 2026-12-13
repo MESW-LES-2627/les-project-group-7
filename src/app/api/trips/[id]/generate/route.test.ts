@@ -63,6 +63,7 @@ beforeEach(() => {
   });
 });
 
+// @covers US-E8-01 AC9 AC10 AC11 AC12
 describe("POST /api/trips/[id]/generate", () => {
   it("answers 401 without a login and generates nothing", async () => {
     requireUser.mockResolvedValue({

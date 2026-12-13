@@ -90,6 +90,7 @@ beforeEach(() => {
   listStops.mockResolvedValue([{ id: "s1" }]);
 });
 
+// @covers US-E8-01 AC1 AC9 AC12
 describe("generateAndSaveItinerary", () => {
   it("replaces the stops with the planned ones and saves the settings, in this order", async () => {
     const { tx, db } = makeTx({ stopCount: 0 });

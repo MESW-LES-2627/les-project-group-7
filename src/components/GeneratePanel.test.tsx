@@ -44,6 +44,7 @@ async function open(user: ReturnType<typeof userEvent.setup>) {
 
 const generateButton = () => screen.getByRole("button", { name: "Generate" });
 
+// @covers US-E8-01 AC1 AC9 AC10 AC11
 describe("the Generate panel", () => {
   it("opens with the hours 09:00 and 22:00 and every type chosen (AC10)", async () => {
     const { user } = setup();

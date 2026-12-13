@@ -28,6 +28,7 @@ const request = {
   dayEnd: "20:00",
 };
 
+// @covers US-E8-01 AC1
 describe("runGenerator", () => {
   it("starts the day at the start hour and gives each stop the time its visit starts", () => {
     const days = runGenerator(request, [place("a"), place("b")]);

@@ -19,6 +19,7 @@ function answer(status: number, body: unknown) {
 
 afterEach(() => vi.unstubAllGlobals());
 
+// @covers US-E8-01 AC9 AC11
 describe("requestGeneration", () => {
   it("posts the input and the confirmation to the generate route of the trip", async () => {
     const fetchMock = answer(200, {

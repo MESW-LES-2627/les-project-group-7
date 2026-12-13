@@ -5,7 +5,7 @@ lines of the test files. Do not edit it by hand. `npm run lint:docs` (it runs in
 is out of date, or when an MVP criterion has no test and is not marked as manual in
 `scripts/acceptance-table.ts`.
 
-**115 of 141** MVP criteria have an automated test, 12 are checked by hand and 14 are not built yet.
+**121 of 143** MVP criteria have an automated test, 12 are checked by hand and 10 are not built yet.
 
 ## US-A1-01 Register
 
@@ -246,18 +246,20 @@ is out of date, or when an MVP criterion has no test and is not marked as manual
 
 | AC | Criterion | Tests |
 | --- | --- | --- |
-| AC1 | Given a trip, when I press "Generate itinerary", then I give a budget level, hour limits and types of place, each day gets stops chosen from the top-rated places of those types, and every stop has a visit time. | Not built yet |
+| AC1 | Given a trip, when I press "Generate itinerary", then I give a budget level, hour limits and types of place, each day gets stops chosen from the top-rated places of those types, and every stop has a visit time. | [components/GeneratePanel.test.tsx](../src/components/GeneratePanel.test.tsx), [lib/generate-itinerary.test.ts](../src/lib/generate-itinerary.test.ts), [lib/run-generator.test.ts](../src/lib/run-generator.test.ts) |
 | AC2 | Given places are chosen, when a day is built, then its stops are grouped by distance and a lunch place is near the morning stop, at lunch time. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
 | AC3 | Given the trip has wishlist places in the city, when I generate, then all of them are included. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
 | AC4 | Given the budget level I gave, when I generate, then the average price of the stops is at or near the level, and the plan shows the average (a warning if above). | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
 | AC5 | Given the city has too few cheap places, when I generate, then the days are still filled with the closest fit. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
-| AC6 | Given a place with known opening hours, when I generate, then it is never given a visit time at which it is closed. A place with unknown hours can be given any time. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
+| AC6 | Given a place with known opening hours, when I generate, then it is never given a visit time at which it is closed, and its visit starts at least 1 hour before it closes. A place with unknown hours, or with hours the check cannot read, can be given any time. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
 | AC7 | Given the hour limits I gave, when I generate, then every stop, with its visit and the walk to it, falls inside them. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
-| AC8 | Given a generated itinerary, when I edit it, then it behaves like a manual one. | Not built yet |
-| AC9 | Given a trip already has stops, when I generate again, then I am asked before they are replaced. | Not built yet |
-| AC10 | Given the Generate panel, when I open it, then the hour limits are filled in with 09:00 and 20:00 and all the types are chosen, and I can change them. The budget level has no default: while it is not chosen I cannot generate. | Not built yet |
-| AC11 | Given hour limits that are not valid (the start is not before the end, or not a time of the day) or no type chosen, when I generate, then I see an error and nothing is generated. | Not built yet |
-| AC12 | Given a generation, when it is done, then the itinerary is `GENERATED` and keeps the budget level and the hour limits as its settings. The types are not saved. | Not built yet |
+| AC8 | Given a generated itinerary, when I edit it, then it behaves like a manual one. | [components/ItineraryEditor.test.tsx](../src/components/ItineraryEditor.test.tsx) |
+| AC9 | Given a trip already has stops, when I generate again, then I am asked before they are replaced. | [app/api/trips/[id]/generate/route.test.ts](../src/app/api/trips/[id]/generate/route.test.ts), [components/GeneratePanel.test.tsx](../src/components/GeneratePanel.test.tsx), [components/ItineraryEditor.test.tsx](../src/components/ItineraryEditor.test.tsx), [lib/generate-itinerary.test.ts](../src/lib/generate-itinerary.test.ts), [lib/request-generation.test.ts](../src/lib/request-generation.test.ts) |
+| AC10 | Given the Generate panel, when I open it, then the hour limits are filled in with 09:00 and 22:00 and all the types are chosen, and I can change them. The budget level has no default: while it is not chosen I cannot generate. | [app/api/trips/[id]/generate/route.test.ts](../src/app/api/trips/[id]/generate/route.test.ts), [components/GeneratePanel.test.tsx](../src/components/GeneratePanel.test.tsx), [domain/itinerary/generation-input.test.ts](../src/domain/itinerary/generation-input.test.ts) |
+| AC11 | Given hour limits that are not valid (the start is not before the end, or not a time of the day) or no type chosen, when I generate, then I see an error and nothing is generated. | [app/api/trips/[id]/generate/route.test.ts](../src/app/api/trips/[id]/generate/route.test.ts), [components/GeneratePanel.test.tsx](../src/components/GeneratePanel.test.tsx), [domain/itinerary/generation-input.test.ts](../src/domain/itinerary/generation-input.test.ts), [lib/request-generation.test.ts](../src/lib/request-generation.test.ts) |
+| AC12 | Given a generation, when it is done, then the itinerary is `GENERATED` and keeps the budget level and the hour limits as its settings. The types are not saved. | [app/api/trips/[id]/generate/route.test.ts](../src/app/api/trips/[id]/generate/route.test.ts), [lib/generate-itinerary.test.ts](../src/lib/generate-itinerary.test.ts), [lib/generation-settings.test.ts](../src/lib/generation-settings.test.ts) |
+| AC13 | Given restaurants are among the places, when a day is built, then a restaurant is only a lunch or a dinner, one of each at most per day, and never an extra stop between sights. | Not built yet |
+| AC14 | Given a bar is among the places, when a day is built, then it starts no earlier than 17:00. | Not built yet |
 
 ## US-P1-01 Use the app on any browser and phone
 

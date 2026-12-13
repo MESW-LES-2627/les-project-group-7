@@ -1651,6 +1651,7 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
   });
 });
 
+// @covers US-E8-01 AC8 AC9
 describe("ItineraryEditor: Generate itinerary (#76)", () => {
   const generatedStops = [
     stop("X", "d1", 1, "09:00"),
