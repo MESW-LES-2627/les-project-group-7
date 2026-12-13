@@ -267,15 +267,17 @@ What the repository needs (a repository admin sets these, without the values in 
 
 ### Branch rules
 
-Three rulesets in [.github/rulesets](../.github/rulesets): `dev.json`, `main.json` and `main-checks.json`.
+Four rulesets in [.github/rulesets](../.github/rulesets): `dev.json`, `dev-protect.json`, `main.json` and `main-checks.json`.
 
 - `dev` and `main` need a pull request with 1 approving review. A new push removes the approval.
-- Both jobs above must pass on `dev` and on `main`. On `main` this is in its own ruleset, `main-checks.json`, with no bypass for anyone: a red CI never reaches production.
-- Force pushes and deleting the branch are blocked.
+- Both jobs above must pass on `dev` and on `main`.
+- Force pushes and deleting the branch are blocked on both, for everyone. This is in its own ruleset on each branch (`dev-protect.json`, and `main-checks.json` with the checks), because a bypass skips every rule of its ruleset.
 
-The Maintain role, which only the Product Owner holds, can skip the approval: always on `dev`, only through a pull request on `main`. It cannot skip the checks on `main`. On `dev` it skips all of it, so a direct push is possible there. See the [Definition of Done](definition-of-done.md).
+The Maintain role, which only the Product Owner holds, can skip the approval, and on `dev` also the checks, so a direct push of planning or docs is possible there: always on `dev`, only through a pull request on `main`. It cannot skip the checks on `main`. See the [Definition of Done](definition-of-done.md).
 
-A repository admin imports them: Settings, Rules, Rulesets, New ruleset, Import a ruleset, then pick one file. Repeat for each file. After the import, open `dev` and `main` and check that the bypass list shows the Maintain role. The files use `actor_id: 2` for Maintain, taken from the GitHub Terraform provider docs, not from GitHub's own REST docs. If the role shown is a different one, pick Maintain in the list.
+If the checks cannot run before a release (GitHub Actions blocked, or a broken service), an admin disables `main-checks.json` for the merge and turns it on again after.
+
+A repository admin imports them: Settings, Rules, Rulesets, New ruleset, Import a ruleset, then pick one file. Repeat for each file. The files use `actor_id: 2` for Maintain, taken from the GitHub Terraform provider docs, not from GitHub's own REST docs. After the import, check it: `gh api repos/MESW-LES-2627/les-project-group-7/rulesets/<id> --jq .bypass_actors` for `dev` and `main`, or open each one and read the bypass list. It must show the Maintain role. If it is a different one, pick Maintain in the list.
 
 Until an admin imports them, nothing blocks a merge or a push to these branches.
 
