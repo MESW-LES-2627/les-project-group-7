@@ -1,19 +1,16 @@
 import { generateItinerary } from "@/domain/itinerary/itinerary";
 import { isBudgetLevel } from "@/domain/itinerary/itinerary-settings";
 import {
-  type GenerationCandidate,
   type PlanGenerator,
   type PlannedDay,
 } from "@/domain/itinerary/generation-plan";
-import { ratingScore } from "@/domain/reviews/rating";
 
 /**
  * The generator of the itinerary as the generation uses it (US-E8-01, #76).
  *
- * This is the only place that knows the shape of the generator of `domain/itinerary/itinerary.ts`.
- * TEMPORARY: it uses the generator that is in `dev` now. When the generator rules (#74, PR #211) and the
- * visit times (#75) are merged, only the body of `runGenerator` changes: the wishlist and the budget
- * come from the new rules and the visit time comes from the plan.
+ * This is the only place that knows the shape of the generator of `domain/itinerary/itinerary.ts`
+ * (rules of #74). It does not read opening hours yet: that comes with #75, and only this function
+ * changes then.
  */
 
 function toTime(minutes: number): string {
@@ -27,46 +24,34 @@ function minutesOf(time: string): number {
 }
 
 export const runGenerator: PlanGenerator = (request, candidates) => {
-  const startMinute = minutesOf(request.dayStart);
-  const hours = Math.max(0, (minutesOf(request.dayEnd) - startMinute) / 60);
-
-  // The wishlist first, then the best weighted rating, so the day starts with what matters most
-  const ordered: GenerationCandidate[] = [...candidates].sort(
-    (a, b) =>
-      Number(b.isWishlist) - Number(a.isWishlist) ||
-      (ratingScore(b.averageRating, b.reviewCount) ?? 0) -
-        (ratingScore(a.averageRating, a.reviewCount) ?? 0) ||
-      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-  );
-
   const plan = generateItinerary(
     {
       numberOfDays: request.numberOfDays,
-      maxHoursPerDay: hours,
-      dailyBudgetLevel: isBudgetLevel(request.budgetLevel)
+      // The budget level is required and was checked before (AC10); `€€€` would not limit the plan
+      budgetLevel: isBudgetLevel(request.budgetLevel)
         ? request.budgetLevel
-        : null,
+        : "€€€",
+      dayStartMinute: minutesOf(request.dayStart),
+      dayEndMinute: minutesOf(request.dayEnd),
     },
-    ordered.map((place) => ({
+    candidates.map((place) => ({
       id: place.id,
       name: place.name,
       latitude: place.latitude,
       longitude: place.longitude,
+      category: place.category,
       priceLevel: place.priceLevel,
       averageRating: place.averageRating,
+      reviewCount: place.reviewCount,
+      isWishlist: place.isWishlist,
     }))
   );
 
-  return plan.days.map((day): PlannedDay => {
-    let minute = startMinute;
-    return {
-      dayNumber: day.dayNumber,
-      stops: day.stops.map((stop) => {
-        minute += stop.walkingMinutesFromPrevious;
-        const visitTime = toTime(minute);
-        minute += stop.visitDurationMinutes;
-        return { placeId: stop.place.id, visitTime };
-      }),
-    };
-  });
+  return plan.days.map((day): PlannedDay => ({
+    dayNumber: day.dayNumber,
+    stops: day.stops.map((stop) => ({
+      placeId: stop.place.id,
+      visitTime: toTime(stop.startMinute),
+    })),
+  }));
 };

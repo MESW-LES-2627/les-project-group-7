@@ -51,6 +51,22 @@ describe("runGenerator", () => {
     expect(days[0].stops[1].placeId).toBe("many-reviews");
   });
 
+  it("gives the visit times of the plan: one lunch between 12:00 and 14:30, after the sights of the morning", () => {
+    const days = runGenerator(request, [
+      place("m1", { category: "MUSEUM" }),
+      place("m2", { category: "MONUMENT" }),
+      place("m3", { category: "PARK" }),
+      place("food", { category: "RESTAURANT" }),
+      place("m4", { category: "MUSEUM" }),
+    ]);
+
+    const stops = days[0].stops;
+    const lunch = stops.find((stop) => stop.placeId === "food");
+    const time = lunch?.visitTime ?? "";
+    expect(time >= "12:00" && time <= "14:30").toBe(true);
+    expect(stops.filter((stop) => stop.placeId === "food")).toHaveLength(1);
+  });
+
   it("plans no stop after the end of the day", () => {
     const days = runGenerator(
       { ...request, dayStart: "09:00", dayEnd: "10:00" },
