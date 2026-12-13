@@ -250,17 +250,19 @@ Status: run on dev on 5 Nov 2026. Not run on prod yet.
 
 | Job | Steps |
 |---|---|
-| Lint, Types, Tests & Build | `format:check`, `tsc --noEmit`, `lint`, `knip`, `test:coverage`, `build`, then the SonarCloud scan |
+| Lint, Types, Tests & Build | `format:check`, `tsc --noEmit`, `lint`, `knip`, `test:coverage`, `build` |
 | Integration Tests (PostgreSQL) | a temporary `postgres:16-alpine` service, `prisma migrate deploy`, `seed`, `test:integration` |
+
+`test:coverage` fails when coverage drops below the thresholds in `vitest.config.ts`. Raise them when
+coverage goes up.
+Each run also writes the coverage totals in its job summary and uploads the `coverage/` report (open
+`index.html`) as an artifact for 14 days.
 
 `deploy.yml` deploys after the merge; `ci.yml` only checks, it never deploys and uses no Vercel or
 database secret.
 
 What the repository needs (a repository admin sets these, without the values in this file):
 
-- **Secret `SONAR_TOKEN`**: a token of the SonarCloud project `MESW-LES-2627_les-project-group-7`
-  (organisation `mesw-les-2627`, see [sonar-project.properties](../sonar-project.properties)).
-  Without it the scan step is skipped and SonarCloud reports nothing.
 - **Required checks**: a ruleset or branch protection on `dev` and `main` that requires the two
   jobs above. Without it a pull request can be merged with a red CI.
 
@@ -268,8 +270,7 @@ What the repository needs (a repository admin sets these, without the values in 
 
 `bash scripts/ci-local.sh` runs the same steps as `ci.yml`: format, types, lint, knip, tests with
 coverage and build, then the integration tests against a PostgreSQL in a temporary Docker container
-(a free port, removed at the end). Use `static` or `integration` to run one job. SonarCloud is the
-only step that does not run, because it needs the `SONAR_TOKEN` secret. It takes about 2 minutes.
+(a free port, removed at the end). Use `static` or `integration` to run one job. It takes about 2 minutes.
 
 ### If GitHub's runners are unavailable
 

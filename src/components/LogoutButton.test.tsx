@@ -17,6 +17,7 @@ afterEach(() => {
   refresh.mockReset();
 });
 
+// @covers US-A1-02 AC3
 describe("LogoutButton (#187)", () => {
   it("says it is logging out and cannot be pressed again while the request runs (AC1)", async () => {
     let answer: (value: { ok: boolean }) => void = () => {};

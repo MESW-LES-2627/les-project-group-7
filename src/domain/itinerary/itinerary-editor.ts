@@ -139,6 +139,7 @@ export interface AddablePlace {
   address?: string | null;
   category?: string | null;
   priceLevel?: string | null;
+  osmCharge?: string | null;
 }
 
 export interface AddStopBody {
@@ -152,6 +153,7 @@ export interface AddStopBody {
     address?: string;
     category?: string;
     priceLevel?: string;
+    osmCharge?: string;
   };
 }
 
@@ -174,6 +176,7 @@ export function addStopBody(
       ...(place.address ? { address: place.address } : {}),
       ...(place.category ? { category: place.category } : {}),
       ...(place.priceLevel ? { priceLevel: place.priceLevel } : {}),
+      ...(place.osmCharge ? { osmCharge: place.osmCharge } : {}),
     };
   }
 

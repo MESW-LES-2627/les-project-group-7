@@ -44,6 +44,8 @@ function call(body: unknown, id = "r1") {
   );
 }
 
+// @covers US-C2-01 AC1 AC2 AC5
+// @covers US-A1-02 AC5
 describe("PATCH /api/reviews/[id]", () => {
   beforeEach(() => {
     vi.resetAllMocks();

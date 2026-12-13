@@ -6,6 +6,7 @@ import {
   mapOsmCategory,
   mapOsmPriceLevel,
   formatOsmAddress,
+  osmChargeFromTags,
   formatOsmId,
   discoveredPlaceId,
   getQuantizedKey,
@@ -30,6 +31,7 @@ export interface CachedPoi {
   latitude: number;
   longitude: number;
   priceLevel: PriceLevel | null;
+  osmCharge: string | null;
 }
 
 // ── In-Memory LRU Cache with TTL ─────────────────────────────────────────────
@@ -185,6 +187,7 @@ export async function GET(request: Request) {
             latitude: element.lat,
             longitude: element.lon,
             priceLevel: mapOsmPriceLevel(tags),
+            osmCharge: osmChargeFromTags(tags),
           });
         }
 
@@ -268,6 +271,7 @@ export async function GET(request: Request) {
         latitude: poi.latitude,
         longitude: poi.longitude,
         priceLevel: poi.priceLevel,
+        osmCharge: poi.osmCharge ?? null,
         averageRating: dbMatch ? dbMatch.averageRating : null,
         reviewCount: dbMatch ? dbMatch.reviewCount : 0,
         isDiscovered: !dbMatch,

@@ -10,6 +10,7 @@ const post = {
   loggedIn: true,
 };
 
+// @covers US-A1-02 AC4
 describe("decideAccess", () => {
   it("lets a logged-in user write from the site's own pages", () => {
     expect(decideAccess(post)).toEqual({ ok: true });

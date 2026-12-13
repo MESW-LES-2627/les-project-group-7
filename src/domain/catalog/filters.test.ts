@@ -49,6 +49,8 @@ function ids(filters: Partial<PlaceFilters>) {
   );
 }
 
+// @covers US-B3-02 AC1 AC2 AC3 AC4 AC5
+// @covers US-B6-01 AC1 AC2 AC3
 describe("filterPlaces", () => {
   it("lists every place when no filter is set", () => {
     expect(ids({})).toEqual(["cheap", "dear", "museum", "new"]);

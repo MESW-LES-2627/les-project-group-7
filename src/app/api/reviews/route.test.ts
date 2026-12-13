@@ -49,6 +49,7 @@ function call(body: unknown) {
   );
 }
 
+// @covers US-C1-01 AC1 AC2 AC3 AC4 AC5
 describe("POST /api/reviews", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -205,6 +206,15 @@ describe("POST /api/reviews", () => {
       placeCreateMany.mockClear();
       await review({ ...mapPlace, priceLevel: "€€" }, "osm-node-78");
       expect(savedPlace().osmPriceLevel).toBeNull();
+    });
+
+    it("is saved with the charge tag of the map, or without one (US-S11-01)", async () => {
+      await review({ ...mapPlace, osmCharge: "6 EUR" });
+      expect(savedPlace().osmCharge).toBe("6 EUR");
+
+      placeCreateMany.mockClear();
+      await review(mapPlace, "osm-node-79");
+      expect(savedPlace().osmCharge).toBeNull();
     });
 
     it("is saved in the city it is in, not in Porto", async () => {

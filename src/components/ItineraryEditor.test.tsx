@@ -209,6 +209,7 @@ it("recalculates walking times after a reorder saves", async () => {
   ).toBeNull();
 });
 
+// @covers US-E6-02 AC1 AC2 AC3 AC6
 describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
   const limitsCard = () =>
     within(screen.getByRole("region", { name: "Limits" }));

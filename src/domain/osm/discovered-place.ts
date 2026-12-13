@@ -1,6 +1,10 @@
 import { PlaceCategory } from "@prisma/client";
 import { isPriceLevel, type PriceLevel } from "../reviews/rating";
-import { isInsideArea, osmIdFromDiscoveredPlaceId } from "./osm";
+import {
+  cleanOsmCharge,
+  isInsideArea,
+  osmIdFromDiscoveredPlaceId,
+} from "./osm";
 import type { CityArea } from "./osm";
 
 /**
@@ -25,6 +29,8 @@ export interface DiscoveredPlace {
   latitude: number;
   longitude: number;
   priceLevel: PriceLevel | null;
+  /** The text of the OpenStreetMap `charge` tag, if the map gave one (US-S11-01, #202). */
+  osmCharge: string | null;
 }
 
 export type DiscoveredPlaceResult =
@@ -53,7 +59,7 @@ function isCoordinate(value: unknown, limit: number): value is number {
  *
  * @param placeId the id the map gave it, like `osm-node-123`
  * @param raw the place as the browser sends it: `name`, `latitude`, `longitude` and, if known,
- * `address`, `category` and `priceLevel`
+ * `address`, `category`, `priceLevel` and `osmCharge`
  * @param area the area of the city the place must be in (the trip's city, or for a review the city
  * whose area holds the place), or `null` if there is none
  */
@@ -129,6 +135,7 @@ export function parseDiscoveredPlace(
       latitude,
       longitude,
       priceLevel: isPriceLevel(place.priceLevel) ? place.priceLevel : null,
+      osmCharge: cleanOsmCharge(place.osmCharge),
     },
   };
 }

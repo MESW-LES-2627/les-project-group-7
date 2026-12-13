@@ -50,6 +50,7 @@ const lello = (over: Partial<PlaceCandidate> = {}) =>
 const serralves = (over: Partial<PlaceCandidate> = {}) =>
   place("serralves", 41.1596, -8.6596, over);
 
+// @covers US-E8-01 AC2 AC3 AC4 AC5 AC7
 describe("generateItinerary: day window", () => {
   it("starts the first stop of a day at dayStartMinute", () => {
     const result = generateItinerary(constraints(), [clerigos()]);
