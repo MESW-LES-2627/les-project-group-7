@@ -179,7 +179,7 @@ Terms are defined in the [glossary](GLOSSARY.md).
 | `<<post-MVP>>`                    | Designed, not in the MVP                                                                             |
 | `<<become>>` (dashed arrow)       | The same thing at a later time: a DiscoveredPlace is saved as a Place                                |
 
-The attributes, multiplicities and rules of each class are in the diagram and its notes. The table only says what each class stands for.
+The attributes, multiplicities and rules of each class are in the diagram and its notes, so the table only says what each class stands for.
 
 | Class                           | Aggregate           | What it stands for                                                                                  |
 | ------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------- |
@@ -266,7 +266,7 @@ The system is the box "DeTourist": the Web App, the Backend, the scripts and the
 
 | Component            | Responsibility                                                                                                                                                               | Depends on                                                              |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Web App (built)      | Browser UI for users and admins, including the map and the place page. Most of it calls the REST API. The server-rendered pages (the home page and the place page) do not: they read the places and the trips from the database through Prisma | Backend REST API, Database (server-rendered pages, Prisma), Map tiles (external) |
+| Web App (built)      | Browser UI for users and admins, including the map and the place page. Most of it calls the REST API. The server-rendered pages (the home page and the place page) do not, because they read the places and the trips from the database through Prisma | Backend REST API, Database (server-rendered pages, Prisma), Map tiles (external) |
 | Identity (built)     | Users, authentication (Better Auth, see ADR-009), roles                                                                                                                                                 | Database                                                                |
 | Place Catalog (built) | The whole Place aggregate: places, the city buttons, import, opening hours, the visited marker and the list of visited places, rating recalculation, the top-rated list, the best places near a point, the ticket price of a place (the `charge` tag of OpenStreetMap, kept as text), and saving the places found on the map (ADR-011). Live discovery of places and search outside the catalog are built but outside the committed MVP. Suggestions and moderation are post-MVP | Database, Places data source (external), Geocoding service (external) |
 | Reviews (built) | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011) | Place Catalog |
@@ -550,7 +550,7 @@ place, apply the rules, write the three values", exists in these places:
 | The migration of #37 (`prisma/migrations/..._unique_review_per_user_and_place`) | The average and the count again, in SQL, once                                                   |
 
 Marking the place as visited (the other policy of the Review aggregate, see the EventStorming) is written inline
-in the same handler. The decision of this scenario was built in Iteration 2 (see the status of [ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place)): the post, edit and delete handlers and the seed now call the same two functions.
+in the same handler. The decision of this scenario was built in Iteration 2 (see the status of [ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place)), so the post, edit and delete handlers and the seed now call the same two functions.
 
 #### Coupling and cohesion analysis
 
