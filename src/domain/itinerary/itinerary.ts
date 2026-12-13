@@ -18,8 +18,11 @@
  *   caller (#76), which passes only the best places; here the distance decides and the rating breaks ties.
  * - Opening hours (#75, AC6): a visit starts only when the place is open and stays open for the next
  *   hour. Unknown hours, or hours `openingStatus` cannot read, never block a visit. Each pick takes the
- *   places that can start now; only when none can, the day waits for the place that opens first
- *   (tried every `WAIT_STEP_MINUTES`). In the morning it waits only for a start by `LUNCH_START`.
+ *   places that can start now; only when none can, the day waits (tried every quarter of the hour). It
+ *   waits for the place that opens first, but for a wishlist place first unless another place fits wholly
+ *   before it opens, so the day is not left empty and AC3 holds. Lunch is chosen the same way. In the
+ *   morning it waits only for a start by `LUNCH_START`. A restaurant that is not on the wishlist can fill
+ *   the afternoon while every sight is closed; once a sight opens it goes first.
  * - Deterministic: the same places give the same plan, whatever the order of the input.
  *
  * Times are minutes after midnight; each stop also has its `visitTime` as "HH:mm".
@@ -273,7 +276,10 @@ export function generateItinerary(
           startMinute <= lastStart &&
           !isOpen(place, date, startMinute)
         )
-          startMinute += WAIT_STEP_MINUTES;
+          // The next quarter of the hour, so an opening on the hour or on a quarter is not stepped over
+          startMinute =
+            (Math.floor(startMinute / WAIT_STEP_MINUTES) + 1) *
+            WAIT_STEP_MINUTES;
         if (startMinute > lastStart || !isOpen(place, date, startMinute))
           continue;
 
@@ -296,10 +302,26 @@ export function generateItinerary(
         undefined
       );
 
-    /** After a wait: the place that opens first, so a place that ranks better cannot make a sooner one close (AC6). */
-    const soonest = (list: Option[]): Option | undefined => {
+    const earliest = (list: Option[]): Option | undefined => {
       const first = Math.min(...list.map((o) => o.startMinute));
       return best(list.filter((o) => o.startMinute === first));
+    };
+
+    /**
+     * After a wait, which place goes first (AC6, AC3). With no wishlist place waiting, the one that opens
+     * first, so a place that ranks better cannot make a sooner one close. With one waiting, that wishlist
+     * place, unless another place fits wholly before it opens: then the day is not left empty meanwhile.
+     */
+    const soonest = (list: Option[]): Option | undefined => {
+      const wishlist = list.filter((o) => o.place.isWishlist);
+      if (wishlist.length === 0) return earliest(list);
+      const target = earliest(wishlist) as Option;
+      const before = list.filter(
+        (o) =>
+          !o.place.isWishlist &&
+          o.startMinute + o.duration <= target.startMinute
+      );
+      return before.length > 0 ? earliest(before) : target;
     };
 
     const schedule = (o: Option, isLunch: boolean) => {
@@ -349,7 +371,7 @@ export function generateItinerary(
       schedule(next, false);
 
     // Lunch: the best restaurant that can start inside the window. If none fits, the day has no lunch.
-    const lunch = best(
+    const lunch = soonest(
       options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END, true)
     );
     if (lunch) schedule(lunch, true);

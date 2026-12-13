@@ -54,7 +54,7 @@ const lello = (over: Partial<PlaceCandidate> = {}) =>
 const serralves = (over: Partial<PlaceCandidate> = {}) =>
   place("serralves", 41.1596, -8.6596, over);
 
-// @covers US-E8-01 AC2 AC3 AC4 AC5 AC6 AC7
+// @covers US-E8-01 AC2 AC3 AC4 AC5 AC7
 describe("generateItinerary: day window", () => {
   it("starts the first stop of a day at dayStartMinute", () => {
     const result = generateItinerary(constraints(), [clerigos()]);
@@ -113,7 +113,7 @@ describe("generateItinerary: day window", () => {
     expect(result.days[0].stops[0].visitDurationMinutes).toBe(90);
   });
 
-  it("returns empty days for no days or no places, and never throws", () => {
+  it("returns empty days for no days or no places", () => {
     expect(
       generateItinerary(constraints({ dayDates: days(0) }), [clerigos()])
     ).toMatchObject({
@@ -577,6 +577,7 @@ describe("generateItinerary: weighted rating (ADR-008, review of PR #211)", () =
   });
 });
 
+// @covers US-E8-01 AC6
 describe("opening hours (#75, AC6)", () => {
   const MONDAY = days(1);
   const visit = (openingHours: string, dayStartMinute = NINE) =>
@@ -711,6 +712,61 @@ describe("opening hours (#75, AC6)", () => {
         clerigos(),
       ])
     ).toThrow(/invalid date/);
+  });
+
+  it("keeps a wishlist place that opens late: a sight that would use up its time does not go first (AC3)", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({
+        id: "museum",
+        name: "museum",
+        isWishlist: true,
+        visitDurationMinutes: 120,
+        openingHours: "Mo-Su 18:00-20:00",
+      }),
+      lello({
+        visitDurationMinutes: 90,
+        openingHours: "Mo-Su 17:30-20:00",
+      }),
+    ]);
+
+    expect(ids(plan.days[0].stops)).toEqual(["museum"]);
+    expect(plan.excludedPlaces.map((p) => p.id)).toEqual(["lello"]);
+  });
+
+  it("gives lunch to a restaurant that is open at 12:00 before a better ranked one that opens at 14:00", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({
+        id: "late",
+        name: "late",
+        category: "RESTAURANT",
+        averageRating: 5,
+        openingHours: "Mo-Su 14:00-23:00",
+      }),
+      lello({
+        id: "plain",
+        name: "plain",
+        category: "RESTAURANT",
+        averageRating: 3,
+      }),
+    ]);
+
+    const lunch = plan.days[0].stops.find((stop) => stop.isLunch);
+    expect(lunch?.place.id).toBe("plain");
+    expect(lunch?.visitTime).toBe("12:00");
+  });
+
+  it("tries the full quarter hours, so a place open for exactly one hour is found", () => {
+    const plan = generateItinerary(
+      constraints({ dayStartMinute: 9 * 60 + 7, dayDates: MONDAY }),
+      [
+        clerigos({
+          openingHours: "Mo-Su 10:00-11:00",
+          visitDurationMinutes: 30,
+        }),
+      ]
+    );
+
+    expect(plan.days[0].stops[0]?.visitTime).toBe("10:00");
   });
 
   it("reads the hours of the weekday of each day", () => {
