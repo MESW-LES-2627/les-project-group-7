@@ -1030,8 +1030,8 @@ because a hot reload creates the module again but not `global`.
 Three pages show a map: the home page, the trip planner and the page of a place. The map is Leaflet (467 lines in
 `MapComponent.tsx`, plus the library), and Leaflet reads `window` as soon as it is imported. Next.js renders the pages
 on the server first, where `window` does not exist, so a page that imported the map directly would fail to render.
-The library is also large, and a page without a map should not load it. The pages need a map that they can use like any other component, without
-knowing that it exists only in the browser and arrives late, and the first paint must not jump when it arrives.
+The library is also large, and a page without a map should not load it. The pages need a map that they can use like any other
+component, without knowing that it exists only in the browser and arrives late, and the first paint must not jump when it arrives.
 
 #### The pattern: selection and implementation
 
@@ -1061,7 +1061,7 @@ clients do not change when the real map changes, and they do not handle the load
 - _Costs and limits:_ the mechanism is `next/dynamic`, so the loading itself is done by the framework. What belongs to the
   project is the surrogate with the same interface, the placeholder and the box that gives both the same height. The proxy is
   not fully transparent, because the props are declared twice (`MapWrapperProps` and the parameter list of `MapComponent`),
-  so a new prop has to be added to both, and the compiler only finds a missing one on the way through. The first view of
+  so a new prop has to be added to both, and nothing warns when it is missing from `MapWrapper`. The first view of
   a page shows the placeholder until the map code has arrived.
 - _Alternative: import the map directly and guard it_ with `typeof window !== "undefined"` or an effect that sets a
   flag after mounting. It works, but every client repeats the guard and the placeholder, and the library is still
@@ -1135,7 +1135,7 @@ and the popup stay with each marker.
 | --- | --- | --- |
 | Flyweight factory | [`getCategoryIcon(category)`](../src/components/map-pins.ts) with `ICON_CACHE` | Looks the type up in a `Map`. Builds the icon the first time and returns the same object afterwards. An unknown type gets the colour of `OTHER`. |
 | Flyweight | The `L.DivIcon` of a type | Intrinsic state: the colour and the SVG. It is shared by every pin of that type. |
-| Context (extrinsic state) | The `Marker` of each place in [`MapComponent`](../src/components/MapComponent.tsx) (line 229) and [`PlaceMapInner`](../src/components/PlaceMapInner.tsx) | Holds the position and the popup of its place and asks the factory for the icon: `icon={getCategoryIcon(place.category)}`. |
+| Context (extrinsic state) | The `Marker` of each place in [`MapComponent`](../src/components/MapComponent.tsx) and [`PlaceMapInner`](../src/components/PlaceMapInner.tsx) | Holds the position and the popup of its place and asks the factory for the icon: `icon={getCategoryIcon(place.category)}`. |
 | Second factory | [`MapClusterMarker`](../src/components/MapClusterMarker.tsx) with `CLUSTER_ICON_CACHE` | The same idea for the numbered badge of a cluster, keyed by the count. |
 
 **Illustration:**
