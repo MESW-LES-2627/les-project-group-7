@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
 import ReviewModal, { type ReviewItem } from "./ReviewModal";
 import type { PlaceItem } from "./PlaceExplorer";
+import { formatPriceLevel } from "@/domain/reviews/rating";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -170,7 +171,9 @@ describe("ReviewModal: the form that writes a review", () => {
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "4 ★" }));
-    await user.click(screen.getByRole("button", { name: /^€\s?€$/ }));
+    await user.click(
+      screen.getByRole("button", { name: formatPriceLevel("€€") })
+    );
     await user.type(screen.getByRole("textbox"), "  Great place  ");
     await user.click(screen.getByRole("button", { name: /submit review/i }));
 
