@@ -11,6 +11,13 @@ import { ChevronLeft, ChevronRight, Plus, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   CATEGORY_CONFIGS,
   getCategoryConfig,
 } from "@/domain/catalog/categories";
@@ -33,6 +40,9 @@ interface NearbySuggestionsProps {
 
 /** Places on each page of the panel: near a city centre there can be hundreds within 1 km. */
 const PAGE_SIZE = 10;
+
+/** The value of "All types": the list cannot have an item with no value. */
+const ALL_TYPES = "all";
 
 /** The id of the type filter: the planner moves the focus here when the panel opens. */
 export const NEARBY_TYPE_FILTER_ID = "nearby-type";
@@ -74,24 +84,25 @@ export default function NearbySuggestions({
 
       <div className="space-y-1">
         <Label htmlFor={NEARBY_TYPE_FILTER_ID}>Type</Label>
-        <select
-          id={NEARBY_TYPE_FILTER_ID}
-          value={category ?? ""}
-          onChange={(event) => {
-            setCategory(
-              types.find((type) => type === event.target.value) ?? null
-            );
+        <Select
+          value={category ?? ALL_TYPES}
+          onValueChange={(value) => {
+            setCategory(types.find((type) => type === value) ?? null);
             setPage(1);
           }}
-          className="shadow-xs h-9 w-full rounded-xl border border-slate-200 bg-white px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-indigo-500 sm:w-56"
         >
-          <option value="">All types</option>
-          {types.map((type) => (
-            <option key={type} value={type}>
-              {getCategoryConfig(type).label}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id={NEARBY_TYPE_FILTER_ID} className="sm:w-56">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_TYPES}>All types</SelectItem>
+            {types.map((type) => (
+              <SelectItem key={type} value={type}>
+                {getCategoryConfig(type).label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Seen by everyone when there are places; with none, the message below says it already */}

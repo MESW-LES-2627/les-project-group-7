@@ -1,22 +1,21 @@
 import { NextResponse } from "next/server";
-import { PlaceCategory } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/guard";
-import { isPriceLevel } from "@/domain/reviews/rating";
 import { validateReviewInput } from "@/domain/reviews/review-validation";
 import {
   ALREADY_REVIEWED_MESSAGE,
   isRepeatedReviewError,
 } from "@/domain/reviews/one-review-rule";
 import { osmIdFromDiscoveredPlaceId, osmPriceLevelOf } from "@/domain/osm/osm";
+import { cityContaining, cityNamesText } from "@/domain/osm/city-areas";
+import {
+  parseDiscoveredPlace,
+  type DiscoveredPlace,
+} from "@/domain/osm/discovered-place";
 import { refreshPlaceStats, markPlaceVisited } from "@/lib/place-stats";
 
-/**
- * User-Defined Type Guard verifying if an unknown value is a valid Prisma PlaceCategory.
- */
-function isPlaceCategory(val: unknown): val is PlaceCategory {
-  return typeof val === "string" && val in PlaceCategory;
-}
+/** The answer to a review of a place found on the map outside the cities the app supports. */
+const OUTSIDE_CITIES_MESSAGE = `For now only places in ${cityNamesText()} can be reviewed`;
 
 /**
  * GET /api/reviews?placeId={id}
@@ -66,7 +65,10 @@ export async function GET(request: Request) {
  * the user of the session, never a `userId` from the body.
  * Creates a review, updates place average rating, and marks place visited.
  * Automatically enforces Domain Policy:
- * 1. Upserts place dynamically from OpenStreetMap if discovered on-the-fly.
+ * 1. A place found on the map that the catalog does not have yet is saved with the review, in the
+ *    city whose area holds it. A place outside Porto, Paris and Berlin is refused (400, `OTHER_CITY`),
+ *    and so is one without a name or a real position (400). The place is saved in the transaction of
+ *    the review, so a review that fails saves no place.
  * 2. Persists the user review with star rating and optional comments (409 if the user already
  *    reviewed the place: one review per user and place).
  * 3. Triggers Visit Policy: Automatically marks the place as visited by the author.
@@ -130,59 +132,38 @@ export async function POST(request: Request) {
         ? (body as { place?: Record<string, unknown> }).place
         : undefined;
 
-    if (!existingPlace && rawPlace) {
-      let city = await prisma.city.findFirst({
-        where: { name: { contains: "Porto", mode: "insensitive" } },
-      });
+    // A place found on the map that the catalog does not have yet: its data is checked and it goes to
+    // the city whose area holds it. It is saved later, inside the transaction of the review.
+    let discovered: { place: DiscoveredPlace; cityId: string } | null = null;
+    if (!existingPlace) {
+      const city =
+        typeof rawPlace?.latitude === "number" &&
+        typeof rawPlace?.longitude === "number"
+          ? cityContaining(rawPlace.latitude, rawPlace.longitude)
+          : null;
+      const parsed = parseDiscoveredPlace(
+        placeId,
+        rawPlace,
+        city?.area ?? null
+      );
 
-      if (!city) {
-        city = await prisma.city.create({
-          data: {
-            name: "Porto",
-            country: "Portugal",
-            latitude: 41.1496,
-            longitude: -8.6109,
-            timezone: "Europe/Lisbon",
-          },
-        });
+      if (!parsed.ok && parsed.reason === "NO_DATA") {
+        return NextResponse.json({ error: "Place not found" }, { status: 404 });
+      }
+      if (!parsed.ok && parsed.reason === "INVALID") {
+        return NextResponse.json(
+          { error: parsed.error, errors: { placeId: parsed.error } },
+          { status: 400 }
+        );
+      }
+      if (!parsed.ok || city === null) {
+        return NextResponse.json(
+          { error: OUTSIDE_CITIES_MESSAGE, reason: "OTHER_CITY" },
+          { status: 400 }
+        );
       }
 
-      const rawCategory = rawPlace.category;
-      const category: PlaceCategory = isPlaceCategory(rawCategory)
-        ? rawCategory
-        : PlaceCategory.OTHER;
-
-      existingPlace = await prisma.place.create({
-        data: {
-          id: placeId,
-          osmId: osmIdFromDiscoveredPlaceId(placeId) ?? undefined,
-          name:
-            typeof rawPlace.name === "string"
-              ? rawPlace.name
-              : "Discovered Place",
-          address:
-            typeof rawPlace.address === "string" ? rawPlace.address : "Porto",
-          category,
-          latitude:
-            typeof rawPlace.latitude === "number" ? rawPlace.latitude : 41.1496,
-          longitude:
-            typeof rawPlace.longitude === "number"
-              ? rawPlace.longitude
-              : -8.6109,
-          priceLevel: isPriceLevel(rawPlace.priceLevel)
-            ? rawPlace.priceLevel
-            : null,
-          osmPriceLevel: osmPriceLevelOf(
-            isPriceLevel(rawPlace.priceLevel) ? rawPlace.priceLevel : null
-          ),
-          cityId: city.id,
-          source: "LAZY_OSM",
-        },
-      });
-    }
-
-    if (!existingPlace) {
-      return NextResponse.json({ error: "Place not found" }, { status: 404 });
+      discovered = { place: parsed.value, cityId: city.cityId };
     }
 
     // A user reviews a place only once (US-C1-01): the unique index of the database is the guarantee,
@@ -198,10 +179,29 @@ export async function POST(request: Request) {
       );
     }
 
-    // Steps 3 to 5 are one transaction, so that a review is never saved without the visit and the new
-    // statistics of the place, and two changes to the reviews of one place run one after the other
+    // Steps 3 to 5 are one transaction, so that a review is never saved without its place, the visit
+    // and the new statistics of the place, and two changes to the reviews of one place run one after
+    // the other
     const { newReview, updatedPlace } = await prisma.$transaction(
       async (tx) => {
+        // Step 2b: Save the place found on the map. Two people reviewing the same new place at the same
+        // moment do not collide: the second insert is skipped and both reviews go to the one place
+        // (a plain insert that failed would abort the transaction, ADR-011).
+        if (discovered !== null) {
+          await tx.place.createMany({
+            data: [
+              {
+                ...discovered.place,
+                // What OpenStreetMap says about the price (FREE or nothing): reviews never change it
+                osmPriceLevel: osmPriceLevelOf(discovered.place.priceLevel),
+                cityId: discovered.cityId,
+                source: "LAZY_OSM",
+              },
+            ],
+            skipDuplicates: true,
+          });
+        }
+
         // Step 3: Create the Review record
         const newReview = await tx.review.create({
           data: {

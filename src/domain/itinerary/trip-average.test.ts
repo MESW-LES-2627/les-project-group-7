@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calculateTripAverage, isBudgetLevel } from "./trip-average";
+import { calculateTripAverage } from "./trip-average";
+import { BUDGET_LEVELS } from "./itinerary-settings";
 
+// @covers US-E6-02 AC1 AC2 AC3 AC4 AC6
 describe("calculateTripAverage", () => {
   it("calculates the average price across all trip stops", () => {
     const result = calculateTripAverage([
@@ -133,11 +135,12 @@ describe("calculateTripAverage", () => {
   });
 });
 
-describe("isBudgetLevel", () => {
-  it("accepts only €, €€ and €€€", () => {
-    expect(["€", "€€", "€€€"].every(isBudgetLevel)).toBe(true);
-    expect(["FREE", "€€€€", "", null, undefined, 2].some(isBudgetLevel)).toBe(
-      false
-    );
+describe("the budget levels", () => {
+  it("are the ones the settings API accepts: a stop at the budget is never over it", () => {
+    for (const level of BUDGET_LEVELS) {
+      expect(
+        calculateTripAverage([{ priceLevel: level }], level)
+      ).toMatchObject({ isOverBudget: false });
+    }
   });
 });

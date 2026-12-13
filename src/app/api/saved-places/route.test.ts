@@ -41,6 +41,7 @@ function makeRequest(body: unknown, method = "POST"): Request {
   });
 }
 
+// @covers US-D1-01 AC1 AC2 AC3 AC4 AC6
 describe("POST /api/saved-places", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -437,6 +438,15 @@ describe("GET /api/saved-places", () => {
         orderBy: { savedAt: "desc" },
       })
     );
+  });
+
+  it("sends the city of each place, for the filter by city of the Saved page (#187)", async () => {
+    await GET(getRequest());
+
+    const [query] = mocks.findSavedPlaces.mock.calls[0];
+    expect(query.select.place.select.city).toEqual({
+      select: { id: true, name: true, country: true },
+    });
   });
 
   it("filters saved places by WISHLIST", async () => {

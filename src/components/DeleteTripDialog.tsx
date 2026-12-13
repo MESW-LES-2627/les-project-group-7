@@ -13,13 +13,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { deleteTrip } from "@/lib/delete-trip";
+import { revalidateMyTrips } from "@/app/trips/actions";
 
 interface DeleteTripDialogProps {
   tripId: string;
   tripName: string;
 }
 
-/** A button that asks for confirmation, then deletes the trip and goes back to the home page (US-E3-01). */
+/** A button that asks for confirmation, then deletes the trip and goes back to My trips (US-E3-01). */
 export default function DeleteTripDialog({
   tripId,
   tripName,
@@ -35,8 +36,8 @@ export default function DeleteTripDialog({
     setOpen(true);
   }
 
-  // Escape, the backdrop, the X and "Keep trip" close it the same way, but not while the request
-  // is in flight: closing then would still end on the home page.
+  // Escape, the backdrop, the X and "Cancel" close it the same way, but not while the request
+  // is in flight: closing then would still end on My trips.
   function handleClose() {
     if (deleting) {
       return;
@@ -61,7 +62,9 @@ export default function DeleteTripDialog({
 
     if (result.ok) {
       // The button stays disabled so a double click cannot send a second request.
-      router.push("/");
+      // Back to My trips, as leaving the itinerary does, with the router's copy of the list cleared.
+      await revalidateMyTrips().catch(() => {});
+      router.push("/trips");
       router.refresh();
       return;
     }
@@ -87,27 +90,27 @@ export default function DeleteTripDialog({
             <DialogTitle>Delete this trip?</DialogTitle>
 
             <DialogDescription className="text-balance text-sm">
-              <strong>{tripName}</strong> and everything planned in it (days and
-              stops) will be deleted. This can&apos;t be undone. Places and
-              reviews are not affected.
+              <strong className="break-words">{tripName}</strong> and everything
+              planned in it (days and stops) will be deleted. This can&apos;t be
+              undone. Places and reviews are not affected.
             </DialogDescription>
           </DialogHeader>
 
           {message && (
-            <p role="alert" className="mt-4 text-sm text-red-600">
+            <p role="alert" className="mt-4 text-sm text-rose-700">
               {message}
             </p>
           )}
 
           <DialogFooter className="mt-5 flex-col-reverse gap-2 sm:flex-row">
-            {/* The safe choice has the focus when the dialog opens. */}
+            {/* Cancel, as in the other dialogs; the safe choice has the focus when the dialog opens. */}
             <Button
               autoFocus
               variant="outline"
               onClick={handleClose}
               disabled={deleting}
             >
-              Keep trip
+              Cancel
             </Button>
 
             <Button variant="destructive" onClick={confirm} disabled={deleting}>

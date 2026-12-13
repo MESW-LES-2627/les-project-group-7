@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { parseVisitTime, VISIT_TIME_ERROR } from "./visit-time";
 
+// @covers US-E4-01 AC7
 describe("parseVisitTime", () => {
   it("accepts a time of the day as HH:mm", () => {
     expect(parseVisitTime("09:30")).toEqual({ ok: true, value: "09:30" });

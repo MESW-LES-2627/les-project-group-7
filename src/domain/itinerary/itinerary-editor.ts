@@ -1,4 +1,8 @@
 import {
+  estimateWalkingMinutes,
+  haversineDistanceKm,
+} from "@/domain/catalog/geo";
+import {
   savedSections,
   type SavedPlace,
 } from "@/domain/saved-places/saved-places";
@@ -28,6 +32,39 @@ export function stopsByDay(
   }
 
   return byDay;
+}
+
+export function walkingMinutesBetweenStops(
+  previous: EditorStop,
+  next: EditorStop
+): number {
+  const distanceKm = haversineDistanceKm(
+    previous.place.latitude,
+    previous.place.longitude,
+    next.place.latitude,
+    next.place.longitude
+  );
+
+  // The same walking speed and street detour as the nearby suggestions, so a distance
+  // reads as the same number of minutes everywhere in the app.
+  return estimateWalkingMinutes(distanceKm);
+}
+
+/**
+ * What the day view says about a walk of `minutes`: "≈ 12 min walk", and "< 1 min walk" when the stops
+ * are so close that the estimate rounds to 0. `spoken` is the text for screen readers.
+ */
+export function walkingEstimateLabel(minutes: number): {
+  visible: string;
+  spoken: string;
+} {
+  if (minutes < 1) {
+    return { visible: "< 1 min walk", spoken: "Less than 1 min walk" };
+  }
+  return {
+    visible: `≈ ${minutes} min walk`,
+    spoken: `Approximately ${minutes} min walk`,
+  };
 }
 
 export type StopMove = "up" | "down" | "previous-day" | "next-day";
@@ -102,6 +139,7 @@ export interface AddablePlace {
   address?: string | null;
   category?: string | null;
   priceLevel?: string | null;
+  osmCharge?: string | null;
 }
 
 export interface AddStopBody {
@@ -115,6 +153,7 @@ export interface AddStopBody {
     address?: string;
     category?: string;
     priceLevel?: string;
+    osmCharge?: string;
   };
 }
 
@@ -137,6 +176,7 @@ export function addStopBody(
       ...(place.address ? { address: place.address } : {}),
       ...(place.category ? { category: place.category } : {}),
       ...(place.priceLevel ? { priceLevel: place.priceLevel } : {}),
+      ...(place.osmCharge ? { osmCharge: place.osmCharge } : {}),
     };
   }
 

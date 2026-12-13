@@ -19,6 +19,7 @@ beforeEach(() => {
   getSession.mockResolvedValue({ user: { id: "u1" } });
 });
 
+// @covers US-E1-01 AC6
 describe("GET /api/trips", () => {
   it("returns 200 with the list of trips belonging to the user (AC6)", async () => {
     findMany.mockResolvedValue([

@@ -37,6 +37,7 @@ function call(body: unknown, tripId = "t1") {
   );
 }
 
+// @covers US-E4-01 AC1 AC3 AC5 AC6 AC7 AC8
 describe("POST /api/trips/[id]/stops", () => {
   beforeEach(() => {
     data = sampleData();
@@ -285,6 +286,24 @@ describe("POST /api/trips/[id]/stops: a place of the map that is not in the cata
     const paid = data.places.find((item) => item.id === "osm-node-5002");
     expect(free).toMatchObject({ priceLevel: "FREE", osmPriceLevel: "FREE" });
     expect(paid).toMatchObject({ priceLevel: "€€", osmPriceLevel: null });
+  });
+
+  it("saves the charge tag of a place found on the map, and none for a place without one (US-S11-01)", async () => {
+    await call({
+      dayId: "d1",
+      placeId: "osm-node-5003",
+      place: { ...MAP_PLACE, osmCharge: " 4 EUR;2 EUR @ students " },
+    });
+    await call({
+      dayId: "d1",
+      placeId: "osm-node-5004",
+      place: MAP_PLACE,
+    });
+
+    const charged = data.places.find((item) => item.id === "osm-node-5003");
+    const free = data.places.find((item) => item.id === "osm-node-5004");
+    expect(charged?.osmCharge).toBe("4 EUR;2 EUR @ students");
+    expect(free?.osmCharge).toBeNull();
   });
 
   it("uses the place of the catalog that has the same OpenStreetMap id, instead of a second copy", async () => {

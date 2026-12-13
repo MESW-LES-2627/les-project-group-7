@@ -5,6 +5,7 @@ import {
   isRepeatedReviewError,
 } from "./one-review-rule";
 
+// @covers US-C1-01 AC3
 describe("isRepeatedReviewError", () => {
   it("recognises the refusal of a second review, with the columns or with the index name", () => {
     expect(

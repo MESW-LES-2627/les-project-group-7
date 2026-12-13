@@ -7,6 +7,7 @@ vi.mock("next/navigation", () => ({
 
 import EditTripDialog, { RemovalList } from "./EditTripDialog";
 
+// @covers US-E2-01 AC2 AC5
 describe("EditTripDialog", () => {
   it("shows the edit button, with the form closed until it is clicked", () => {
     const html = renderToStaticMarkup(

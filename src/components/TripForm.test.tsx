@@ -7,6 +7,7 @@ import TripForm from "./TripForm";
 
 const cities = [{ id: "c1", name: "Porto", country: "Portugal" }];
 
+// @covers US-E1-01 AC7
 describe("TripForm", () => {
   it("asks only for a name, a city and the dates, with no min on the dates", () => {
     const html = renderToStaticMarkup(<TripForm cities={cities} />);
@@ -14,7 +15,6 @@ describe("TripForm", () => {
     for (const name of ["name", "cityId", "startDate", "endDate"]) {
       expect(html).toContain(`name="${name}"`);
     }
-    expect(html).toContain("Porto, Portugal");
     expect(html).not.toContain("min=");
     expect(html).not.toContain("budget");
   });

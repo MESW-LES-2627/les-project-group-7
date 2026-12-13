@@ -1,0 +1,49 @@
+@startuml pattern-observer-saved-places
+title Observer: every save button of a page follows one list of saved places
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam class {
+  BackgroundColor #FFF8E1
+  BorderColor #666666
+  BackgroundColor<<Subject>> #DDF3DD
+}
+hide empty members
+
+class SavedPlacesProvider <<Subject>> {
+  -state: SavedPlacesState (status, saved, pending, message)
+  +toggle(place, type)
+  +reload()
+  +isSaved(placeId, type)
+  +isPending(placeId, type)
+}
+
+class savedPlacesReducer <<domain, pure>> {
+  +(state, action): SavedPlacesState
+}
+
+class "lib/saved-places" as Api {
+  +fetchSavedPlaces()
+  +savePlace(placeId, type)
+  +removeSavedPlace(placeId, type)
+}
+
+interface useSavedPlaces <<attach / getState>>
+
+class SavePlaceButtons <<ConcreteObserver>>
+class MyPlacesView <<ConcreteObserver>>
+class PlannerSavedPlaces <<ConcreteObserver>>
+
+SavedPlacesProvider --> savedPlacesReducer : every change goes through
+SavedPlacesProvider ..> Api : HTTP
+SavedPlacesProvider ..> useSavedPlaces : publishes its value
+SavePlaceButtons ..> useSavedPlaces
+MyPlacesView ..> useSavedPlaces
+PlannerSavedPlaces ..> useSavedPlaces
+
+note right of SavePlaceButtons
+  One per table row, card, map popup
+  and place page: the same place can show
+  two buttons at once (row and popup).
+end note
+@enduml

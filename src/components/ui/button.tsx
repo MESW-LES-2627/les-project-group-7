@@ -11,7 +11,7 @@ const buttonVariants = cva(
         default:
           "bg-indigo-600 text-white shadow-sm hover:bg-indigo-700 active:bg-indigo-800",
         destructive:
-          "bg-rose-600 text-white shadow-sm hover:bg-rose-700 active:bg-rose-800",
+          "bg-rose-600 text-white shadow-sm hover:bg-rose-800 active:bg-rose-900",
         outline:
           "border border-slate-200 bg-white shadow-xs hover:bg-slate-50 hover:text-slate-900",
         secondary:

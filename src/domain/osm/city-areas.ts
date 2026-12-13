@@ -1,4 +1,4 @@
-import type { CityArea } from "./osm";
+import { isInsideArea, type CityArea } from "./osm";
 
 /**
  * The area of each city of the MVP (Porto, Paris, Berlin), by the id of the city. The import of the
@@ -36,4 +36,29 @@ export function areaOfCity(cityId: string): CityArea | null {
   return Object.hasOwn(CITY_AREAS, cityId)
     ? CITY_AREAS[cityId as keyof typeof CITY_AREAS]
     : null;
+}
+
+/**
+ * The city of the MVP whose area holds a position, or `null` when no area holds it. The areas do not
+ * overlap, so at most one city matches. A review of a place found on the map uses it: the place goes
+ * to the city it is in, and a place outside the three cities is refused.
+ */
+export function cityContaining(
+  latitude: number,
+  longitude: number
+): { cityId: string; area: CityArea } | null {
+  for (const [cityId, area] of Object.entries(CITY_AREAS)) {
+    if (isInsideArea(area, latitude, longitude)) return { cityId, area };
+  }
+
+  return null;
+}
+
+/** The names of the cities of the MVP for a sentence: "Porto, Paris and Berlin". */
+export function cityNamesText(): string {
+  const names = Object.values(CITY_AREAS).map((area) => area.name);
+
+  return names.length > 1
+    ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+    : names.join("");
 }

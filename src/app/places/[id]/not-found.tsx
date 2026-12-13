@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
  */
 export default function NotFound() {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-16 text-center">
+    <main className="px-4 py-16 text-center sm:px-6 lg:px-8">
       <h1 className="text-2xl font-bold tracking-tight text-slate-900">
         Place not found
       </h1>
@@ -24,6 +24,6 @@ export default function NotFound() {
           Back to places
         </Link>
       </div>
-    </div>
+    </main>
   );
 }

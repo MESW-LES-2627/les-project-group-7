@@ -23,6 +23,7 @@ export interface FakePlace {
   longitude: number;
   priceLevel: string | null;
   osmPriceLevel?: string | null;
+  osmCharge?: string | null;
   cityId: string;
   source?: string;
 }

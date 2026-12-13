@@ -3,18 +3,7 @@ import {
   COST_POINTS,
   isPriceLevel,
 } from "../reviews/rating";
-
-/** A trip budget is €, €€ or €€€ (US-E4-01); FREE is a price, never a budget. */
-const BUDGET_LEVELS = ["€", "€€", "€€€"] as const;
-
-export type BudgetLevel = (typeof BUDGET_LEVELS)[number];
-
-export function isBudgetLevel(value: unknown): value is BudgetLevel {
-  return (
-    typeof value === "string" &&
-    (BUDGET_LEVELS as readonly string[]).includes(value)
-  );
-}
+import { isBudgetLevel, type BudgetLevel } from "./itinerary-settings";
 
 export interface TripAverageStop {
   priceLevel?: string | null;
