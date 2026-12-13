@@ -13,6 +13,9 @@
  * - A wishlist visit too long for the morning keeps the morning to `LUNCH_START`, so the afternoon can
  *   hold it. One longer than both the morning and the afternoon fits no day and goes to
  *   `excludedPlaces` (accepted limit of AC3, team decision, PR #211).
+ * - The nearest place is always taken next, and a wishlist place comes before any other: wishlist places
+ *   far apart can give a day with long walks (accepted limit of AC3). "Top-rated" (AC1) is chosen by the
+ *   caller (#76), which passes only the best places; here the distance decides and the rating breaks ties.
  * - Deterministic: the same places give the same plan, whatever the order of the input.
  *
  * Times are minutes after midnight. Turning them into "HH:mm" and checking opening hours is #75.
