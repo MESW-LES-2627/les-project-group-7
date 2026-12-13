@@ -1466,6 +1466,6 @@ at sprint planning, with the same template.
 **Notes**
 
 - Was MVP feature B7; moved to Stretch because it depends on the public Overpass servers and is not needed for the demo scenario.
-- Known bug in ADR-002: in the prototype a saved place always goes to Porto. This story fixes it (AC2).
-- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the rule for its city is passed in. This story adds the rule `nearestCity`. The first step is #171, which moves the two existing copies (reviews and stops) to that function; the Porto assignment disappears with it. What to do with a place that is far from every city is not decided yet.
+- Known bug in ADR-002, fixed in #197: a reviewed place goes to the city whose area holds it, not always to Porto. This story makes it the nearest city (AC2).
+- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the rule for its city is passed in. This story adds the rule `nearestCity`. #171 moved the two copies (reviews and stops) to that function. What to do with a place that is far from every city is not decided yet.
 - Search by name outside the catalog is S18.

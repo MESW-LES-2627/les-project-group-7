@@ -425,12 +425,12 @@ describe("POST /api/trips/[id]/stops: a place of the map that is not in the cata
     expect(body.stop.place.name).toBe("Place p2");
   });
 
-  it("answers 409 and saves nothing when two people add the same new place at the same moment", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    // The database refuses the second save of the same place (unique id): the whole change is undone.
+  it("adds the stop with the one saved place when two people add the same new place at the same moment (AC5 of #171)", async () => {
+    // The other request saved the place after this one looked for it: the insert skips it and the
+    // stop gets that place.
     data.places.push({
       id: "osm-node-4242",
-      osmId: null,
+      osmId: "node/4242",
       name: "x",
       category: "OTHER",
       address: "x",
@@ -447,8 +447,9 @@ describe("POST /api/trips/[id]/stops: a place of the map that is not in the cata
       place: MAP_PLACE,
     });
 
-    expect(response.status).toBe(409);
-    expect(data.stops).toHaveLength(0);
+    expect(response.status).toBe(201);
+    expect(data.stops).toHaveLength(1);
+    expect(data.places.filter((p) => p.osmId === "node/4242")).toHaveLength(1);
   });
 });
 

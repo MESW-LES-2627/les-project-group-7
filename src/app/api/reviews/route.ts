@@ -6,13 +6,13 @@ import {
   ALREADY_REVIEWED_MESSAGE,
   isRepeatedReviewError,
 } from "@/domain/reviews/one-review-rule";
-import { osmIdFromDiscoveredPlaceId, osmPriceLevelOf } from "@/domain/osm/osm";
 import { cityContaining, cityNamesText } from "@/domain/osm/city-areas";
 import {
   parseDiscoveredPlace,
   type DiscoveredPlace,
 } from "@/domain/osm/discovered-place";
 import { refreshPlaceStats, markPlaceVisited } from "@/lib/place-stats";
+import { findCatalogPlace, saveDiscoveredPlace } from "@/lib/discovered-places";
 
 /** The answer to a review of a place found on the map outside the cities the app supports. */
 const OUTSIDE_CITIES_MESSAGE = `For now only places in ${cityNamesText()} can be reviewed`;
@@ -108,24 +108,10 @@ export async function POST(request: Request) {
 
     const { placeId, rating, text, priceLevel } = validation.value;
 
-    // Step 2: On-the-fly ingestion of an OpenStreetMap place (if it is not in the database yet)
-    let targetPlaceId: string = placeId;
-    let existingPlace = await prisma.place.findUnique({
-      where: { id: placeId },
-    });
-
-    // A place found by the search or on the map can already be in the catalog, imported with the
-    // same OpenStreetMap id: the review goes to that place, not to a second copy of it
-    if (!existingPlace && typeof placeId === "string") {
-      const osmId = osmIdFromDiscoveredPlaceId(placeId);
-      const sameOsmPlace = osmId
-        ? await prisma.place.findUnique({ where: { osmId } })
-        : null;
-      if (sameOsmPlace) {
-        existingPlace = sameOsmPlace;
-        targetPlaceId = sameOsmPlace.id;
-      }
-    }
+    // Step 2: The place of the catalog, by its id or, for a place found by the search or on the map,
+    // by its OpenStreetMap id: the review goes to that place, not to a second copy of it (ADR-011)
+    const existingPlace = await findCatalogPlace(prisma, placeId);
+    const targetPlaceId = existingPlace?.id ?? placeId;
 
     const rawPlace =
       typeof body === "object" && body !== null && "place" in body
@@ -135,7 +121,7 @@ export async function POST(request: Request) {
     // A place found on the map that the catalog does not have yet: its data is checked and it goes to
     // the city whose area holds it. It is saved later, inside the transaction of the review.
     let discovered: { place: DiscoveredPlace; cityId: string } | null = null;
-    if (!existingPlace) {
+    if (existingPlace === null) {
       const city =
         typeof rawPlace?.latitude === "number" &&
         typeof rawPlace?.longitude === "number"
@@ -185,28 +171,23 @@ export async function POST(request: Request) {
     const { newReview, updatedPlace } = await prisma.$transaction(
       async (tx) => {
         // Step 2b: Save the place found on the map. Two people reviewing the same new place at the same
-        // moment do not collide: the second insert is skipped and both reviews go to the one place
-        // (a plain insert that failed would abort the transaction, ADR-011).
-        if (discovered !== null) {
-          await tx.place.createMany({
-            data: [
-              {
-                ...discovered.place,
-                // What OpenStreetMap says about the price (FREE or nothing): reviews never change it
-                osmPriceLevel: osmPriceLevelOf(discovered.place.priceLevel),
-                cityId: discovered.cityId,
-                source: "LAZY_OSM",
-              },
-            ],
-            skipDuplicates: true,
-          });
-        }
+        // moment both get the one place (ADR-011)
+        const reviewedPlaceId =
+          discovered === null
+            ? targetPlaceId
+            : (
+                await saveDiscoveredPlace(
+                  tx,
+                  discovered.place,
+                  discovered.cityId
+                )
+              ).id;
 
         // Step 3: Create the Review record
         const newReview = await tx.review.create({
           data: {
             userId: authorId,
-            placeId: targetPlaceId,
+            placeId: reviewedPlaceId,
             rating,
             text,
             priceLevel,
@@ -222,10 +203,10 @@ export async function POST(request: Request) {
         });
 
         // Step 4: Domain policy — mark the place as visited
-        await markPlaceVisited(tx, authorId, targetPlaceId);
+        await markPlaceVisited(tx, authorId, reviewedPlaceId);
 
         // Step 5: Domain policy — refresh place statistics (ADR-010)
-        const updatedPlace = await refreshPlaceStats(tx, targetPlaceId);
+        const updatedPlace = await refreshPlaceStats(tx, reviewedPlaceId);
 
         return { newReview, updatedPlace };
       }

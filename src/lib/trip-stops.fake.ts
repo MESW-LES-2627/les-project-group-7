@@ -151,7 +151,7 @@ export function fakePrisma(
         where: { id?: string; osmId?: string };
       }) => {
         // `placesLookupMisses` makes the look-up find nothing, as if another request had not saved the
-        // place yet, while the database still refuses a second save of it.
+        // place yet, while the insert still skips it as a duplicate.
         if (options.placesLookupMisses) return null;
         return (
           data.places.find((item) =>
@@ -161,20 +161,21 @@ export function fakePrisma(
           ) ?? null
         );
       },
-      create: async ({ data: row }: { data: FakePlace }) => {
-        // The database refuses a second place with the same id or the same OpenStreetMap id.
-        if (
-          data.places.some(
+      // The database skips a place with the same id or the same OpenStreetMap id as a saved one.
+      createMany: async ({ data: rows }: { data: FakePlace[] }) => {
+        for (const row of rows) {
+          const duplicate = data.places.some(
             (item) =>
               item.id === row.id || (row.osmId && item.osmId === row.osmId)
-          )
-        ) {
-          throw Object.assign(new Error("Unique constraint failed"), {
-            code: "P2002",
-          });
+          );
+          if (!duplicate) data.places.push({ ...row });
         }
-        data.places.push({ ...row });
-        return { ...row };
+      },
+      // Reads after the insert, so it sees a place another request has just saved.
+      findUniqueOrThrow: async ({ where }: { where: { osmId: string } }) => {
+        const found = data.places.find((item) => item.osmId === where.osmId);
+        if (found === undefined) throw new Error("No place found");
+        return { ...found };
       },
     },
     itineraryStop: {

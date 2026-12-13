@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const {
   placeFindUnique,
   placeCreateMany,
+  placeFindUniqueOrThrow,
   reviewFindUnique,
   reviewCreate,
   transaction,
@@ -12,6 +13,7 @@ const {
 } = vi.hoisted(() => ({
   placeFindUnique: vi.fn(),
   placeCreateMany: vi.fn(),
+  placeFindUniqueOrThrow: vi.fn(),
   reviewFindUnique: vi.fn(),
   reviewCreate: vi.fn(),
   transaction: vi.fn(),
@@ -34,7 +36,10 @@ import { POST } from "./route";
 
 const tx = {
   review: { create: reviewCreate },
-  place: { createMany: placeCreateMany },
+  place: {
+    createMany: placeCreateMany,
+    findUniqueOrThrow: placeFindUniqueOrThrow,
+  },
 };
 
 const GOOD = { placeId: "p1", rating: 4, text: "Nice", priceLevel: "€€" };
@@ -160,6 +165,7 @@ describe("POST /api/reviews", () => {
     expect(response.status).toBe(201);
     expect(placeFindUnique).toHaveBeenNthCalledWith(2, {
       where: { osmId: "node/4242" },
+      select: { id: true, cityId: true },
     });
     expect(reviewCreate.mock.calls[0][0].data.placeId).toBe("p9");
     expect(refreshPlaceStats).toHaveBeenCalledWith(tx, "p9");
@@ -179,6 +185,11 @@ describe("POST /api/reviews", () => {
 
     beforeEach(() => {
       placeFindUnique.mockResolvedValue(null);
+      // The place as it is read back after the insert
+      placeFindUniqueOrThrow.mockResolvedValue({
+        id: "osm-node-77",
+        cityId: "city-porto",
+      });
       reviewCreate.mockResolvedValue({ id: "r5", placeId: "osm-node-77" });
       refreshPlaceStats.mockResolvedValue({
         id: "osm-node-77",

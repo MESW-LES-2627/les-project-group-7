@@ -5,15 +5,15 @@ Group 7 · MESW LES / DOO 2026-27
 This report is kept in `docs/design.md` and updated throughout the semester. Every model, diagram and code
 location it refers to is stored in this repository and linked from here.
 
-| Section | What it contains |
-| ------- | ---------------- |
-| [1. Project overview](#1-project-overview) | What the application is and where its scope is described |
-| [2.1. EventStorming results](#21-eventstorming-results) | The EventStorming model: subdomains, aggregates, policies, external systems and key decisions |
-| [2.2. Domain model](#22-domain-model) | The UML class diagram of the problem, and how to read it |
-| [3. High-level architecture](#3-high-level-architecture) | The UML component diagram, the technology and the architecture decision records (ADRs) |
-| [4. Future change scenarios](#4-future-change-scenarios-coupling-cohesion-and-design-decisions) | Plausible future changes, with their coupling and cohesion analysis and the design decision |
-| [5. Existing design pattern instances](#5-existing-design-pattern-instances) | Design patterns found in the code |
-| [6. Existing code smells and possible refactorings](#6-existing-code-smells-and-possible-refactorings) | Code smells found in the code, and how to refactor them |
+| Section                                                                                                | What it contains                                                                              |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| [1. Project overview](#1-project-overview)                                                             | What the application is and where its scope is described                                      |
+| [2.1. EventStorming results](#21-eventstorming-results)                                                | The EventStorming model: subdomains, aggregates, policies, external systems and key decisions |
+| [2.2. Domain model](#22-domain-model)                                                                  | The UML class diagram of the problem, and how to read it                                      |
+| [3. High-level architecture](#3-high-level-architecture)                                               | The UML component diagram, the technology and the architecture decision records (ADRs)        |
+| [4. Future change scenarios](#4-future-change-scenarios-coupling-cohesion-and-design-decisions)        | Plausible future changes, with their coupling and cohesion analysis and the design decision   |
+| [5. Existing design pattern instances](#5-existing-design-pattern-instances)                           | Design patterns found in the code                                                             |
+| [6. Existing code smells and possible refactorings](#6-existing-code-smells-and-possible-refactorings) | Code smells found in the code, and how to refactor them                                       |
 
 Other documents: the [glossary](GLOSSARY.md) (ubiquitous language), [deployment.md](deployment.md) (Vercel and
 Neon, see also [ADR-007](#adr-007-deployment-on-vercel-and-neon)), [mvp.md](mvp.md) and [vision.md](vision.md).
@@ -47,35 +47,35 @@ yellow (small) = actor, yellow (tall) = aggregate, pink = open issue, grey = not
 
 #### Subdomains
 
-| Subdomain         | Aggregates                                                      |
-| ----------------- | --------------------------------------------------------------- |
-| Trip planning     | Trip, Published itinerary (Stretch), Reminder (Stretch)         |
-| Places and reviews | Place, Review, Place suggestion (Dream)                        |
-| User space        | User, Saved places, List                                        |
+| Subdomain          | Aggregates                                              |
+| ------------------ | ------------------------------------------------------- |
+| Trip planning      | Trip, Published itinerary (Stretch), Reminder (Stretch) |
+| Places and reviews | Place, Review, Place suggestion (Dream)                 |
+| User space         | User, Saved places, List                                |
 
 #### Aggregates
 
-| Aggregate           | Commands                                                                                         | Events                                                                                                                                                                | Tier                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| User                | Register user                                                                                    | User registered                                                                                                                                                       | MVP                                         |
-| Trip                | Create trip, Change trip dates, Generate itinerary, Edit itinerary (assign or remove a place, set a visit time, set the optional budget level and hour limits), Delete trip | Trip created, Trip dates changed, Days added, Days removed, Itinerary generated, Plan warning raised, Place assigned to day, Place removed from day, Visit time set, Trip deleted | MVP                                         |
-| Place               | Import places, Mark place visited, Recalculate rating and price level, Add place to catalog      | Places imported, Place visited, Place rating and price level updated, Place added to catalog                                                                          | MVP (_Add place to catalog_ is Dream)       |
-| Review              | Post review, Edit review, Delete review                                                          | Review posted, Review changed, Review deleted                                                                                                                         | MVP                                         |
-| Saved places        | Wishlist place, Bookmark place, Remove saved place                                               | Place wishlisted, Place bookmarked, Place removed from wishlist, Place removed from bookmarks                                                                         | MVP                                         |
-| List                | Add or remove place, Create list, Change list (rename or delete)                                 | Place added to list, Place removed from list, List created, List renamed, List deleted                                                                                | MVP                           |
-| Published itinerary | Publish itinerary, Bookmark published itinerary, Remove itinerary bookmark                       | Itinerary published, Itinerary bookmarked, Itinerary bookmark removed                                                                                                 | Stretch                                     |
-| Reminder            | Send a reminder                                                                                  | Visit reminder sent                                                                                                                                                   | Stretch                                     |
-| Place suggestion    | Suggest place, Approve suggestion, Reject suggestion                                             | Place suggested, Suggestion approved, Suggestion rejected                                                                                                             | Dream                                       |
+| Aggregate           | Commands                                                                                                                                                                    | Events                                                                                                                                                                            | Tier                                  |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| User                | Register user                                                                                                                                                               | User registered                                                                                                                                                                   | MVP                                   |
+| Trip                | Create trip, Change trip dates, Generate itinerary, Edit itinerary (assign or remove a place, set a visit time, set the optional budget level and hour limits), Delete trip | Trip created, Trip dates changed, Days added, Days removed, Itinerary generated, Plan warning raised, Place assigned to day, Place removed from day, Visit time set, Trip deleted | MVP                                   |
+| Place               | Import places, Mark place visited, Recalculate rating and price level, Add place to catalog                                                                                 | Places imported, Place visited, Place rating and price level updated, Place added to catalog                                                                                      | MVP (_Add place to catalog_ is Dream) |
+| Review              | Post review, Edit review, Delete review                                                                                                                                     | Review posted, Review changed, Review deleted                                                                                                                                     | MVP                                   |
+| Saved places        | Wishlist place, Bookmark place, Remove saved place                                                                                                                          | Place wishlisted, Place bookmarked, Place removed from wishlist, Place removed from bookmarks                                                                                     | MVP                                   |
+| List                | Add or remove place, Create list, Change list (rename or delete)                                                                                                            | Place added to list, Place removed from list, List created, List renamed, List deleted                                                                                            | MVP                                   |
+| Published itinerary | Publish itinerary, Bookmark published itinerary, Remove itinerary bookmark                                                                                                  | Itinerary published, Itinerary bookmarked, Itinerary bookmark removed                                                                                                             | Stretch                               |
+| Reminder            | Send a reminder                                                                                                                                                             | Visit reminder sent                                                                                                                                                               | Stretch                               |
+| Place suggestion    | Suggest place, Approve suggestion, Reject suggestion                                                                                                                        | Place suggested, Suggestion approved, Suggestion rejected                                                                                                                         | Dream                                 |
 
 #### Policies
 
-| Policy                                                                                        | From aggregate   | To aggregate | Tier    |
-| --------------------------------------------------------------------------------------------- | ---------------- | ------------ | ------- |
-| Whenever a review is posted, mark the place as visited                                        | Review           | Place        | MVP     |
-| Whenever a review is posted, changed or deleted, the rating and price level are recalculated  | Review           | Place        | MVP     |
-| Whenever a place is removed from bookmarks, remove it from the user's lists                   | Saved places     | List         | MVP |
-| When a visit time is near, send a reminder                                                    | Trip             | Reminder     | Stretch |
-| Whenever a suggestion is approved, add the place to the catalog                               | Place suggestion | Place        | Dream   |
+| Policy                                                                                       | From aggregate   | To aggregate | Tier    |
+| -------------------------------------------------------------------------------------------- | ---------------- | ------------ | ------- |
+| Whenever a review is posted, mark the place as visited                                       | Review           | Place        | MVP     |
+| Whenever a review is posted, changed or deleted, the rating and price level are recalculated | Review           | Place        | MVP     |
+| Whenever a place is removed from bookmarks, remove it from the user's lists                  | Saved places     | List         | MVP     |
+| When a visit time is near, send a reminder                                                   | Trip             | Reminder     | Stretch |
+| Whenever a suggestion is approved, add the place to the catalog                              | Place suggestion | Place        | Dream   |
 
 #### External systems and actors
 
@@ -140,37 +140,37 @@ Terms are defined in the [glossary](GLOSSARY.md).
 
 **How to read the diagram** (the same legend is inside the diagram):
 
-| Notation                          | Meaning                                                                                              |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Box colour                        | Aggregate, as on the EventStorming board: the classes that change together                            |
-| Line with a filled diamond        | Composition: the part cannot exist without the whole and is deleted with it                         |
-| `/attribute`                      | Derived: calculated from other data, not typed in                                                    |
-| `attribute [0..1]`                | Optional: may be unknown                                                                             |
-| `<<value object>>`                | Has no identity of its own, defined only by its values                                               |
-| `<<enumeration>>`                 | Fixed set of allowed values, shared by several classes                                               |
-| `<<post-MVP>>`                    | Designed, not in the MVP                                                                             |
+| Notation                   | Meaning                                                                     |
+| -------------------------- | --------------------------------------------------------------------------- |
+| Box colour                 | Aggregate, as on the EventStorming board: the classes that change together  |
+| Line with a filled diamond | Composition: the part cannot exist without the whole and is deleted with it |
+| `/attribute`               | Derived: calculated from other data, not typed in                           |
+| `attribute [0..1]`         | Optional: may be unknown                                                    |
+| `<<value object>>`         | Has no identity of its own, defined only by its values                      |
+| `<<enumeration>>`          | Fixed set of allowed values, shared by several classes                      |
+| `<<post-MVP>>`             | Designed, not in the MVP                                                    |
 
-| Class                          | Aggregate           | Key attributes                                                                               | Main associations                                                                         |
-| ------------------------------ | ------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| User                           | User                | username, email, role (USER / ADMIN)                                                         | writes Reviews, makes Visits, saves Places, owns Lists, plans Trips. An ADMIN is also the moderator of suggestions |
-| City                           | Place               | name, country, latitude, longitude, timezone                                                           | contains Places, destination of Trips                                                     |
-| Place                          | Place               | name, description, category, address, latitude, longitude, openingHours (optional), /priceLevel, /averageRating, /reviewCount | belongs to a City, has Reviews and Visits                       |
-| DiscoveredPlace (value object) | Place               | name, address (optional), category (optional), latitude, longitude, priceLevel (optional)    | a place found on the map or in the search that the catalog does not have yet. It becomes a Place the first time it is reviewed or added to a trip, in a City |
-| Visit                          | Place               | visitedAt                                                                                    | links a User to a Place (at most one per pair). Created when the user posts a review      |
-| PlaceSuggestion (post-MVP)     | Place suggestion    | proposedName, proposedCategory, proposedAddress, status, suggestedAt, decidedAt (optional)   | suggested by a User, decided by a moderator (ADMIN), proposed in a City, approved as a Place |
-| Review                         | Review              | rating (1..5), priceLevel (FREE, €, €€ or €€€, required when posted), text, createdAt, updatedAt                                        | written by a User about a Place (a user reviews a given place at most once)               |
-| SavedPlace                     | Saved places        | type (WISHLIST / BOOKMARK)                                                                   | a User saves a Place                                                                      |
-| SavedList                      | List                | name                                                                                         | owned by a User, contains bookmarked SavedPlaces                                          |
-| Trip                           | Trip                | name, startDate, endDate                                                                     | owned by a User, goes to a City, has Days and one Itinerary                               |
-| Day                            | Trip                | dayNumber, date                                                                              | part of a Trip, one per date between the start and end date                               |
-| Itinerary                      | Trip                | mode (MANUAL / GENERATED), budgetLevel (optional, €, €€ or €€€: target average price of the whole trip), dayStart and dayEnd (optional hour limits, the end after the start when both are set), /averageCostPoints | part of a Trip (exactly one, created empty with it), schedules ItineraryStops |
-| ItineraryStop                  | Trip                | visitTime (optional), position, /outsideOpeningHours, /outsideHourLimits, /travelTimeFromPreviousStop | on a Day, visits a Place                                                                  |
-| NearbySuggestion (value object) | Place              | /distance, /walkingTime                                                                      | suggests a Place near an ItineraryStop, to add to the day of that stop. Calculated when asked, never stored |
-| Reminder (post-MVP)            | Reminder            | sentAt                                                                                       | reminds of an ItineraryStop. Created when the visit time is near                          |
-| PublishedItinerary (post-MVP)  | Published itinerary | title, publishedAt                                                                           | published by a User, bookmarked by Users, has PublishedStops (a copy of an itinerary)     |
-| PublishedStop (post-MVP)       | Published itinerary | dayNumber, visitTime (optional), position                                                    | visits a Place                                                                            |
-| PriceLevel (enumeration)       | shared              | FREE = 0, € = 1, €€ = 2, €€€ = 3 (cost points)                                               | used by Place and Review (all four values). The budget level of an itinerary uses € to €€€. An unknown price is not counted                         |
-| PlaceCategory (enumeration)    | shared              | RESTAURANT, MUSEUM, MONUMENT, PARK, CAFE, BAR, OTHER                                         | used by Place and PlaceSuggestion (the types chosen for a generation are not saved)                                        |
+| Class                           | Aggregate           | Key attributes                                                                                                                                                                                                     | Main associations                                                                                                                                            |
+| ------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| User                            | User                | username, email, role (USER / ADMIN)                                                                                                                                                                               | writes Reviews, makes Visits, saves Places, owns Lists, plans Trips. An ADMIN is also the moderator of suggestions                                           |
+| City                            | Place               | name, country, latitude, longitude, timezone                                                                                                                                                                       | contains Places, destination of Trips                                                                                                                        |
+| Place                           | Place               | name, description, category, address, latitude, longitude, openingHours (optional), /priceLevel, /averageRating, /reviewCount                                                                                      | belongs to a City, has Reviews and Visits                                                                                                                    |
+| DiscoveredPlace (value object)  | Place               | name, address (optional), category (optional), latitude, longitude, priceLevel (optional)                                                                                                                          | a place found on the map or in the search that the catalog does not have yet. It becomes a Place the first time it is reviewed or added to a trip, in a City |
+| Visit                           | Place               | visitedAt                                                                                                                                                                                                          | links a User to a Place (at most one per pair). Created when the user posts a review                                                                         |
+| PlaceSuggestion (post-MVP)      | Place suggestion    | proposedName, proposedCategory, proposedAddress, status, suggestedAt, decidedAt (optional)                                                                                                                         | suggested by a User, decided by a moderator (ADMIN), proposed in a City, approved as a Place                                                                 |
+| Review                          | Review              | rating (1..5), priceLevel (FREE, €, €€ or €€€, required when posted), text, createdAt, updatedAt                                                                                                                   | written by a User about a Place (a user reviews a given place at most once)                                                                                  |
+| SavedPlace                      | Saved places        | type (WISHLIST / BOOKMARK)                                                                                                                                                                                         | a User saves a Place                                                                                                                                         |
+| SavedList                       | List                | name                                                                                                                                                                                                               | owned by a User, contains bookmarked SavedPlaces                                                                                                             |
+| Trip                            | Trip                | name, startDate, endDate                                                                                                                                                                                           | owned by a User, goes to a City, has Days and one Itinerary                                                                                                  |
+| Day                             | Trip                | dayNumber, date                                                                                                                                                                                                    | part of a Trip, one per date between the start and end date                                                                                                  |
+| Itinerary                       | Trip                | mode (MANUAL / GENERATED), budgetLevel (optional, €, €€ or €€€: target average price of the whole trip), dayStart and dayEnd (optional hour limits, the end after the start when both are set), /averageCostPoints | part of a Trip (exactly one, created empty with it), schedules ItineraryStops                                                                                |
+| ItineraryStop                   | Trip                | visitTime (optional), position, /outsideOpeningHours, /outsideHourLimits, /travelTimeFromPreviousStop                                                                                                              | on a Day, visits a Place                                                                                                                                     |
+| NearbySuggestion (value object) | Place               | /distance, /walkingTime                                                                                                                                                                                            | suggests a Place near an ItineraryStop, to add to the day of that stop. Calculated when asked, never stored                                                  |
+| Reminder (post-MVP)             | Reminder            | sentAt                                                                                                                                                                                                             | reminds of an ItineraryStop. Created when the visit time is near                                                                                             |
+| PublishedItinerary (post-MVP)   | Published itinerary | title, publishedAt                                                                                                                                                                                                 | published by a User, bookmarked by Users, has PublishedStops (a copy of an itinerary)                                                                        |
+| PublishedStop (post-MVP)        | Published itinerary | dayNumber, visitTime (optional), position                                                                                                                                                                          | visits a Place                                                                                                                                               |
+| PriceLevel (enumeration)        | shared              | FREE = 0, € = 1, €€ = 2, €€€ = 3 (cost points)                                                                                                                                                                     | used by Place and Review (all four values). The budget level of an itinerary uses € to €€€. An unknown price is not counted                                  |
+| PlaceCategory (enumeration)     | shared              | RESTAURANT, MUSEUM, MONUMENT, PARK, CAFE, BAR, OTHER                                                                                                                                                               | used by Place and PlaceSuggestion (the types chosen for a generation are not saved)                                                                          |
 
 Design notes:
 
@@ -228,29 +228,29 @@ MVP and not built yet, grey ones are Stretch: designed, not in the MVP.
 
 **How to read the diagram** (the same legend is inside the diagram):
 
-| Notation                         | Meaning                                                                          |
-| -------------------------------- | -------------------------------------------------------------------------------- |
-| Box with the component icon      | A component: a module with one responsibility                                    |
-| Dashed arrow                     | Depends on: the component at the tail calls the one at the arrow                 |
-| Solid arrow                      | Connects to a person, the database or an external system                         |
-| Lollipop (REST API)              | An interface that the backend offers to the Web App                              |
-| Plain line from the REST API     | The component is reachable through the API                                       |
-| Box "Backend"                    | The server side of the one Next.js app. Each component inside is a module        |
-| Pink cloud                       | External system we do not build                                                  |
-| Cylinder                         | The database                                                                     |
+| Notation                     | Meaning                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| Box with the component icon  | A component: a module with one responsibility                             |
+| Dashed arrow                 | Depends on: the component at the tail calls the one at the arrow          |
+| Solid arrow                  | Connects to a person, the database or an external system                  |
+| Lollipop (REST API)          | An interface that the backend offers to the Web App                       |
+| Plain line from the REST API | The component is reachable through the API                                |
+| Box "Backend"                | The server side of the one Next.js app. Each component inside is a module |
+| Pink cloud                   | External system we do not build                                           |
+| Cylinder                     | The database                                                              |
 
-| Component            | Responsibility                                                                                                                                                               | Depends on                                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Web App (built)      | Browser UI for users and admins, including the map and the place page                                                                                                         | Backend REST API, Map tiles (external)                                  |
-| Identity (built)     | Users, authentication (Better Auth, see ADR-009), roles                                                                                                                                                 | Database                                                                |
-| Place Catalog (built) | The whole Place aggregate: places, the city buttons, import, opening hours, the visited marker and the list of visited places, rating recalculation, the top-rated list, the best places near a point, and saving the places found on the map (ADR-011). Live discovery of places and search outside the catalog are built but outside the committed MVP. Suggestions and moderation are post-MVP | Database, Places data source (external), Geocoding service (external) |
-| Reviews (built) | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011) | Place Catalog |
-| Saved Places (partly built) | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks, the My places page and the saved places panel of the trip planner. Not yet: the lists. Saving a place found on the map would go through Place Catalog (ADR-011) | Place Catalog |
-| Trip Planner (built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the settings box for the optional budget level and hour limits (form and API), the warning when the average price of the trip is above its budget, the warnings when a visit is outside the opening hours of the place or outside the hour limits (and a note when the hours of the place are not known), the walking time estimated between two stops of a day, and the places near a stop. Not in the MVP: real travel times from a routing service (Stretch). A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
-| Itinerary Generator  | Builds a basic itinerary from top-rated places, type filters, distance, the budget average, the wishlist, the hour limits given for the generation and known opening hours. A first algorithm is in `src/domain/itinerary/itinerary.ts`, not connected to the app yet. | Place Catalog, Saved Places                                             |
-| Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, and loads the demo users, places and sample reviews. They are run by hand and reuse the rules of `src/domain` | Database, Geocoding service (external), Place Catalog rules |
-| Publishing (Stretch) | Published itineraries, sharing, bookmarks                                                                                                                                    | Trip Planner                                                            |
-| Reminders (Stretch)  | Scheduler that sends visit reminders                                                                                                                                         | Trip Planner, Notification service (external)                           |
+| Component                       | Responsibility                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Depends on                                                              |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Web App (built)                 | Browser UI for users and admins, including the map and the place page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Backend REST API, Map tiles (external)                                  |
+| Identity (built)                | Users, authentication (Better Auth, see ADR-009), roles                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Database                                                                |
+| Place Catalog (built)           | The whole Place aggregate: places, the city buttons, import, opening hours, the visited marker and the list of visited places, rating recalculation, the top-rated list, the best places near a point, and saving the places found on the map (ADR-011). Live discovery of places and search outside the catalog are built but outside the committed MVP. Suggestions and moderation are post-MVP                                                                                                                                                                                                                                                                                                                                 | Database, Places data source (external), Geocoding service (external)   |
+| Reviews (built)                 | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011)                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Place Catalog                                                           |
+| Saved Places (partly built)     | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks, the My places page and the saved places panel of the trip planner. Not yet: the lists. Saving a place found on the map would go through Place Catalog (ADR-011)                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Place Catalog                                                           |
+| Trip Planner (built)            | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the settings box for the optional budget level and hour limits (form and API), the warning when the average price of the trip is above its budget, the warnings when a visit is outside the opening hours of the place or outside the hour limits (and a note when the hours of the place are not known), the walking time estimated between two stops of a day, and the places near a stop. Not in the MVP: real travel times from a routing service (Stretch). A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
+| Itinerary Generator             | Builds a basic itinerary from top-rated places, type filters, distance, the budget average, the wishlist, the hour limits given for the generation and known opening hours. A first algorithm is in `src/domain/itinerary/itinerary.ts`, not connected to the app yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Place Catalog, Saved Places                                             |
+| Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, and loads the demo users, places and sample reviews. They are run by hand and reuse the rules of `src/domain`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Database, Geocoding service (external), Place Catalog rules             |
+| Publishing (Stretch)            | Published itineraries, sharing, bookmarks                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Trip Planner                                                            |
+| Reminders (Stretch)             | Scheduler that sends visit reminders                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Trip Planner, Notification service (external)                           |
 
 External systems:
 
@@ -283,20 +283,20 @@ The main architecture decisions of the project are recorded here, in one place, 
 there are no separate files to keep in sync. Domain policies are on the EventStorming
 board and in section 2.1.
 
-| ADR     | Decision                                                  | Status                |
-| ------- | --------------------------------------------------------- | --------------------- |
-| ADR-001 | Full-stack architecture with Next.js 15 App Router       | Accepted              |
-| ADR-002 | Places come from import and seed scripts and live discovery (OpenStreetMap) | Accepted (live discovery outside the committed MVP) |
-| ADR-003 | Soft budget metric based on cost points                   | Accepted              |
-| ADR-004 | Search outside the catalog with Nominatim                 | Accepted (outside the committed MVP) |
-| ADR-005 | Honest symbolic places and a Ranking DataTable            | Accepted              |
-| ADR-006 | Data and development environment                          | Accepted              |
-| ADR-007 | Deployment on Vercel and Neon                             | Accepted              |
-| ADR-008 | Rank places by a weighted rating                          | Accepted              |
-| ADR-009 | Authentication with Better Auth                           | Accepted              |
-| ADR-010 | One function recomputes the stored values of a place      | Accepted              |
-| ADR-011 | One function saves a place found on the map, and the rule for its city is an argument | Accepted (built with S19 or the first story that needs it) |
-| ADR-012 | CI on every pull request, with integration tests on a real PostgreSQL and a coverage threshold | Accepted              |
+| ADR     | Decision                                                                                       | Status                                              |
+| ------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| ADR-001 | Full-stack architecture with Next.js 15 App Router                                             | Accepted                                            |
+| ADR-002 | Places come from import and seed scripts and live discovery (OpenStreetMap)                    | Accepted (live discovery outside the committed MVP) |
+| ADR-003 | Soft budget metric based on cost points                                                        | Accepted                                            |
+| ADR-004 | Search outside the catalog with Nominatim                                                      | Accepted (outside the committed MVP)                |
+| ADR-005 | Honest symbolic places and a Ranking DataTable                                                 | Accepted                                            |
+| ADR-006 | Data and development environment                                                               | Accepted                                            |
+| ADR-007 | Deployment on Vercel and Neon                                                                  | Accepted                                            |
+| ADR-008 | Rank places by a weighted rating                                                               | Accepted                                            |
+| ADR-009 | Authentication with Better Auth                                                                | Accepted                                            |
+| ADR-010 | One function recomputes the stored values of a place                                           | Accepted                                            |
+| ADR-011 | One function saves a place found on the map, and the rule for its city is an argument          | Accepted, built in #171                             |
+| ADR-012 | CI on every pull request, with integration tests on a real PostgreSQL and a coverage threshold | Accepted                                            |
 
 #### ADR-001: Full-stack architecture with Next.js 15 App Router
 
@@ -448,7 +448,7 @@ board and in section 2.1.
 
 #### ADR-011: One function saves a place found on the map, and the rule for its city is an argument
 
-- **Status:** Accepted. It is built with the first story that needs it: S19 (live discovery, AC2) or saving a place found on the map to a wishlist or bookmarks, as its first step. The issue is #171, under S19. Update, 3 Dec 2026: the bug that motivated it is fixed in the reviews route (#197: the city by area, `parseDiscoveredPlace`, the place saved in the transaction of the review with an insert that skips duplicates, a refusal outside Porto, Paris and Berlin), but the two copies of the saving code and the two rules for the city are still there, so the decision stands and is not built.
+- **Status:** Accepted. It is built with the first story that needs it: S19 (live discovery, AC2) or saving a place found on the map to a wishlist or bookmarks, as its first step. The issue is #171, under S19. Update, 3 Dec 2026: the bug that motivated it is fixed in the reviews route (#197: the city by area, `parseDiscoveredPlace`, the place saved in the transaction of the review with an insert that skips duplicates, a refusal outside Porto, Paris and Berlin), but the two copies of the saving code and the two rules for the city are still there, so the decision stands and is not built. Update, 11 Dec 2026: built in #171. `findCatalogPlace` and `saveDiscoveredPlace` in `src/lib/discovered-places.ts` look up and save the place for both routes, and the stops route now also skips a duplicate, so two people who add the same new place at the same moment both succeed. The city rules stay as they were, each passed to `parseDiscoveredPlace` as an area: the area of the trip's city (`areaOfCity`) for a stop, the city whose area holds the place (`cityContaining`) for a review. `nearestCity` waits for the team to decide what happens to a place far from every city.
 - **Context:** A place found on the map becomes a `Place` the first time it is reviewed or added to a trip. Two handlers do it, each with its own copy of the sequence. Saving a place from the map to a wishlist or bookmarks would add a third copy, and a second source of places would change all of them. The copies already disagree: `POST /api/reviews` assigns the city Porto without checking the position, `POST /api/trips/[id]/stops` assigns the city of the trip, checks the position against the city areas and saves only after the stop is accepted, and S19 asks for a third rule, the nearest city of the catalog. The rules change often (the place-creation block of the reviews route changed 6 times between 1 and 19 Nov 2026, and the stories to come, S19 and ticket prices, touch it again) and the column `osmPriceLevel` (#157) had to be added in both. The full analysis is in section 4.2 ([change scenarios](#4-future-change-scenarios-coupling-cohesion-and-design-decisions)).
 - **Decision:** Two steps, because a refusal must save nothing. `parseDiscoveredPlace(placeId, raw, cityRule)` (pure, `src/domain/osm/discovered-place.ts`) checks the data and applies a city rule. `saveDiscoveredPlace(db, discovered)` (new, `src/lib/discovered-places.ts`) finds the place by id or OpenStreetMap id or creates it with `source = LAZY_OSM` and the price baseline, and the caller calls it after its own checks, inside its own transaction. A city rule is a function from a position to a city or a refusal, in `src/domain/osm/city-rules.ts`: `cityOfTrip(cityId)` for trips and `nearestCity(cities)` for reviews and saved places (the Strategy pattern, in function form).
 - **Alternatives considered:**
@@ -481,9 +481,9 @@ A change scenario is a plausible future change. Each one is documented with a co
 distance, volatility), a cohesion analysis and an explicit design decision. One scenario is added at the end of
 each iteration, and its decision is recorded as an ADR in [section 3.3](#33-architecture-decision-records-adrs).
 
-| Scenario | Written at | Decision |
-| -------- | ---------- | -------- |
-| 1. Edit and delete a review (US-C2-01), section 4.1 below | End of Iteration 1 | [ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place) |
+| Scenario                                                                       | Written at         | Decision                                                                                                 |
+| ------------------------------------------------------------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------- |
+| 1. Edit and delete a review (US-C2-01), section 4.1 below                      | End of Iteration 1 | [ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place)                                 |
 | 2. Save a place found on the map to a wishlist or bookmarks, section 4.2 below | End of Iteration 2 | [ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument) |
 
 ### 4.1. Scenario 1 — Edit and delete a review (Iteration 1)
@@ -637,16 +637,16 @@ step are volatile.
 
 **The design today.** Two handlers turn a place from the map into a `Place` row, each with its own copy of the sequence:
 
-| Where                                    | How a place from the map is saved                                                                                                                                                                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /api/reviews` (about 80 lines)     | Before the review. City: the first city whose name contains "Porto", created if it does not exist. A missing position becomes the centre of Porto. The position is not checked. Name, address and category fall back to defaults. No handling of two requests creating the same place. |
-| `POST /api/trips/[id]/stops` (about 60 lines) | After the stop is accepted, so a refusal saves nothing (#60). City: the city of the trip, and only if the position is inside its area (`city-areas.ts`). The data is checked by `parseDiscoveredPlace`. A lost race on the unique OpenStreetMap id answers 409. |
+| Where                                         | How a place from the map is saved                                                                                                                                                                                                                                                      |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/reviews` (about 80 lines)          | Before the review. City: the first city whose name contains "Porto", created if it does not exist. A missing position becomes the centre of Porto. The position is not checked. Name, address and category fall back to defaults. No handling of two requests creating the same place. |
+| `POST /api/trips/[id]/stops` (about 60 lines) | After the stop is accepted, so a refusal saves nothing (#60). City: the city of the trip, and only if the position is inside its area (`city-areas.ts`). The data is checked by `parseDiscoveredPlace`. A lost race on the unique OpenStreetMap id answers 409.                        |
 
 **Update, 3 December.** The table above is the state when the scenario was written (19 Nov). PR #197 (2 Dec) changed the first row: the reviews route now
 checks the data with `parseDiscoveredPlace`, takes the city whose area holds the position (`cityContaining`), refuses a place outside Porto, Paris
 and Berlin, and saves the place in the transaction of the review with an insert that skips duplicates. The Porto assignment is gone, so the evidence of the
 drift is smaller. The functional coupling of R1 is not: each route still has its own sequence (look up, check, find the city, insert), and now the
-two rules for the city are written in two different forms. The decision (ADR-011) is therefore unchanged and still waits for #171.
+two rules for the city are written in two different forms. The decision (ADR-011) is therefore unchanged and still waits for #171. #171 built it on 11 Dec: one function saves the place for both routes.
 
 Both write `source = LAZY_OSM`, set the price baseline with `osmPriceLevelOf` and reuse a place that has the same OpenStreetMap
 id. The two rules differ, and neither is the one that the story S19 (live discovery) asks for, "the nearest city
@@ -663,12 +663,12 @@ import, the seed and the backfill script.
 
 **The relationships.**
 
-| #   | Relationship                                                                                       | Strength   | Distance | Volatility | Verdict           |
-| --- | -------------------------------------------------------------------------------------------------- | ---------- | -------- | ---------- | ----------------- |
-| R1  | `POST /api/reviews` and `POST /api/trips/[id]/stops`                                               | Functional | D3       | V4         | Worth redesigning |
-| R2  | Both routes and `src/domain/osm/osm.ts` (`osmIdFromDiscoveredPlaceId`, `osmPriceLevelOf`)          | Contract   | D4       | V3         | Balanced          |
-| R3  | `POST /api/trips/[id]/stops` and `parseDiscoveredPlace` (`src/domain/osm/discovered-place.ts`)     | Model      | D4       | V3         | Tolerable         |
-| R4  | A future saved-places handler and the two routes, if the steps are copied again                    | Functional | D3       | V4         | Worth avoiding    |
+| #   | Relationship                                                                                   | Strength   | Distance | Volatility | Verdict           |
+| --- | ---------------------------------------------------------------------------------------------- | ---------- | -------- | ---------- | ----------------- |
+| R1  | `POST /api/reviews` and `POST /api/trips/[id]/stops`                                           | Functional | D3       | V4         | Worth redesigning |
+| R2  | Both routes and `src/domain/osm/osm.ts` (`osmIdFromDiscoveredPlaceId`, `osmPriceLevelOf`)      | Contract   | D4       | V3         | Balanced          |
+| R3  | `POST /api/trips/[id]/stops` and `parseDiscoveredPlace` (`src/domain/osm/discovered-place.ts`) | Model      | D4       | V3         | Tolerable         |
+| R4  | A future saved-places handler and the two routes, if the steps are copied again                | Functional | D3       | V4         | Worth avoiding    |
 
 **Evidence.**
 
@@ -712,12 +712,12 @@ the map and nothing else), so it is the natural place for the shared part to gro
 
 **Options.**
 
-| Option                                                                                                  | Effect on strength, distance, volatility                                                                                         | Cost                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| A. Do nothing: copy the steps into the saved places route and fix the city of reviews on its own         | Functional coupling between three writers (R1 and R4), V4. The copies keep drifting                                              | Cheapest now, most expensive at each change of the rule                                                               |
-| B. One function in Place Catalog that saves a place from the map. The rule for its city is an argument (a Strategy, as a function) | Functional becomes contract: a caller says "this place, with this city rule". V4 stays but is absorbed in one place         | One module, one level of indirection, and two small functions for the two city rules                                  |
-| C. A separate endpoint "save a place from the map" that the browser calls before the review, the stop or the saved place | One writer, but the place is saved before the caller has accepted its request                                                | Breaks the rule of #60 that a refusal saves nothing (orphan places), needs two requests, and puts the order of the steps in the browser |
-| D. An abstract class with a Template Method and one subclass per caller                                  | Removes the copies, in the form of a class hierarchy                                                                              | The code base uses functions and modules, not classes, and the callers differ in two things only, which arguments say more simply than subclasses |
+| Option                                                                                                                             | Effect on strength, distance, volatility                                                                            | Cost                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A. Do nothing: copy the steps into the saved places route and fix the city of reviews on its own                                   | Functional coupling between three writers (R1 and R4), V4. The copies keep drifting                                 | Cheapest now, most expensive at each change of the rule                                                                                           |
+| B. One function in Place Catalog that saves a place from the map. The rule for its city is an argument (a Strategy, as a function) | Functional becomes contract: a caller says "this place, with this city rule". V4 stays but is absorbed in one place | One module, one level of indirection, and two small functions for the two city rules                                                              |
+| C. A separate endpoint "save a place from the map" that the browser calls before the review, the stop or the saved place           | One writer, but the place is saved before the caller has accepted its request                                       | Breaks the rule of #60 that a refusal saves nothing (orphan places), needs two requests, and puts the order of the steps in the browser           |
+| D. An abstract class with a Template Method and one subclass per caller                                                            | Removes the copies, in the form of a class hierarchy                                                                | The code base uses functions and modules, not classes, and the callers differ in two things only, which arguments say more simply than subclasses |
 
 **Decision.** **Option B** ([ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument)). In two steps, because a refusal must save nothing:
 
@@ -738,13 +738,13 @@ Without a design, that difference becomes a flag inside the function (`if (tripI
 new caller adds a case, and the function has to be edited every time. The **Strategy** pattern captures the varying part
 separately and plugs it in. In TypeScript the strategy is a function, which is the idiom of this code base (CUPID: idiomatic).
 
-| Pattern role           | In this design                                           | Explanation                                                                      |
-| ---------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Strategy (interface)   | The type `CityRule`: position in, city or refusal out    | One signature, so any rule can be plugged in                                     |
-| Concrete strategy A    | `cityOfTrip(cityId)` in `city-rules.ts`                  | The city of the trip, if the position is inside its area (a trip never holds a place of another city) |
-| Concrete strategy B    | `nearestCity(cities)` in `city-rules.ts`                 | The rule of S19                                                                  |
-| Context                | `parseDiscoveredPlace`                                   | Validates the data and delegates the choice of the city to the rule it is given  |
-| Client                 | The three route handlers                                 | Each one chooses the rule and decides when to save                               |
+| Pattern role         | In this design                                        | Explanation                                                                                           |
+| -------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Strategy (interface) | The type `CityRule`: position in, city or refusal out | One signature, so any rule can be plugged in                                                          |
+| Concrete strategy A  | `cityOfTrip(cityId)` in `city-rules.ts`               | The city of the trip, if the position is inside its area (a trip never holds a place of another city) |
+| Concrete strategy B  | `nearestCity(cities)` in `city-rules.ts`              | The rule of S19                                                                                       |
+| Context              | `parseDiscoveredPlace`                                | Validates the data and delegates the choice of the city to the rule it is given                       |
+| Client               | The three route handlers                              | Each one chooses the rule and decides when to save                                                    |
 
 **Template Method was considered and not used** (option D): it would put the steps in an abstract class and let each caller
 override the city, but the callers do not need to inherit anything, and a function with one argument is smaller than a class
@@ -816,11 +816,11 @@ stay in `decideAccess`, which is pure and tested without the authentication libr
 
 **Mapping to the implementation.**
 
-| Pattern role | Concrete implementation | Explanation |
-| --- | --- | --- |
-| Facade | [`requireUser`](../src/lib/guard.ts) in `src/lib/guard.ts` | Reads the session, asks the policy, builds the refusal. Returns a tagged result: `{ ok: true, user }` or `{ ok: false, response }`. |
+| Pattern role      | Concrete implementation                                                                                                                                                                     | Explanation                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Facade            | [`requireUser`](../src/lib/guard.ts) in `src/lib/guard.ts`                                                                                                                                  | Reads the session, asks the policy, builds the refusal. Returns a tagged result: `{ ok: true, user }` or `{ ok: false, response }`.                           |
 | Subsystem classes | `auth.api.getSession` ([`src/lib/auth.ts`](../src/lib/auth.ts)), [`decideAccess`](../src/domain/identity/access.ts), [`isAllowedOrigin`](../src/domain/identity/origin.ts), `Response.json` | The session comes only from the cookie, never from the body. The policy decides 403 (wrong origin on a request that changes data) before 401 (not logged in). |
-| Clients | The handlers of `src/app/api/` for trips, stops, itinerary, reviews, saved places and visits, e.g. [`src/app/api/trips/[id]/route.ts`](../src/app/api/trips/[id]/route.ts) | Each starts with `const guard = await requireUser(request); if (!guard.ok) return guard.response;` and uses `guard.user.id` as the owner. |
+| Clients           | The handlers of `src/app/api/` for trips, stops, itinerary, reviews, saved places and visits, e.g. [`src/app/api/trips/[id]/route.ts`](../src/app/api/trips/[id]/route.ts)                  | Each starts with `const guard = await requireUser(request); if (!guard.ok) return guard.response;` and uses `guard.user.id` as the owner.                     |
 
 **Illustration:**
 
@@ -861,11 +861,11 @@ behind one interface, chosen at run time by a context that owns the data. `Place
 
 **Mapping to the implementation.**
 
-| Pattern role | Concrete implementation | Explanation |
-| --- | --- | --- |
-| Context | [`PlaceExplorer`](../src/components/PlaceExplorer.tsx), state `viewMode: "table" \| "grid"` | Owns filtering, ordering and paging, and renders `viewMode === "table" ? <PlaceDataTable {...listProps} /> : <PlaceGrid {...listProps} />`. |
-| Strategy (interface) | `PlaceDataTableProps` and `PlaceGridProps` | The same eight members: the page of places, the counts, and the callbacks `onPageChange`, `onSelectMapCenter`, `onOpenReview`. |
-| Concrete strategies | [`PlaceDataTable`](../src/components/PlaceDataTable.tsx), [`PlaceGrid`](../src/components/PlaceGrid.tsx) | Each lays out what it receives and calls back for every action. Neither of them filters, sorts or fetches. |
+| Pattern role         | Concrete implementation                                                                                  | Explanation                                                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Context              | [`PlaceExplorer`](../src/components/PlaceExplorer.tsx), state `viewMode: "table" \| "grid"`              | Owns filtering, ordering and paging, and renders `viewMode === "table" ? <PlaceDataTable {...listProps} /> : <PlaceGrid {...listProps} />`. |
+| Strategy (interface) | `PlaceDataTableProps` and `PlaceGridProps`                                                               | The same eight members: the page of places, the counts, and the callbacks `onPageChange`, `onSelectMapCenter`, `onOpenReview`.              |
+| Concrete strategies  | [`PlaceDataTable`](../src/components/PlaceDataTable.tsx), [`PlaceGrid`](../src/components/PlaceGrid.tsx) | Each lays out what it receives and calls back for every action. Neither of them filters, sorts or fetches.                                  |
 
 **Illustration:**
 
@@ -881,9 +881,9 @@ behind one interface, chosen at run time by a context that owns the data. `Place
   explicit and let the compiler check both. The pagination controls are also drawn by each layout, so they are
   duplicated too (see section 6 for this kind of smell).
 - _Limit of the example:_ the two strategies differ in markup, not in an algorithm, so this is a light instance of the pattern
-  (the same idea as the layout managers of Swing, which the course uses as its example). A stronger instance is planned,
-  not built: the city rules of ADR-011 (`cityOfTrip` and `nearestCity`, functions from a position to a city) behind one
-  call. It will be described here once #171 is merged.
+  (the same idea as the layout managers of Swing, which the course uses as its example). A stronger instance would be
+  the city rules of ADR-011 (`cityOfTrip` and `nearestCity`, functions from a position to a city) behind one call. #171
+  kept the two rules as areas passed to `parseDiscoveredPlace`, so that instance is not built.
 - _Alternative: one component with a `layout` flag_ and `if`s inside: fewer files, but every change to one layout
   would be made next to the other, and the two layouts have little markup in common (a `<table>` against a grid of
   cards). _Alternative: CSS only_ (one markup restyled as cards): not workable here, because the table needs header
@@ -912,13 +912,13 @@ the mechanism.
 
 **Mapping to the implementation.**
 
-| Pattern role | Concrete implementation | Explanation |
-| --- | --- | --- |
-| Subject | [`SavedPlacesProvider`](../src/components/SavedPlacesProvider.tsx) | Holds `SavedPlacesState` (status, saved entries, pending changes, message). `toggle` and `reload` are the only ways to change it. |
-| State and its rules | [`savedPlacesReducer`](../src/domain/saved-places/saved-places.ts) in the domain | Pure: `change-started` applies the change at once (optimistic), `change-done` keeps it, `change-failed` undoes it and sets the message. |
-| attach / getState | `useSavedPlaces()` | A component subscribes by calling it. It returns null outside a provider, so a button renders nothing there. |
-| Concrete observers | [`SavePlaceButtons`](../src/components/SavePlaceButtons.tsx) (table, cards, map popup, place page), [`MyPlacesView`](../src/components/MyPlacesView.tsx), [`PlannerSavedPlaces`](../src/components/PlannerSavedPlaces.tsx) | Each reads the state it shows and calls `toggle`. None of them calls the API. |
-| notify | A new context value after each dispatch | Every subscriber re-renders with the same state. |
+| Pattern role        | Concrete implementation                                                                                                                                                                                                    | Explanation                                                                                                                             |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Subject             | [`SavedPlacesProvider`](../src/components/SavedPlacesProvider.tsx)                                                                                                                                                         | Holds `SavedPlacesState` (status, saved entries, pending changes, message). `toggle` and `reload` are the only ways to change it.       |
+| State and its rules | [`savedPlacesReducer`](../src/domain/saved-places/saved-places.ts) in the domain                                                                                                                                           | Pure: `change-started` applies the change at once (optimistic), `change-done` keeps it, `change-failed` undoes it and sets the message. |
+| attach / getState   | `useSavedPlaces()`                                                                                                                                                                                                         | A component subscribes by calling it. It returns null outside a provider, so a button renders nothing there.                            |
+| Concrete observers  | [`SavePlaceButtons`](../src/components/SavePlaceButtons.tsx) (table, cards, map popup, place page), [`MyPlacesView`](../src/components/MyPlacesView.tsx), [`PlannerSavedPlaces`](../src/components/PlannerSavedPlaces.tsx) | Each reads the state it shows and calls `toggle`. None of them calls the API.                                                           |
+| notify              | A new context value after each dispatch                                                                                                                                                                                    | Every subscriber re-renders with the same state.                                                                                        |
 
 **Illustration:**
 
@@ -1034,10 +1034,9 @@ or the nearest city). The _Substitute Algorithm_ step, making the reviews route 
 like the stops route, was done in #197, together with a test that a place reviewed outside Porto is saved in its own
 city. The tests to keep are the route tests of both endpoints.
 
-**Implementation status.** Planned in #171 (not started). The bug was fixed on 2 Dec in #197, without removing the copies.
+**Implementation status.** Done in #171 (11 Dec): `src/lib/discovered-places.ts` holds the shared steps and both routes call it. The bug was fixed before, on 2 Dec in #197.
 A smaller instance of the same smell was fixed on
 1 Dec 2026: the budget levels (`€`, `€€`, `€€€`) were defined twice, in `itinerary-settings.ts` and in
 `trip-average.ts`, and could drift so that a level saved by the settings API would never warn. PR #193 removed the
 second copy and made `trip-average.ts` import the original, with a test that the trip average accepts every level
 the settings accept.
-
