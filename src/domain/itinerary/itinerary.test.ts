@@ -679,6 +679,40 @@ describe("opening hours (#75, AC6)", () => {
     expect(second.startMinute).toBeGreaterThanOrEqual(13 * 60);
   });
 
+  it("refuses a visit that meets a break in the middle of its hour", () => {
+    const plan = visit("Mo-Su 09:00-09:30,09:45-18:00");
+
+    // 09:00 is open and 09:59 is open, but 09:30 to 09:45 is closed
+    expect(plan.days[0].stops[0].startMinute).toBeGreaterThanOrEqual(
+      9 * 60 + 45
+    );
+  });
+
+  it("gives lunch to a wishlist restaurant that opens inside the lunch window before an ordinary one that is open", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({
+        id: "wish",
+        name: "wish",
+        category: "RESTAURANT",
+        isWishlist: true,
+        openingHours: "Mo-Su 12:30-23:00",
+      }),
+      lello({ id: "plain", name: "plain", category: "RESTAURANT" }),
+    ]);
+
+    const lunch = plan.days[0].stops.find((stop) => stop.isLunch);
+    expect(lunch?.place.id).toBe("wish");
+    expect(lunch?.visitTime).toBe("12:30");
+  });
+
+  it("refuses an invalid date instead of ignoring the hours of that day", () => {
+    expect(() =>
+      generateItinerary(constraints({ dayDates: [new Date(NaN)] }), [
+        clerigos(),
+      ])
+    ).toThrow(/invalid date/);
+  });
+
   it("reads the hours of the weekday of each day", () => {
     const plan = generateItinerary(constraints({ dayDates: days(2) }), [
       clerigos({ openingHours: "Tu-Su 09:00-18:00" }),

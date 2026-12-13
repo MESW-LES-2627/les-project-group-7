@@ -185,15 +185,18 @@ const openForAnHour = (
   date: Date,
   startMinute: number
 ) =>
-  [startMinute, startMinute + 59].every((minute) => {
-    const nextDay = minute >= MINUTES_PER_DAY;
-    const status = openingStatus(
-      place.openingHours,
-      nextDay ? new Date(date.getTime() + MS_PER_DAY) : date,
-      hhmm(nextDay ? minute - MINUTES_PER_DAY : minute)
-    );
-    return status !== "outside";
-  });
+  // Every 15 minutes of the hour and its last minute, so a break in the middle of it is seen
+  [0, 15, 30, 45, 59]
+    .map((offset) => startMinute + offset)
+    .every((minute) => {
+      const nextDay = minute >= MINUTES_PER_DAY;
+      const status = openingStatus(
+        place.openingHours,
+        nextDay ? new Date(date.getTime() + MS_PER_DAY) : date,
+        hhmm(nextDay ? minute - MINUTES_PER_DAY : minute)
+      );
+      return status !== "outside";
+    });
 
 /**
  * Builds a day-by-day itinerary from candidate places. The same places give the same plan.
@@ -207,6 +210,23 @@ export function generateItinerary(
   candidates: PlaceCandidate[]
 ): ItineraryPlan {
   const { dayStartMinute, dayEndMinute, budgetLevel } = constraints;
+
+  // An invalid date makes `openingStatus` answer "unknown", so the hours of that day would not count
+  if (constraints.dayDates.some((date) => Number.isNaN(date.getTime()))) {
+    throw new Error("generateItinerary: dayDates has an invalid date");
+  }
+
+  // The same place is asked about the same minute many times while the day waits for it to open
+  const openCache = new Map<string, boolean>();
+  const isOpen = (place: PlaceCandidate, date: Date, startMinute: number) => {
+    const key = `${place.id}|${date.getTime()}|${startMinute}`;
+    let open = openCache.get(key);
+    if (open === undefined) {
+      open = openForAnHour(place, date, startMinute);
+      openCache.set(key, open);
+    }
+    return open;
+  };
 
   // The places not scheduled yet, best ranked first. What is left at the end fits no day.
   const pool = rankPlaces(candidates);
@@ -251,10 +271,10 @@ export function generateItinerary(
         while (
           wait &&
           startMinute <= lastStart &&
-          !openForAnHour(place, date, startMinute)
+          !isOpen(place, date, startMinute)
         )
           startMinute += WAIT_STEP_MINUTES;
-        if (startMinute > lastStart || !openForAnHour(place, date, startMinute))
+        if (startMinute > lastStart || !isOpen(place, date, startMinute))
           continue;
 
         const tier = budgetTier(place, counted, budgetLevel);
@@ -329,11 +349,9 @@ export function generateItinerary(
       schedule(next, false);
 
     // Lunch: the best restaurant that can start inside the window. If none fits, the day has no lunch.
-    const lunch =
-      best(options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END)) ??
-      soonest(
-        options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END, true)
-      );
+    const lunch = best(
+      options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END, true)
+    );
     if (lunch) schedule(lunch, true);
 
     // Afternoon: sights and wishlist restaurants (AC3); the other restaurants only when nothing else fits.
