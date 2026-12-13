@@ -287,6 +287,24 @@ describe("POST /api/trips/[id]/stops: a place of the map that is not in the cata
     expect(paid).toMatchObject({ priceLevel: "€€", osmPriceLevel: null });
   });
 
+  it("saves the charge tag of a place found on the map, and none for a place without one (US-S11-01)", async () => {
+    await call({
+      dayId: "d1",
+      placeId: "osm-node-5003",
+      place: { ...MAP_PLACE, osmCharge: " 4 EUR;2 EUR @ students " },
+    });
+    await call({
+      dayId: "d1",
+      placeId: "osm-node-5004",
+      place: MAP_PLACE,
+    });
+
+    const charged = data.places.find((item) => item.id === "osm-node-5003");
+    const free = data.places.find((item) => item.id === "osm-node-5004");
+    expect(charged?.osmCharge).toBe("4 EUR;2 EUR @ students");
+    expect(free?.osmCharge).toBeNull();
+  });
+
   it("uses the place of the catalog that has the same OpenStreetMap id, instead of a second copy", async () => {
     data.places[0].osmId = "node/4242";
     const placesBefore = data.places.length;
