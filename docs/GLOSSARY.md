@@ -27,7 +27,7 @@ This glossary defines the ubiquitous language for the place review and itinerary
 ### City
 
 - **Definition:** The geographical boundary containing places and serving as the destination for a trip.
-- **Key Attributes:** `id`, `name`, `country`, `latitude`, `longitude`, `timezone` (the IANA name of the city's time zone, for example `Europe/Lisbon`: the dates and times of a trip are local to it).
+- **Key Attributes:** `id`, `name`, `country`, `latitude`, `longitude`, `timezone` (the IANA name of the city's time zone, for example `Europe/Lisbon`; the dates and times of a trip are local to it).
 
 ### PlaceCategory
 
@@ -86,7 +86,7 @@ This glossary defines the ubiquitous language for the place review and itinerary
 - **Key Attributes:** `id`, `userId`, `name`, `createdAt`.
 - **ListEntry:**
   - Join entity linking `SavedList` to a `Place` with `addedAt` (in the schema it references `Place`, not `SavedPlace`).
-  - **Consistency Rule:** a list only holds bookmarked places. When a bookmark is removed, a policy removes that place from all the user's lists. One place can be in several lists. The application enforces this rule, not the database: in the schema `ListEntry` references `Place`.
+  - **Consistency Rule:** a list only holds bookmarked places. When a bookmark is removed, a policy removes that place from all the user's lists. One place can be in several lists. The application enforces this rule, not the database, because in the schema `ListEntry` references `Place`.
 - **Commands:** _Create list_, _Change list_ (rename or delete), _Add or remove place_.
 
 ---
@@ -133,7 +133,7 @@ This glossary defines the ubiquitous language for the place review and itinerary
 - **Rules:**
   - A stop calculates `isOutsideOpeningHours()` against `Place.openingHours` when `visitTime` is specified, and the plan raises a _Plan warning_ when it is outside (only where hours are known).
   - The walking time between consecutive stops of the same `Day` is estimated from the straight-line distance, with a street detour of 1.3 and a speed of 4.5 km/h, and shown as "≈ N min walk".
-  - **Order of the stops of a day:** the order is the person's. A new stop goes last, and any stop can be moved to another position or to another `Day`. One rule protects the visit times: the stops that have a `visitTime` always stay in the order of their times, and the stops without one can be anywhere between them. A new stop with a time goes right after the last stop with the same or an earlier time (or before the first stop with a time, if all are later). Setting or changing a time moves the stop only if the order would break, and clearing it moves nothing. Moving a stop with a time past a stop with a later or an earlier time is refused (`TIME_ORDER`): the time has to change first. The rule is in `stop-order.ts` and is unit tested.
+  - **Order of the stops of a day:** the order is the person's. A new stop goes last, and any stop can be moved to another position or to another `Day`. One rule protects the visit times: the stops that have a `visitTime` always stay in the order of their times, and the stops without one can be anywhere between them. A new stop with a time goes right after the last stop with the same or an earlier time (or before the first stop with a time, if all are later). Setting or changing a time moves the stop only if the order would break, and clearing it moves nothing. Moving a stop with a time past a stop with a later or an earlier time is refused (`TIME_ORDER`), so the time has to change first. The rule is in `stop-order.ts` and is unit tested.
   - **Places in a trip:** a `Place` is a stop of a trip at most once, on any day, and has to be a place of the trip's `City`. A place discovered on the map that is not in the catalog yet is saved in the catalog, in the city of the trip, when it is first added, and only if its position is inside the area of that city (`city-areas.ts`, the same areas as the import of the places). A place outside the area is refused and nothing is saved.
 
 ---
@@ -192,10 +192,10 @@ The trip's `budgetLevel` is a soft target for the average cost points of the who
 
 - **Definition:** Choosing a city, browsing its places, filtering by type, price level and rating, and sorting by rating. It runs on our own PostgreSQL data only.
 - **Behavior:**
-  - **City choice:** one button for each city (with its number of places) and "All Cities". There is no city search box: the catalog has three cities. Choosing a city lists only its places and flies the map to zoom 13, so the whole city is in view.
+  - **City choice:** one button for each city (with its number of places) and "All Cities". There is no city search box because the catalog has three cities. Choosing a city lists only its places and flies the map to zoom 13, so the whole city is in view.
   - **Place search:** a place matches when its name or address contains the text, with the same rule (case, accents, `ß`). The list, the map pins and the search popup use the same rule.
   - **Choosing a place in the search popup** does not open the review dialog: the map flies to the place (zoom 16) and its name fills the search box. Its pin stays visible whatever the filters say, until the user types again, chooses another place or city, or rates it. Rating stays reachable from the pin.
-  - **Filters and order:** type, price level and minimum rating combine with AND. The list is always sorted by rating score (there is no sort control yet) and shows every matching place of the city, in pages, wherever the map is: moving the map does not change the ranking.
+  - **Filters and order:** type, price level and minimum rating combine with AND. The list is always sorted by rating score (there is no sort control yet) and shows every matching place of the city, in pages, wherever the map is, and moving the map does not change the ranking.
 
 ### Place Page (MVP)
 

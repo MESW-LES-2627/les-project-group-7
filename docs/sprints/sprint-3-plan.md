@@ -32,7 +32,7 @@ Rule for this sprint: a story comes in only if all its tasks come in, and no epi
 
 ## Issues and assignees
 
-Estimates are left for planning: each person estimates their own.
+Estimates are left for planning, and each person estimates their own.
 
 | Assignee         | Issues                                                                  |
 | :--------------- | :---------------------------------------------------------------------- |

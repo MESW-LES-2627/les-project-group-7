@@ -175,7 +175,7 @@ in the [MVP](mvp.md). Each idea is tagged:
 
 Even in the dream version, the app is **not** a booking engine, a payment
 platform or a general social network. Those would pull the product away from its
-core: *trustworthy rankings that build good plans*.
+core of *trustworthy rankings that build good plans*.
 
 ## 8. What success looks like
 

@@ -3,7 +3,7 @@
 Group 7 · MESW LES 2026-27
 
 Work is **Done** only when every rule that applies to it is true. Work that does not
-meet the rules goes back to the backlog. The rules are short on purpose: we can check
+meet the rules goes back to the backlog. The rules are short on purpose, so we can check
 all of them at every pull request.
 
 Three levels: [Story](#1-story-done) (merged into `dev`),

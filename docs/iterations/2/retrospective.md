@@ -31,7 +31,7 @@ Iteration 3" is a proposal, to agree on at the retrospective meeting.
 - The planner was merged working but not usable. Each part was built and checked alone, and nobody used the page from
   the start to the end before the merge. On 19 Nov we saw that there was no map to choose a place from, the wishlist was
   on another page and a stop said nothing about its place. The redesign is in #174.
-- The checks of GitHub Actions do not start: the jobs fail after 1 to 4 seconds with "The job was not started because
+- The checks of GitHub Actions do not start. The jobs fail after 1 to 4 seconds with "The job was not started because
   recent account payments have failed or your spending limit needs to be increased". So "build, lint and tests pass on
   the pull request" was checked by hand. The pipeline (#80, pull request #152) is not merged. Since 20 Nov, when the
   repository became public, the checks of GitHub Actions run again.

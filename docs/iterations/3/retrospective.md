@@ -3,7 +3,7 @@
 Group 7 · MESW LES 2026-27 · Iteration 3 (20 Nov to 4 Dec 2026)
 
 This retrospective is about how we worked: planning, coordination, reviews and the rules we set ourselves. The facts come
-from the [sprint plan](../../sprints/sprint-3-plan.md), the pull requests and GitHub. This is a draft: the team confirms
+from the [sprint plan](../../sprints/sprint-3-plan.md), the pull requests and GitHub. This is a draft, and the team confirms
 it in the retrospective meeting and changes what it does not agree with.
 
 ## What went well
