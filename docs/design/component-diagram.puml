@@ -24,6 +24,8 @@ legend right
   **How to read this diagram**
   Dashed arrow = depends on (calls) the component it points to.
   Solid arrow = connects to a person, the database or an external system.
+  Box "DeTourist" = the boundary of the system. Everything inside is built
+  by the team. People and the pink clouds are outside it.
   Lollipop (REST API) = interface that the backend offers to the Web App.
   Plain line from the REST API = this component is reachable through the API.
   Box "Backend" = the server side of the one Next.js app. Each component in it is a module.
@@ -32,6 +34,8 @@ endlegend
 
 actor "User" as user
 actor "Admin" as admin
+
+rectangle "DeTourist\n(the system: one Next.js app and its database)" as system #FFFFFF {
 
 component "Web App\n(browser UI, map,\nplace page)" as web <<built>> #D6ECFA
 
@@ -52,6 +56,8 @@ component "Import and seed scripts\n(CLI: import-osm, seed)\nPlace Catalog: impo
 
 database "PostgreSQL\n(via Prisma)" as db #E8E8E8
 
+}
+
 cloud "Places data source\n(OpenStreetMap, Overpass)\nlive discovery: built,\noutside the committed MVP" as places #F8C9D8
 cloud "Map tiles\n(OpenStreetMap)" as tiles #F8C9D8
 cloud "Routing service\n(on foot, by car,\npublic transport)\nStretch" as routing #F8C9D8
@@ -63,6 +69,7 @@ admin --> web
 admin --> scripts : runs
 web --> api : HTTPS / JSON
 web --> tiles : map tiles
+web --> db : server-rendered pages\nread places and trips\n(Prisma, not the API)
 api - identity
 api - catalog
 api - reviews
@@ -82,9 +89,9 @@ reminders ..> planner : upcoming visits
 scripts --> geocoding : places of a city
 scripts --> db : places, demo users,\nsample reviews
 scripts ..> catalog : same rules\n(categories, ratings)
-catalog ..> places : live discovery
-catalog ..> geocoding : search outside\nthe catalog
-planner ..> routing : real travel times\n(Stretch)
+catalog --> places : live discovery
+catalog --> geocoding : search outside\nthe catalog
+planner --> routing : real travel times\n(Stretch)
 reminders --> notif : send reminder
 
 

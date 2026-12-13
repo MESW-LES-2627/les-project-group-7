@@ -128,6 +128,34 @@ yellow (small) = actor, yellow (tall) = aggregate, pink = open issue, grey = not
 - A place can be in several lists, and a list can hold any bookmarked place.
 - A published itinerary is a copy, so it survives the deletion of the original trip.
 
+#### From the board to the domain model
+
+Each finding of the board became a part of the [domain model](#22-domain-model):
+
+| On the board                                                                  | In the domain model                                                                                  |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Aggregates User, Review, Reminder, Place suggestion                           | The classes User, Review, Reminder and PlaceSuggestion                                               |
+| Aggregate Trip, and the events _Days added_ and _Days removed_                | Trip with its parts Day, Itinerary and ItineraryStop. The two events are Days created and deleted with the trip, not classes |
+| Aggregate Place, and the event _Place visited_                                | Place with City, Visit and DiscoveredPlace (the places found on the map, which the board does not show yet) |
+| Event _Place rating and price level updated_                                  | The derived attributes `/averageRating`, `/reviewCount`, `/ratingScore` and `/priceLevel` of Place   |
+| Event _Plan warning raised_                                                   | The derived attributes `/outsideOpeningHours` and `/outsideHourLimits` of ItineraryStop, and `/averageCostPoints` of Itinerary |
+| Command _Generate itinerary_, and the nearby places of the planner            | The value objects GenerationRequest and NearbySuggestion                                             |
+| Event _Itinerary generated_ and command _Edit itinerary_                      | The attribute `mode` (MANUAL or GENERATED) of Itinerary                                              |
+| Aggregates Saved places and List                                              | SavedPlace (wishlist and bookmark as its `type`) and SavedList                                       |
+| Aggregate Published itinerary                                                 | PublishedItinerary and PublishedStop                                                                 |
+| Actor Moderator                                                               | A User with the role ADMIN, not a class of its own                                                   |
+| External systems (places data source, notification service, routing, geocoding) | No class: they are outside the model and appear in the [component diagram](#31-component-diagram)    |
+| The policies                                                                  | No class. They are rules between aggregates (section 2.1, Policies)                                  |
+
+#### Open questions
+
+The board has no open-issue notes (pink) left. These questions are still open:
+
+- **List entries.** Should a list entry point at the place or at the bookmark? The schema uses the place and the application would have to keep the rule (see [section 2.2](#22-domain-model)).
+- **City of a reviewed place.** A review takes the city whose area holds the place and refuses a place outside the three cities. The nearest city of the catalog (S19) is not decided (ADR-002, ADR-011).
+- **Travel times.** The provider of real travel times on foot, by car and by public transport is not chosen (Stretch).
+- **Reminders.** The channel that sends a reminder (e-mail or push) is not chosen (Stretch).
+
 ### 2.2. Domain model
 
 - **Diagram:** ![Domain model](design/domain-model.png)
@@ -149,28 +177,32 @@ Terms are defined in the [glossary](GLOSSARY.md).
 | `<<value object>>`                | Has no identity of its own, defined only by its values                                               |
 | `<<enumeration>>`                 | Fixed set of allowed values, shared by several classes                                               |
 | `<<post-MVP>>`                    | Designed, not in the MVP                                                                             |
+| `<<become>>` (dashed arrow)       | The same thing at a later time: a DiscoveredPlace is saved as a Place                                |
 
-| Class                          | Aggregate           | Key attributes                                                                               | Main associations                                                                         |
-| ------------------------------ | ------------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| User                           | User                | username, email, role (USER / ADMIN)                                                         | writes Reviews, makes Visits, saves Places, owns Lists, plans Trips. An ADMIN is also the moderator of suggestions |
-| City                           | Place               | name, country, latitude, longitude, timezone                                                           | contains Places, destination of Trips                                                     |
-| Place                          | Place               | name, description, category, address, latitude, longitude, openingHours (optional), /priceLevel, /averageRating, /reviewCount | belongs to a City, has Reviews and Visits                       |
-| DiscoveredPlace (value object) | Place               | name, address (optional), category (optional), latitude, longitude, priceLevel (optional)    | a place found on the map or in the search that the catalog does not have yet. It becomes a Place the first time it is reviewed or added to a trip, in a City |
-| Visit                          | Place               | visitedAt                                                                                    | links a User to a Place (at most one per pair). Created when the user posts a review      |
-| PlaceSuggestion (post-MVP)     | Place suggestion    | proposedName, proposedCategory, proposedAddress, status, suggestedAt, decidedAt (optional)   | suggested by a User, decided by a moderator (ADMIN), proposed in a City, approved as a Place |
-| Review                         | Review              | rating (1..5), priceLevel (FREE, €, €€ or €€€, required when posted), text, createdAt, updatedAt                                        | written by a User about a Place (a user reviews a given place at most once)               |
-| SavedPlace                     | Saved places        | type (WISHLIST / BOOKMARK)                                                                   | a User saves a Place                                                                      |
-| SavedList                      | List                | name                                                                                         | owned by a User, contains bookmarked SavedPlaces                                          |
-| Trip                           | Trip                | name, startDate, endDate                                                                     | owned by a User, goes to a City, has Days and one Itinerary                               |
-| Day                            | Trip                | dayNumber, date                                                                              | part of a Trip, one per date between the start and end date                               |
-| Itinerary                      | Trip                | mode (MANUAL / GENERATED), budgetLevel (optional, €, €€ or €€€: target average price of the whole trip), dayStart and dayEnd (optional hour limits, the end after the start when both are set), /averageCostPoints | part of a Trip (exactly one, created empty with it), schedules ItineraryStops |
-| ItineraryStop                  | Trip                | visitTime (optional), position, /outsideOpeningHours, /outsideHourLimits, /travelTimeFromPreviousStop | on a Day, visits a Place                                                                  |
-| NearbySuggestion (value object) | Place              | /distance, /walkingTime                                                                      | suggests a Place near an ItineraryStop, to add to the day of that stop. Calculated when asked, never stored |
-| Reminder (post-MVP)            | Reminder            | sentAt                                                                                       | reminds of an ItineraryStop. Created when the visit time is near                          |
-| PublishedItinerary (post-MVP)  | Published itinerary | title, publishedAt                                                                           | published by a User, bookmarked by Users, has PublishedStops (a copy of an itinerary)     |
-| PublishedStop (post-MVP)       | Published itinerary | dayNumber, visitTime (optional), position                                                    | visits a Place                                                                            |
-| PriceLevel (enumeration)       | shared              | FREE = 0, € = 1, €€ = 2, €€€ = 3 (cost points)                                               | used by Place and Review (all four values). The budget level of an itinerary uses € to €€€. An unknown price is not counted                         |
-| PlaceCategory (enumeration)    | shared              | RESTAURANT, MUSEUM, MONUMENT, PARK, CAFE, BAR, OTHER                                         | used by Place and PlaceSuggestion (the types chosen for a generation are not saved)                                        |
+The attributes, multiplicities and rules of each class are in the diagram and its notes. The table only says what each class stands for.
+
+| Class                           | Aggregate           | What it stands for                                                                                  |
+| ------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------- |
+| User                            | User                | A person with an account. A user with the ADMIN role is also the moderator of suggestions            |
+| City                            | Place               | A city of the catalog. Its time zone gives the dates and times of the trips that go there            |
+| Place                           | Place               | A place of the catalog that people review, save, visit and add to trips                              |
+| DiscoveredPlace (value object)  | Place               | A place found on the map or in the search that the catalog does not have yet                         |
+| Visit                           | Place               | The fact that a user has been to a place. Created when the user posts a review                       |
+| PlaceSuggestion (post-MVP)      | Place suggestion    | A place proposed by a user, decided by a moderator                                                   |
+| Review                          | Review              | The rating, price level and text a user gives a place                                                |
+| SavedPlace                      | Saved places        | A place a user wishes to go to (wishlist) or remembers for later (bookmark)                          |
+| SavedList                       | List                | A named group of bookmarked places of a user                                                         |
+| Trip                            | Trip                | A visit to a city on some dates, with its days and its itinerary                                     |
+| Day                             | Trip                | One date of a trip                                                                                   |
+| Itinerary                       | Trip                | The plan of a trip: its stops, and the optional budget level and hour limits                         |
+| ItineraryStop                   | Trip                | One place visited on a day, optionally at a time                                                     |
+| GenerationRequest (value object) | Trip               | What the person gives to generate an itinerary                                                       |
+| NearbySuggestion (value object) | Place               | A place of the catalog near a stop, offered to add to the day of that stop                           |
+| Reminder (post-MVP)             | Reminder            | A notice sent when the visit time of a stop is near                                                  |
+| PublishedItinerary (post-MVP)   | Published itinerary | A copy of an itinerary that a user shares with others                                                |
+| PublishedStop (post-MVP)        | Published itinerary | One place of a published itinerary                                                                   |
+| PriceLevel (enumeration)        | shared              | The cost points FREE, €, €€ and €€€                                                                  |
+| PlaceCategory (enumeration)     | shared              | The type of a place                                                                                  |
 
 Design notes:
 
@@ -179,40 +211,30 @@ Design notes:
   place, and all operations. The database schema and the components add them.
 - Wishlist and bookmark are one class with a type, because they behave the same.
   Only the wishlist feeds the itinerary generator.
-- A list is its own aggregate and holds bookmarked places only. A policy removes a
-  place from the lists when its bookmark is removed, and one place can be in several
-  lists.
-- Days are part of the Trip and follow its date range. Deleting a Trip deletes its
-  Days, Itinerary and stops. This is inside the aggregate, not a policy.
-- A published itinerary is a copy, so it survives the deletion of the original trip.
-- A nearby suggestion is a value object calculated when the planner asks for it. It holds the places
-  of the catalog within 1 km of a stop (2 km when fewer than 3 are that near), best rated
-  first by the weighted rating of ADR-008, without the places already in the trip.
-- A stop can be outside the opening hours of its place and outside the hour limits of the
-  itinerary. Both only warn. A time right on a limit is inside, and a limit that is not set
-  never warns.
-- _Top-rated places_ is a read model (a query), not a class. `/averageRating`,
-  `/reviewCount` and `/priceLevel` are derived from the reviews of the place. The
-  price level is free when OpenStreetMap says there is no fee, and it stays free
-  until 2 reviews give a paid price. Otherwise it is the most common price level in
-  the reviews.
+- A list is its own aggregate and holds bookmarked places only. In the model a SavedList
+  contains SavedPlaces of type BOOKMARK. The database schema is looser: its list entry
+  (`ListEntry`) points at the `Place`, not at the bookmark, so the database alone does not stop a
+  list from holding a place that is not bookmarked. The application keeps the rule: adding
+  an entry requires the bookmark of the user, and removing the bookmark deletes the
+  entries of that place in the user's lists (the policy of section 2.1, task "List entries API and bookmark
+  cascade" of US-D2-02, not built yet). The lists API of US-D2-01 (#226, in progress) only creates,
+  renames, deletes and lists the lists. Pointing the entry at the `SavedPlace` is an alternative: the database would enforce
+  the rule and delete the entries with the bookmark. The choice is still open and is made
+  with the author of the lists before the entries are built.
+- The price level of a place has two sources that are kept apart. What OpenStreetMap
+  says (`osmPriceLevel`: free, or nothing) is never changed by a review. When the
+  reviews no longer give a price, the price level goes back to it.
 - Visit belongs to the Place aggregate, as on the EventStorming board. The Review
   aggregate only triggers it through a policy, so deleting a review does not remove
   the Visit.
 - Place suggestion is its own aggregate (Dream). When a suggestion is approved, a
   policy adds a Place to the catalog in the city it was proposed in.
 - A place found on the map is a value object, not a Place: it has no identity in the
-  catalog until it becomes one. The rule for its city depends on who saves it: a trip
+  catalog until it becomes one (the dashed `<<become>>` arrow). The rule for its city depends on who saves it: a trip
   takes it in the city of the trip, only if its position is inside that city (a trip
   never holds a place of another city), and a review should take it in the nearest city of the
   catalog (S19). A review saves the place in the city whose area holds it and refuses a place outside the three cities (#197, 2 Dec); the nearest city of S19 is not built (see ADR-002). The two rules are one decision in [ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument).
-- What OpenStreetMap says about the price (free, or nothing) is kept apart from what the
-  reviews say and no review changes it. When the reviews no longer give a price, the price
-  level of the place goes back to it.
-- The stops of a day with a visit time stay in the order of their times, and a stop
-  without a time can be anywhere. The name and the dates of a trip can be changed, and every
-  day then gets its new date and keeps its number, and a day after the new end date is
-  removed with its stops, after the person confirms.
+- _Top-rated places_ is a read model (a query), not a class.
 
 ## 3. High-level architecture
 
@@ -225,6 +247,8 @@ The component diagram is the solution: how the system is built to solve the prob
 described by the [domain model](#22-domain-model). Green components are built (13 December,
 Iteration 4), light green ones are partly built (the label says what), yellow ones are
 MVP and not built yet, grey ones are Stretch (designed, not in the MVP).
+The system is the box "DeTourist": the Web App, the Backend, the scripts and the database. The people and the pink clouds
+(external systems) are outside it.
 
 **How to read the diagram** (the same legend is inside the diagram):
 
@@ -235,13 +259,14 @@ MVP and not built yet, grey ones are Stretch (designed, not in the MVP).
 | Solid arrow                      | Connects to a person, the database or an external system                         |
 | Lollipop (REST API)              | An interface that the backend offers to the Web App                              |
 | Plain line from the REST API     | The component is reachable through the API                                       |
+| Box "DeTourist"                  | The boundary of the system. Everything inside is built by the team. People and the pink clouds are outside it |
 | Box "Backend"                    | The server side of the one Next.js app. Each component inside is a module        |
 | Pink cloud                       | External system we do not build                                                  |
 | Cylinder                         | The database                                                                     |
 
 | Component            | Responsibility                                                                                                                                                               | Depends on                                                              |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Web App (built)      | Browser UI for users and admins, including the map and the place page                                                                                                         | Backend REST API, Map tiles (external)                                  |
+| Web App (built)      | Browser UI for users and admins, including the map and the place page. Most of it calls the REST API. The server-rendered pages (the home page and the place page) do not: they read the places and the trips from the database through Prisma | Backend REST API, Database (server-rendered pages, Prisma), Map tiles (external) |
 | Identity (built)     | Users, authentication (Better Auth, see ADR-009), roles                                                                                                                                                 | Database                                                                |
 | Place Catalog (built) | The whole Place aggregate: places, the city buttons, import, opening hours, the visited marker and the list of visited places, rating recalculation, the top-rated list, the best places near a point, the ticket price of a place (the `charge` tag of OpenStreetMap, kept as text), and saving the places found on the map (ADR-011). Live discovery of places and search outside the catalog are built but outside the committed MVP. Suggestions and moderation are post-MVP | Database, Places data source (external), Geocoding service (external) |
 | Reviews (built) | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011) | Place Catalog |
@@ -435,7 +460,7 @@ board and in section 2.1.
 #### ADR-010: One function recomputes the stored values of a place
 
 - **Status:** Accepted and built in Iteration 2 with US-C2-01 (edit and delete a review): `refreshPlaceStats` and `markPlaceVisited` are in `src/lib/place-stats.ts`.
-- **Context:** A place stores three values that are derived from its reviews: `averageRating`, `reviewCount` and `priceLevel`. The rules are pure functions in `src/domain/reviews/rating.ts`, but the sequence that applies them (load the reviews, apply the rules, write the three values) is written in the post handler and in the seed, and the visit policy only in the post handler. The rules change often, and the seed already missed the visit policy because it was copied, not shared. Edit and delete (US-C2-01) would add two more copies. The full analysis is in section 4.1 ([change scenarios](#4-future-change-scenarios-coupling-cohesion-and-design-decisions)).
+- **Context:** A place stores three values that are derived from its reviews: `averageRating`, `reviewCount` and `priceLevel`. The rules are pure functions in `src/domain/reviews/rating.ts`, but at the end of Iteration 1 the sequence that applies them (load the reviews, apply the rules, write the three values) was written in the post handler and in the seed, and the visit policy only in the post handler. The rules change often, and the seed had missed the visit policy because it was copied, not shared (it calls `markPlaceVisited` now). Edit and delete (US-C2-01) would add two more copies. The full analysis is in section 4.1 ([change scenarios](#4-future-change-scenarios-coupling-cohesion-and-design-decisions)).
 - **Decision:** One function, `refreshPlaceStats(db, placeId)` in `src/lib/place-stats.ts`, recomputes the three values, and `markPlaceVisited(db, userId, placeId)` next to it holds the visit policy. The post, edit and delete handlers and the seed call them and pass their database client. The formulas stay pure in `src/domain/reviews/rating.ts`.
 - **Alternatives considered:**
   - _Copying the steps into each handler:_ cheapest now, but four writers become functionally coupled around the most volatile rules.
@@ -486,6 +511,18 @@ each iteration, and its decision is recorded as an ADR in [section 3.3](#33-arch
 | 1. Edit and delete a review (US-C2-01), section 4.1 below | End of Iteration 1 | [ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place) |
 | 2. Save a place found on the map to a wishlist or bookmarks, section 4.2 below | End of Iteration 2 | [ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument) |
 
+The coupling analyses use the scales of the course (Khononov, _Balancing Coupling in Software Design_):
+
+| Level | Distance (structural)                                                 | Level | Volatility (expected change)                         |
+| ----- | --------------------------------------------------------------------- | ----- | ---------------------------------------------------- |
+| D1    | Methods within the same class                                         | V1    | Very low: no foreseeable change, effectively frozen  |
+| D2    | Different classes in the same package                                 | V2    | Low: changes are rare, about once a year or less     |
+| D3    | Classes in different packages of the same top-level package           | V3    | Medium: changes several times a year                 |
+| D4    | Classes in different top-level packages of the application            | V4    | High: changes about monthly or more often            |
+| D5    | Classes in different libraries, modules or components                 |       |                                                      |
+
+The strength levels, from the weakest, are contract, model, functional and intrusive coupling.
+
 ### 4.1. Scenario 1 — Edit and delete a review (Iteration 1)
 
 #### Change scenario and design context
@@ -501,19 +538,19 @@ matter here:
 The story already states the rule: "Recalculation uses the same functions as US-C1-01". The change is plausible
 because it is in the MVP, and it is sensitive because the rating and price rules change often (see "Volatility, from git" in the coupling analysis).
 
-**The design today.** A place stores three values that are derived from its reviews: `averageRating`, `reviewCount` and `priceLevel`
-(the domain model marks them as derived, with a `/`). The rules are pure functions in `src/domain/reviews/rating.ts`
+**The design at the end of Iteration 1.** A place stores three values that are derived from its reviews: `averageRating`, `reviewCount` and `priceLevel`
+(the domain model marks them as derived, with a `/`). The rules are pure functions in [`src/domain/reviews/rating.ts`](../src/domain/reviews/rating.ts)
 (`calculateAverageRating`, `calculatePlacePriceLevel`). The sequence that uses them, "load the reviews of the
 place, apply the rules, write the three values", exists in these places:
 
 | Where                                                                           | What it does                                                                                    |
 | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `POST /api/reviews` (`src/app/api/reviews/route.ts`)                            | Steps 5 and 6 of the handler, after creating the review                                         |
-| `prisma/seed.ts` (`recalculateRatings`)                                         | The same sequence for the demo data, because the seed writes reviews straight into the database |
+| `POST /api/reviews` ([`src/app/api/reviews/route.ts`](../src/app/api/reviews/route.ts))                            | Steps 5 and 6 of the handler, after creating the review                                         |
+| [`prisma/seed.ts`](../prisma/seed.ts) (`recalculateRatings`)                                         | The same sequence for the demo data, because the seed writes reviews straight into the database |
 | The migration of #37 (`prisma/migrations/..._unique_review_per_user_and_place`) | The average and the count again, in SQL, once                                                   |
 
 Marking the place as visited (the other policy of the Review aggregate, see the EventStorming) is written inline
-in the same handler.
+in the same handler. The decision of this scenario was built in Iteration 2 (see the status of [ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place)): the post, edit and delete handlers and the seed now call the same two functions.
 
 #### Coupling and cohesion analysis
 
@@ -579,7 +616,7 @@ decision, because splitting it would not reduce the copies of the sequence.
 | C. Compute the values in the database (trigger or view)                  | Moves a volatile rule into SQL, far from the tested domain code (D5), harder to test                            | A new technology for the rules, migrations on every rule change                              |
 | D. Stop storing the values and compute them on read                      | Removes the sequence entirely                                                                                   | Every list, ranking and filter aggregates the reviews of thousands of places on each request |
 
-**Decision.** Option B ([ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place)). One function in `src/lib/place-stats.ts` recomputes the three stored values of a place:
+**Decision.** Option B ([ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place)). One function in [`src/lib/place-stats.ts`](../src/lib/place-stats.ts) recomputes the three stored values of a place:
 `refreshPlaceStats(db, placeId)`. Next to it, `markPlaceVisited(db, userId, placeId)` holds the visit policy.
 The post handler, the future edit and delete handlers and the seed call them, passing their database client.
 The formulas stay where they are, in `src/domain/reviews/rating.ts`, which stays pure and free of the database.
@@ -666,8 +703,8 @@ import, the seed and the backfill script.
 | #   | Relationship                                                                                       | Strength   | Distance | Volatility | Verdict           |
 | --- | -------------------------------------------------------------------------------------------------- | ---------- | -------- | ---------- | ----------------- |
 | R1  | `POST /api/reviews` and `POST /api/trips/[id]/stops`                                               | Functional | D3       | V4         | Worth redesigning |
-| R2  | Both routes and `src/domain/osm/osm.ts` (`osmIdFromDiscoveredPlaceId`, `osmPriceLevelOf`)          | Contract   | D4       | V3         | Balanced          |
-| R3  | `POST /api/trips/[id]/stops` and `parseDiscoveredPlace` (`src/domain/osm/discovered-place.ts`)     | Model      | D4       | V3         | Tolerable         |
+| R2  | Both routes and [`src/domain/osm/osm.ts`](../src/domain/osm/osm.ts) (`osmIdFromDiscoveredPlaceId`, `osmPriceLevelOf`)          | Contract   | D4       | V3         | Balanced          |
+| R3  | `POST /api/trips/[id]/stops` and `parseDiscoveredPlace` ([`src/domain/osm/discovered-place.ts`](../src/domain/osm/discovered-place.ts))     | Model      | D4       | V3         | Tolerable         |
 | R4  | A future saved-places handler and the two routes, if the steps are copied again                    | Functional | D3       | V4         | Worth avoiding    |
 
 **Evidence.**
