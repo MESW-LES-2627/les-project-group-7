@@ -236,6 +236,7 @@ describe("Place without reviews (AC4)", () => {
   });
 });
 
+// @covers US-C2-01 AC4
 describe("Review edit and delete controls (Task #41)", () => {
   it("shows Edit and Delete for the review owner", async () => {
     getSession.mockResolvedValue({

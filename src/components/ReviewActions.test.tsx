@@ -33,7 +33,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// @covers US-C2-01 AC4
 describe("ReviewActions (Task #41)", () => {
   it("renders Edit and Delete buttons", () => {
     render(<ReviewActions review={mockReview} />);

@@ -8,7 +8,8 @@
  *
  *   npm run docs:acceptance    writes docs/acceptance-tests.md
  *   npm run lint:docs          also runs this with --check: it fails when the file is out of date,
- *                              or when an MVP criterion has no test and is not in MANUAL.
+ *                              or when an MVP criterion has no test and is not in MANUAL,
+ *                              or when a `@covers` line names a story or criterion that does not exist.
  */
 
 import fs from "fs";
@@ -45,7 +46,7 @@ const MANUAL: Record<string, string> = {
 const NOT_BUILT = [
   "US-D2-01",
   "US-D2-02",
-  // The Generate panel and its endpoint are issue #147; the generator itself is tested above.
+  // The Generate panel is issue #76; the generator itself is tested above.
   ...[1, 8, 9, 10, 11, 12].map((n) => `US-E8-01:AC${n}`),
 ];
 
@@ -173,12 +174,27 @@ function build(stories: Story[], coverage: Map<string, Map<number, string[]>>) {
 }
 
 const stories = parseMvpStories(fs.readFileSync(STORIES, "utf-8"));
-const { markdown, missing } = build(stories, collectCoverage());
+const coverage = collectCoverage();
+const { markdown, missing } = build(stories, coverage);
+
+/** `@covers` entries that name a story or criterion not in the MVP stories (a typo, or a stretch story). */
+const unknown = [...coverage].flatMap(([id, byCriterion]) => {
+  const known = stories.find((s) => s.id === id)?.criteria.map((c) => c.number);
+  return [...byCriterion.keys()]
+    .filter((n) => !known?.includes(n))
+    .map((n) => `${id}:AC${n}`);
+});
 
 if (process.argv.includes("--check")) {
   let ok = true;
   if (missing.length > 0) {
     console.error(`Criteria with no test: ${missing.join(", ")}`);
+    ok = false;
+  }
+  if (unknown.length > 0) {
+    console.error(
+      `@covers names a criterion that does not exist: ${unknown.join(", ")}`
+    );
     ok = false;
   }
   const current = fs.existsSync(OUTPUT) ? fs.readFileSync(OUTPUT, "utf-8") : "";

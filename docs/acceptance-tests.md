@@ -109,7 +109,7 @@ is out of date, or when an MVP criterion has no test and is not marked as manual
 | AC1 | Given I wrote a review, when I change its rating, price level or text, then the review is updated and the place's rating and price level are recalculated. | [app/api/reviews/[id]/route.test.ts](../src/app/api/reviews/[id]/route.test.ts) |
 | AC2 | Given I wrote a review, when I delete it, then it disappears and the place's rating and price level are recalculated. | [app/api/reviews/[id]/route.test.ts](../src/app/api/reviews/[id]/route.test.ts), [lib/place-stats.test.ts](../src/lib/place-stats.test.ts) |
 | AC3 | Given my review was the only review of the place, when I delete it, then the place shows "no reviews" and its rating is empty. Its price level is empty too, unless OpenStreetMap says the place is free: then it is FREE. | [lib/place-stats.test.ts](../src/lib/place-stats.test.ts) |
-| AC4 | Given a review written by someone else, when I look at it, then there are no edit or delete buttons. | [components/ReviewActions.test.tsx](../src/components/ReviewActions.test.tsx) |
+| AC4 | Given a review written by someone else, when I look at it, then there are no edit or delete buttons. | [app/places/[id]/page.test.tsx](../src/app/places/[id]/page.test.tsx) |
 | AC5 | Given I delete my review of a place, when it is deleted, then the place stays in my visited list. | [app/api/reviews/[id]/route.test.ts](../src/app/api/reviews/[id]/route.test.ts) |
 
 ## US-C3-01 See my visited places
