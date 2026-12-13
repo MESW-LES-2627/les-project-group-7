@@ -263,8 +263,21 @@ database secret.
 
 What the repository needs (a repository admin sets these, without the values in this file):
 
-- **Required checks**: a ruleset or branch protection on `dev` and `main` that requires the two
-  jobs above. Without it a pull request can be merged with a red CI.
+- **Rulesets for `dev` and `main`**: see [Branch rules](#branch-rules) below.
+
+### Branch rules
+
+Three rulesets in [.github/rulesets](../.github/rulesets): `dev.json`, `main.json` and `main-checks.json`.
+
+- `dev` and `main` need a pull request with 1 approving review. A new push removes the approval.
+- Both jobs above must pass on `dev` and on `main`. On `main` this is in its own ruleset, `main-checks.json`, with no bypass for anyone: a red CI never reaches production.
+- Force pushes and deleting the branch are blocked.
+
+The Maintain role, which only the Product Owner holds, can skip the approval: always on `dev`, only through a pull request on `main`. It cannot skip the checks on `main`. On `dev` it skips all of it, so a direct push is possible there. See the [Definition of Done](definition-of-done.md).
+
+A repository admin imports them: Settings, Rules, Rulesets, New ruleset, Import a ruleset, then pick one file. Repeat for each file. After the import, open `dev` and `main` and check that the bypass list shows the Maintain role. The files use `actor_id: 2` for Maintain, taken from the GitHub Terraform provider docs, not from GitHub's own REST docs. If the role shown is a different one, pick Maintain in the list.
+
+Until an admin imports them, nothing blocks a merge or a push to these branches.
 
 ### Run the checks on your computer
 
