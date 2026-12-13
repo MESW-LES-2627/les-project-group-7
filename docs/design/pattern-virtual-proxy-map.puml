@@ -1,0 +1,39 @@
+@startuml pattern-virtual-proxy-map
+title Virtual Proxy: MapWrapper stands in for the Leaflet map until the browser can load it
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam class {
+  BackgroundColor #FFF8E1
+  BorderColor #666666
+}
+hide empty members
+
+class "MapExplorerCard, ItineraryEditor" as Client <<client>>
+
+class "MapWrapper" as Proxy <<Proxy>> {
+  +MapWrapper(props)
+  -DynamicMap : dynamic(import MapComponent, ssr false)
+}
+
+class "placeholder" as Placeholder <<stand-in>> {
+  a grey box of the same height
+}
+
+class "MapComponent" as Real <<RealSubject>> {
+  +MapComponent(props)
+  467 lines, imports Leaflet
+}
+
+Client ..> Proxy : same props as the map
+Proxy ..> Placeholder : shows it while loading
+Proxy ..> Real : loads it in the browser only,\nthen passes the props on
+note right of Real
+  Leaflet reads `window` when it is imported,
+  so it cannot run during server rendering.
+end note
+note bottom of Proxy
+  Same idea for the place page: PlaceMap
+  in front of PlaceMapInner.
+end note
+@enduml

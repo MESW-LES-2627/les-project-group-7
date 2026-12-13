@@ -247,7 +247,7 @@ MVP and not built yet, grey ones are Stretch (designed, not in the MVP).
 | Reviews (built) | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011) | Place Catalog |
 | Saved Places (partly built) | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks, the My places page and the saved places panel of the trip planner. Not yet: the lists. Saving a place found on the map would go through Place Catalog (ADR-011) | Place Catalog |
 | Trip Planner (built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the settings box for the optional budget level and hour limits (form and API), the warning when the average price of the trip is above its budget, the warnings when a visit is outside the opening hours of the place or outside the hour limits (and a note when the hours of the place are not known), the walking time estimated between two stops of a day, the places near a stop, and the Generate itinerary button with its panel (budget level, hours, types) and the question before the stops are replaced. Not in the MVP: real travel times from a routing service (Stretch). A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
-| Itinerary Generator (partly built) | Builds an itinerary from the places of the city. Built: the wishlist first, then the best rated, the budget average, the distance, the hour limits given for the generation, one lunch and one dinner a day, bars from 17:00 and a visit time for each kind of place (`src/domain/itinerary/itinerary.ts`), connected to the Generate button through `POST /api/trips/[id]/generate`. The generator is passed to that endpoint as a function, so it can be replaced (section 5.4). Not yet: the opening hours of the places (#75) | Place Catalog, Saved Places |
+| Itinerary Generator (partly built) | Builds an itinerary from the places of the city. Built: the wishlist first, then the best rated, the budget average, the distance, the hour limits given for the generation, one lunch and one dinner a day, bars from 17:00 and a visit time for each kind of place (`src/domain/itinerary/itinerary.ts`), connected to the Generate button through `POST /api/trips/[id]/generate`. The generator is passed to that endpoint as a function, so it can be replaced (section 5.3). Not yet: the opening hours of the places (#75) | Place Catalog, Saved Places |
 | Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, and loads the demo users, places and sample reviews. They are run by hand and reuse the rules of `src/domain` | Database, Geocoding service (external), Place Catalog rules |
 | Publishing (Stretch) | Published itineraries, sharing, bookmarks                                                                                                                                    | Trip Planner                                                            |
 | Reminders (Stretch)  | Scheduler that sends visit reminders                                                                                                                                         | Trip Planner, Notification service (external)                           |
@@ -789,8 +789,8 @@ Before and after:
 
 ## 5. Existing design pattern instances
 
-Pattern instances found in the code at the end of Iteration 4 (13 Dec 2026). Sections 5.1 to 5.3 were written in
-Iteration 3 and sections 5.4 to 5.7 are new. The patterns are those of the
+Pattern instances found in the code at the end of Iteration 4 (13 Dec 2026). Sections 5.1 and 5.2 were written in
+Iteration 3 and sections 5.3 to 5.8 are new. The patterns are those of the
 Design Patterns book (Gamma et al.). The code is written with functions and React components rather than
 classes, so here a "class" of a pattern is a module, a function or a component. The mapping tables name each one.
 
@@ -843,55 +843,7 @@ stay in `decideAccess`, which is pure and tested without the authentication libr
   single entry point with less code per handler, but each route is less direct to read. It is a reasonable next
   step if more endpoints are added.
 
-### 5.2. Two layouts of the same ranking — Strategy
-
-#### Problem in context
-
-The ranking of a city's places (US-B3-01, ADR-005) can be read as a table (rank, category, price, rating, actions in
-columns) or as cards, and the person switches between them on the home page. Both layouts show the same page of
-the same filtered and ordered list, with the same actions (show on the map, write a review, save). The switch must
-keep the filters, the order and the page, so the list logic cannot live in either layout, and adding a third layout
-(for example a compact list for phones, which the responsive check #78 may ask for) should not touch the filtering
-or the paging.
-
-#### The pattern: selection and implementation
-
-**Pattern and rationale.** Strategy: a family of interchangeable algorithms (here, ways to lay out a page of places)
-behind one interface, chosen at run time by a context that owns the data. `PlaceExplorer` computes the page once
-(`listProps`) and passes the same object to whichever layout `viewMode` selects.
-
-**Mapping to the implementation.**
-
-| Pattern role | Concrete implementation | Explanation |
-| --- | --- | --- |
-| Context | [`PlaceExplorer`](../src/components/PlaceExplorer.tsx), state `viewMode: "table" \| "grid"` | Owns filtering, ordering and paging, and renders `viewMode === "table" ? <PlaceDataTable {...listProps} /> : <PlaceGrid {...listProps} />`. |
-| Strategy (interface) | `PlaceDataTableProps` and `PlaceGridProps` | The same eight members: the page of places, the counts, and the callbacks `onPageChange`, `onSelectMapCenter`, `onOpenReview`. |
-| Concrete strategies | [`PlaceDataTable`](../src/components/PlaceDataTable.tsx), [`PlaceGrid`](../src/components/PlaceGrid.tsx) | Each lays out what it receives and calls back for every action. Neither of them filters, sorts or fetches. |
-
-**Illustration:**
-
-![Strategy: ranking views](design/pattern-strategy-ranking-views.png)
-
-#### Consequences and alternatives
-
-- _Benefits:_ switching keeps the filters and the page for free, because the state never leaves the context. Each
-  layout can be tested with a fixed page of places, and a third layout is a new component with the same props and
-  one more value of `viewMode`.
-- _Costs and limits:_ the interface is written twice (`PlaceDataTableProps` and `PlaceGridProps` are identical
-  copies), so a new action has to be added to both by hand. A shared `RankingViewProps` type would make the contract
-  explicit and let the compiler check both. The pagination controls are also drawn by each layout, so they are
-  duplicated too (see section 6 for this kind of smell).
-- _Limit of the example:_ the two strategies differ in markup, not in an algorithm, so this is a light instance of the pattern
-  (the same idea as the layout managers of Swing, which the course uses as its example). A stronger instance is section 5.4 (the
-  generator of the itinerary, an algorithm that is passed as a function). A second one is planned: the city rules
-  of ADR-011 (`cityOfTrip` and `nearestCity`, functions from a position to a city) behind one call. It will be described
-  here once #171 is merged.
-- _Alternative: one component with a `layout` flag_ and `if`s inside: fewer files, but every change to one layout
-  would be made next to the other, and the two layouts have little markup in common (a `<table>` against a grid of
-  cards). _Alternative: CSS only_ (one markup restyled as cards): not workable here, because the table needs header
-  cells and the cards a different order of the same information.
-
-### 5.3. Every save button on a page shows the same saved state — Observer
+### 5.2. Every save button on a page shows the same saved state — Observer
 
 #### Problem in context
 
@@ -938,7 +890,7 @@ the mechanism.
   above, with one request per button. _Alternative: a global store library_ (Redux, Zustand): the same pattern
   with selectors, but a new dependency for one list is not justified at this size.
 
-### 5.4. The generation is given the algorithm that plans the days — Strategy
+### 5.3. The generation is given the algorithm that plans the days — Strategy
 
 #### Problem in context
 
@@ -985,53 +937,7 @@ calls `options.generate(request, candidates)`. It does not know how the days are
   generator's types, which changed once already. _Alternative: a class hierarchy_ (`PlanGenerator` as an abstract
   class): the same flexibility with more code, and the project writes its domain as functions.
 
-### 5.5. One cached and protected entry to the map data — Proxy
-
-#### Problem in context
-
-The map shows the places of OpenStreetMap that the catalog does not have (ADR-002). They come from the Overpass
-API, a public service that is slow at times, limits the requests and has several mirrors. A person who moves the map
-a little asks for almost the same box again. If the page called Overpass itself, every pan would be a request to a
-service we do not control, the page would need the list of mirrors and the answers would have no rating, because
-only our database knows the reviews.
-
-#### The pattern: selection and implementation
-
-**Pattern and rationale.** A Proxy is a stand-in with the same job as the real service, placed in front of it to add
-control (a cache, a retry and a fallback). `GET /api/osm` accepts the box, answers from its cache when it can, and
-calls Overpass only when it cannot. The page asks the proxy and never learns whether the answer was cached, came from
-the second mirror or came from our own database. The proxy is a caching and failover proxy, and it also adds
-the ratings, so the interface it offers is not the one of Overpass (see the limit below).
-
-**Mapping to the implementation.**
-
-| Pattern role | Concrete implementation | Explanation |
-| --- | --- | --- |
-| Proxy | [`GET /api/osm`](../src/app/api/osm/route.ts) | Quantizes the box (about 100 m, `getQuantizedKey`), looks in `osmCache`, queries the mirrors, falls back to the saved places and overlays the rating and the review count. |
-| Real subject | The Overpass API (three mirrors, 2 s of waiting for each) | External. It is the only one that knows the places of the map. |
-| Client | [`PlaceExplorer`](../src/components/PlaceExplorer.tsx), through `fetch("/api/osm?...")` | The only caller. It receives a list of places with an optional rating. |
-| Protection and fallback | The cache with a 15 minute lifetime (at most 200 boxes), the failover to the next mirror on a timeout, a 429 or a 5xx, and the places of the database when every mirror fails | The answer is always a list: an empty one when everything fails. |
-
-**Illustration:**
-
-![Proxy: GET /api/osm](design/pattern-proxy-osm.png)
-
-#### Consequences and alternatives
-
-- _Benefits:_ a repeated box does not leave the server (a test checks that Overpass is not called again within 15
-  minutes), a slow or broken mirror does not reach the person, and the ratings are added where the database is. The
-  mirrors can change without a change to the page.
-- _Costs and limits:_ the cache is a `Map` in the memory of one server instance. On Vercel each instance has its own and it is empty after
-  a cold start, so the hit rate is lower than the test suggests. The proxy is not transparent. It answers with
-  another shape than Overpass (places with ratings), so it is also an Adapter, and the three jobs (cache, failover,
-  overlay) are in one file of 286 lines. The cache removes the first box inserted, not the least recently used
-  one, although the comments say LRU (this is part of the smell in section 6.4).
-- _Alternative: call Overpass from the browser:_ no server, but no shared rating overlay and no cache that survives a
-  reload. _Alternative: Next.js data cache_ (`fetch` with `revalidate`) or the runtime cache of Vercel: shared between
-  instances, and it would replace the hand-written `Map`. It is worth trying once the smell of section 6.4 is
-  refactored.
-
-### 5.6. OpenStreetMap vocabulary stays at the border — Adapter
+### 5.4. OpenStreetMap vocabulary stays at the border — Adapter
 
 #### Problem in context
 
@@ -1076,7 +982,7 @@ control. The target is the types of the domain. Nothing past the adapter sees a 
   the right shape if a second provider is ever added (ADR-002 keeps the door open). With one provider it would be an abstraction without a
   second implementation.
 
-### 5.7. One database client for the server — Singleton
+### 5.5. One database client for the server — Singleton
 
 #### Problem in context
 
@@ -1116,6 +1022,136 @@ because a hot reload creates the module again but not `global`.
 - _Alternative: pass the client in_ (dependency injection from the route to every function). It is explicit and
   testable, and it is what the `DatabaseClient` argument already does inside `src/lib`, but it would add a parameter to
   every handler. _Alternative: create the client in each handler._ Not viable, for the reason above.
+
+### 5.6. The map is loaded only where it can run — Virtual Proxy
+
+#### Problem in context
+
+Three pages show a map: the home page, the trip planner and the page of a place. The map is Leaflet (467 lines in
+`MapComponent.tsx`, plus the library), and Leaflet reads `window` as soon as it is imported. Next.js renders the pages
+on the server first, where `window` does not exist, so a page that imported the map directly would fail to render.
+The library is also large, and a page without a map should not load it. The pages need a map that they can use like any other component, without
+knowing that it exists only in the browser and arrives late, and the first paint must not jump when it arrives.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** A Virtual Proxy is a stand-in with the same interface as an object that is costly to
+create. It creates the real object only when it is needed and gives a placeholder meanwhile. `MapWrapper` takes the
+props of the map, loads `MapComponent` in the browser only, shows a grey box until it is there, and then passes the props on. The
+clients do not change when the real map changes, and they do not handle the loading themselves.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Proxy | [`MapWrapper`](../src/components/MapWrapper.tsx) | Holds `DynamicMap`, built with `dynamic(() => import("./MapComponent"), { ssr: false, loading })`, and renders it inside a box of the height of the map. Passes every prop on. |
+| Real subject | [`MapComponent`](../src/components/MapComponent.tsx) | The Leaflet map with clustering, pins and popups. It is not imported anywhere else, so it is never part of the server render. |
+| Stand-in while loading | The `loading` element of `dynamic` | A grey pulsing box that has the same size as the map, so the page does not jump when the map arrives. |
+| Clients | [`MapExplorerCard`](../src/components/MapExplorerCard.tsx) (home page) and [`ItineraryEditor`](../src/components/ItineraryEditor.tsx) (planner) | They use `<MapWrapper ... />` as they would use the map. |
+| Second instance | [`PlaceMap`](../src/components/PlaceMap.tsx) in front of [`PlaceMapInner`](../src/components/PlaceMapInner.tsx) | The small map of the place page, with the same arrangement. |
+
+**Illustration:**
+
+![Virtual Proxy: the map](design/pattern-virtual-proxy-map.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ the pages render on the server without Leaflet, the map code is loaded by the browser only on pages that
+  show a map, and the placeholder has the size of the map. A page that needs a map writes one line.
+- _Costs and limits:_ the mechanism is `next/dynamic`, so the loading itself is done by the framework. What belongs to the
+  project is the surrogate with the same interface, the placeholder and the box that gives both the same height. The proxy is
+  not fully transparent, because the props are declared twice (`MapWrapperProps` and the parameter list of `MapComponent`),
+  so a new prop has to be added to both, and the compiler only finds a missing one on the way through. The first view of
+  a page shows the placeholder until the map code has arrived.
+- _Alternative: import the map directly and guard it_ with `typeof window !== "undefined"` or an effect that sets a
+  flag after mounting. It works, but every client repeats the guard and the placeholder, and the library is still
+  part of the first bundle. _Alternative: render the map once at the top of the app:_ it would have to exist on
+  pages that do not need it.
+
+### 5.7. The home page comes back as it was left — Memento
+
+#### Problem in context
+
+The home page holds a lot of state that the person built by hand: the city of the ranking, the search text, the
+filters, the page of the ranking, the table or card view, where the map is and how far it is zoomed, and how far down
+the page is. A person who opens a place and comes back (the Back button, or the DeTourist link) expects to find the
+page as it was. The page is built again on every visit, so without help that state is lost and the map
+returns to Porto. The state belongs to the page, and it has many parts that other code should not have to know about.
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** A Memento is a snapshot of the state of an object, kept outside it, so that the object
+can be returned to that state later. The originator saves its state and restores it, and the caretaker keeps the
+snapshot without looking inside. `PlaceExplorer` saves its own state after each change and reads it back when it
+opens. The module that keeps it knows nothing about filters or maps.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Originator | [`PlaceExplorer`](../src/components/PlaceExplorer.tsx) | Calls `rememberExplore({ cityId, searchQuery, filters, currentPage, viewMode })` after each change, and `rememberExplore({ center, zoom })` and `rememberExplore({ scrollY })` for the map and the scroll. Starts its state from `recallExplore()`. |
+| Memento | `ExploreMemory` in [`src/lib/explore-memory.ts`](../src/lib/explore-memory.ts) | The snapshot: centre, zoom, city, search text, filters, page, view mode, scroll position. |
+| Caretaker | The functions of the same module (`rememberExplore`, `recallExplore`, `forgetExplore`) with their private `memory` | Keeps one snapshot for the life of the page and hands out a copy made with `structuredClone`. A later change replaces only its own fields. |
+| Condition for the restore | `cameBackByHistory()` | The scroll position is given back only after Back or Forward, so a normal link to the home page starts at the top. |
+
+**Illustration:**
+
+![Memento: the home page](design/pattern-memento-explore.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ the page returns as the person left it, and the code that builds the page asks for the snapshot once,
+  at the start. The snapshot is copied when it is read, so a page cannot change it by accident, which a test checks.
+  The rules of when the scroll counts are in one place and have tests (`explore-memory.test.ts`, 7 cases).
+- _Costs and limits:_ TypeScript cannot make the snapshot opaque as the pattern asks, so every field is visible to
+  whoever reads it. The memory is a variable of the module, which makes it a global that the tests have to reset
+  (`forgetExplore`). It lives in the page and is lost on a refresh or in a new tab, as intended. Because it is saved
+  piece by piece with `Partial`, a snapshot can hold fields from different moments.
+- _Alternative: put the state in the URL_ (query string). It survives a refresh and can be shared, but the map
+  centre and the filters would have to be encoded and decoded, and every change of the map would add a history
+  entry. _Alternative: `sessionStorage`:_ survives a refresh, but it needs serialization and a rule for when it
+  becomes old, and it would restore the page for a person who opens the site again, which was not wanted (#187).
+
+### 5.8. One icon for every pin of the same type — Flyweight
+
+#### Problem in context
+
+A map of a city shows hundreds of pins, and each pin needs an icon: a coloured marker with an SVG inside. Leaflet takes an
+icon object for each marker. Building one for every pin would create hundreds of identical objects, each one with the same
+HTML string, and the map redraws the pins on every move of the viewport and every change of the clusters. Only a
+few things differ from pin to pin, namely where it is and what its popup says. The look depends only on the type of the place
+(seven types, one colour each).
+
+#### The pattern: selection and implementation
+
+**Pattern and rationale.** A Flyweight shares an object between many users, by keeping the part of the state that is the same
+(the intrinsic state) in the shared object and letting the user supply the rest (the extrinsic state). A factory keeps the shared objects
+and gives the same one back for the same key. Here the key is the type of the place. The icon is the shared part. The position
+and the popup stay with each marker.
+
+**Mapping to the implementation.**
+
+| Pattern role | Concrete implementation | Explanation |
+| --- | --- | --- |
+| Flyweight factory | [`getCategoryIcon(category)`](../src/components/map-pins.ts) with `ICON_CACHE` | Looks the type up in a `Map`. Builds the icon the first time and returns the same object afterwards. An unknown type gets the colour of `OTHER`. |
+| Flyweight | The `L.DivIcon` of a type | Intrinsic state: the colour and the SVG. It is shared by every pin of that type. |
+| Context (extrinsic state) | The `Marker` of each place in [`MapComponent`](../src/components/MapComponent.tsx) (line 229) and [`PlaceMapInner`](../src/components/PlaceMapInner.tsx) | Holds the position and the popup of its place and asks the factory for the icon: `icon={getCategoryIcon(place.category)}`. |
+| Second factory | [`MapClusterMarker`](../src/components/MapClusterMarker.tsx) with `CLUSTER_ICON_CACHE` | The same idea for the numbered badge of a cluster, keyed by the count. |
+
+**Illustration:**
+
+![Flyweight: map pins](design/pattern-flyweight-pins.png)
+
+#### Consequences and alternatives
+
+- _Benefits:_ at most seven icon objects for all the pins, however many places the map shows, and no
+  new HTML string per pin on a redraw. The rule that gives a type its colour is written once.
+- _Costs and limits:_ the instance is small, and the saving only matters on a map with many pins. The caches are never
+  emptied, which is harmless for seven types but lets the cluster cache hold one icon for each count that was ever shown.
+  The icon objects of Leaflet can be changed by anyone who holds them, so the sharing is safe only because nothing changes
+  them. The file `map-pins.ts` has no test of its own.
+- _Alternative: build an icon per marker:_ simplest to read, and fine for tens of pins, but the cost grows with the number
+  of pins, which is what the clustering and the view culling of `MapComponent` already try to limit.
 
 ## 6. Existing code smells and possible refactorings
 
@@ -1236,7 +1272,7 @@ maximum number of entries (200 and 100), the same check on reading (`Date.now() 
 and the same eviction on writing (take `keys().next().value` and delete it when the map is full). The comments of both
 files say "LRU cache", but the code removes the first key that was inserted, and reading an entry does not move it,
 so the policy is FIFO. A box that is asked for all the time leaves the cache when 200 other boxes have been cached after
-it. The comment of the proxy also says that the mirrors have a timeout of 4.5 s, and the code waits 2 s (line 71).
+it. The comment of `GET /api/osm` also says that the mirrors have a timeout of 4.5 s, and the code waits 2 s (line 71).
 A neighbouring concern is already extracted: the minimum time between two calls to Nominatim is
 `createMinIntervalLimiter` in [`src/domain/osm/rate-limit.ts`](../src/domain/osm/rate-limit.ts), a small factory with
 its own tests.
