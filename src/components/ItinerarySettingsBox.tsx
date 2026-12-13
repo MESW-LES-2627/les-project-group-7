@@ -3,7 +3,7 @@
 import { Fragment, useId, useState, type FormEvent } from "react";
 import { CircleCheck, Loader2, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { TimePicker } from "@/components/ui/time-picker";
 import {
   Dialog,
   DialogContent,
@@ -35,14 +35,6 @@ const HOUR_FIELDS = [
   { field: "dayEnd", label: "Day end" },
 ] as const;
 
-const NOTHING_INCOMPLETE: Record<HourField, boolean> = {
-  dayStart: false,
-  dayEnd: false,
-};
-
-/** A time input the browser cannot read yet (for example 09:--) has the value "". */
-export const INCOMPLETE_TIME_ERROR = "Finish the time, like 09:30, or clear it";
-
 function toValues(settings: ItinerarySettings): Values {
   return {
     budgetLevel: settings.budgetLevel ?? "",
@@ -71,29 +63,19 @@ export default function ItinerarySettingsBox({
   const id = useId();
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Values>(() => toValues(settings));
-  const [incomplete, setIncomplete] = useState(NOTHING_INCOMPLETE);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState("");
   const [saving, setSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
-  // A half-typed time (09:--) is only in the input, not in the state: remount the inputs to drop it.
-  const [hourInputsKey, setHourInputsKey] = useState(0);
 
   const saved = toValues(settings);
-  const dirty =
-    incomplete.dayStart ||
-    incomplete.dayEnd ||
-    (Object.keys(values) as SettingsField[]).some(
-      (field) => values[field] !== saved[field]
-    );
-  const hasHours = Boolean(
-    values.dayStart || values.dayEnd || incomplete.dayStart || incomplete.dayEnd
+  const dirty = (Object.keys(values) as SettingsField[]).some(
+    (field) => values[field] !== saved[field]
   );
+  const hasHours = Boolean(values.dayStart || values.dayEnd);
 
   function handleOpen() {
     setValues(toValues(settings));
-    setIncomplete(NOTHING_INCOMPLETE);
-    setHourInputsKey((key) => key + 1);
     setErrors({});
     setFailure("");
     setJustSaved(false);
@@ -110,17 +92,7 @@ export default function ItinerarySettingsBox({
     setFailure("");
   }
 
-  function changeHour(field: HourField, input: HTMLInputElement) {
-    setIncomplete((current) => ({
-      ...current,
-      [field]: input.value === "" && input.validity?.badInput === true,
-    }));
-    change({ [field]: input.value });
-  }
-
   function clearHours() {
-    setIncomplete(NOTHING_INCOMPLETE);
-    setHourInputsKey((key) => key + 1);
     change({ dayStart: "", dayEnd: "" });
   }
 
@@ -129,16 +101,9 @@ export default function ItinerarySettingsBox({
     if (saving || !dirty) return;
 
     setFailure("");
-    const incompleteErrors: Errors = {};
-    for (const { field } of HOUR_FIELDS) {
-      if (incomplete[field]) incompleteErrors[field] = INCOMPLETE_TIME_ERROR;
-    }
     const validated = validateItinerarySettings(values);
-    if (!validated.ok || Object.keys(incompleteErrors).length > 0) {
-      setErrors({
-        ...(validated.ok ? {} : validated.errors),
-        ...incompleteErrors,
-      });
+    if (!validated.ok) {
+      setErrors(validated.errors);
       return;
     }
 
@@ -267,31 +232,29 @@ export default function ItinerarySettingsBox({
                       const fieldId = `${id}-${field}`;
                       const error = errors[field];
                       return (
-                        <Fragment key={`${field}-${hourInputsKey}`}>
+                        <Fragment key={field}>
                           {index === 1 && (
                             <span aria-hidden className="pb-2 text-slate-400">
                               –
                             </span>
                           )}
                           <div className="min-w-0 space-y-1">
-                            <label
-                              htmlFor={fieldId}
+                            <span
+                              id={`${fieldId}-label`}
                               className="block text-xs text-slate-600"
                             >
                               {label}
-                            </label>
-                            <Input
+                            </span>
+                            <TimePicker
                               id={fieldId}
-                              type="time"
+                              labelId={`${fieldId}-label`}
                               value={values[field]}
-                              onChange={(event) =>
-                                changeHour(field, event.currentTarget)
-                              }
+                              onChange={(next) => change({ [field]: next })}
                               aria-invalid={Boolean(error)}
                               aria-describedby={
                                 error ? `${fieldId}-error` : `${id}-hint`
                               }
-                              className="w-full sm:w-32"
+                              className="w-full sm:w-auto"
                             />
                           </div>
                         </Fragment>

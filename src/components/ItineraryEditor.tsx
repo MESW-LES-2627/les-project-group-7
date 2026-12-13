@@ -22,7 +22,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { TimePicker } from "@/components/ui/time-picker";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import ItinerarySettingsBox from "@/components/ItinerarySettingsBox";
@@ -592,9 +592,7 @@ export default function ItineraryEditor({
                       }
                       timeValue={timeDrafts[stop.id] ?? stop.visitTime ?? ""}
                       onTimeChange={(value) => typeTime(stop, value)}
-                      onTimeSave={() =>
-                        void saveTime(stop, timeDrafts[stop.id] ?? "")
-                      }
+                      onTimeSave={(value) => void saveTime(stop, value)}
                       onRemove={() => remove(stop)}
                       onNearby={() => openNearby(stop)}
                     />
@@ -651,14 +649,14 @@ export default function ItineraryEditor({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="add-place-time">Visit time (optional)</Label>
-                  <Input
+                  <Label id="add-place-time-label">Visit time (optional)</Label>
+                  <TimePicker
                     id="add-place-time"
-                    type="time"
+                    labelId="add-place-time-label"
                     value={addTime}
-                    onChange={(event) => setAddTime(event.target.value)}
+                    onChange={setAddTime}
                     disabled={busy}
-                    className="sm:w-32"
+                    className="sm:w-40"
                   />
                 </div>
                 <p className="text-xs text-slate-500">
@@ -822,7 +820,7 @@ interface StopCardProps {
   onMove: (body: UpdateStopBody, label: string) => void;
   timeValue: string;
   onTimeChange: (value: string) => void;
-  onTimeSave: () => void;
+  onTimeSave: (value: string) => void;
   onRemove: () => void;
   onNearby: () => void;
   // The catalog place of the stop; a place found on OpenStreetMap is not there, so it has no rating or page.
@@ -889,13 +887,12 @@ function StopCard({
         </p>
       )}
       <div className="col-start-1 pt-0.5">
-        <label htmlFor={timeId} className="sr-only">
+        <span id={`${timeId}-label`} className="sr-only">
           Visit time of {stop.place.name}
-        </label>
+        </span>
         <TimeField
           id={timeId}
           value={timeValue}
-          changed={timeValue !== (stop.visitTime ?? "")}
           disabled={busy}
           onChange={onTimeChange}
           onSave={onTimeSave}
@@ -1075,39 +1072,24 @@ function StopCard({
 interface TimeFieldProps {
   id: string;
   value: string;
-  changed: boolean;
   disabled: boolean;
   onChange: (value: string) => void;
-  onSave: () => void;
+  onSave: (value: string) => void;
 }
 
-function TimeField({
-  id,
-  value,
-  changed,
-  disabled,
-  onChange,
-  onSave,
-}: TimeFieldProps) {
+/** The time of a stop: every choice is saved at once, because a select has no "leave the field". */
+function TimeField({ id, value, disabled, onChange, onSave }: TimeFieldProps) {
   return (
-    <Input
+    <TimePicker
       id={id}
-      type="time"
+      labelId={`${id}-label`}
       value={value}
-      onChange={(event) => onChange(event.target.value)}
-      onBlur={() => {
-        if (changed) onSave();
+      onChange={(next) => {
+        onChange(next);
+        onSave(next);
       }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          if (changed) onSave();
-        }
-      }}
-      readOnly={disabled}
-      aria-busy={disabled}
-      title="Visit time"
-      className="h-8 w-full px-2 text-sm"
+      disabled={disabled}
+      className="w-full"
     />
   );
 }

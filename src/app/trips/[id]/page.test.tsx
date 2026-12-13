@@ -116,7 +116,13 @@ describe("TripPage", () => {
     expect(html.indexOf("Serralves")).toBeLessThan(
       html.indexOf("Casa da Música")
     );
-    expect(html).toContain('value="10:00"');
+    // The time is in the server HTML, in 24 hours: hour 10, minute 00
+    expect(html).toMatch(
+      /stop-time-s1-label stop-time-s1-hour"><span[^>]*>10<\/span>/
+    );
+    expect(html).toMatch(
+      /stop-time-s1-label stop-time-s1-minute-name"><span[^>]*>00<\/span>/
+    );
     expect(html).toContain("Remove Serralves");
     expect(html).toContain("Done");
     expect(html).toMatch(
