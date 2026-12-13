@@ -28,11 +28,11 @@ class "MapComponent" as Real <<RealSubject>> {
 Client ..> Proxy : same props as the map
 Proxy ..> Placeholder : shows it while loading
 Proxy ..> Real : loads it in the browser only,\nthen passes the props on
-note right of Real
+note bottom of Real
   Leaflet reads `window` when it is imported,
   so it cannot run during server rendering.
 end note
-note bottom of Proxy
+note right of Proxy
   Same idea for the place page: PlaceMap
   in front of PlaceMapInner.
 end note
