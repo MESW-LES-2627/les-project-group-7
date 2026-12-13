@@ -1151,7 +1151,7 @@ have to render the whole editor to check one of them.
 
 1. _Extract Function_ for the HTTP calls into a hook, `useItineraryStops(tripId, initialStops)`, that returns the
    stops and `add`, `move`, `setTime`, `remove`. The component keeps only what it shows.
-2. _Move Function_ / extract component for the trip price summary (`TripPriceSummary`) and the side panel
+2. _Extract Class_ (here a component each) for the trip price summary (`TripPriceSummary`) and the side panel
    (`PlannerPanel` with its tabs), each with its own props.
 3. _Move_ `StopCard`, `TabStrip` and `TimeField` to their own files.
 
@@ -1247,7 +1247,7 @@ Overpass lookups of #75) would copy the block a third time. The wrong comment ma
 not there, and the cache has no test for the policy that is claimed (the test says "evicts the oldest box", which
 is what the code does and not what the comment says).
 
-**Possible refactoring.** _Extract Function_ (here a small factory) `createTtlCache<T>({ ttlMs, maxEntries })` in
+**Possible refactoring.** _Extract Class_ (here a small factory function that returns the cache) `createTtlCache<T>({ ttlMs, maxEntries })` in
 `src/domain/osm/ttl-cache.ts`, with `get(key)` and `set(key, value)`, taking `now` as an optional argument so it can be
 tested without waiting. Both routes then declare one line. In the same step the policy is decided and named: either
 refresh the entry on a read (a real LRU) or call it FIFO in the comments. The tests to keep are the existing cache tests
@@ -1289,33 +1289,37 @@ those of each file; none of them changes.
 
 **Implementation status.** Not started.
 
-### 6.6. Data Clumps and Shotgun Surgery: the same facts about a place, declared nine times
+### 6.6. Data Clumps and Shotgun Surgery: the same facts about a place, declared again and again
 
 **Location and evidence.** The pure domain does not import the Prisma types, so every module declares the small
-shape of a place that it needs. The result is nine declarations that repeat the same facts (an id, a name,
-coordinates, a category, a price level, a rating, a number of reviews):
-`PlaceItem` in [`src/types/place.ts`](../src/types/place.ts), `FilterablePlace` and `RankablePlace` in
-[`catalog/filters.ts`](../src/domain/catalog/filters.ts), `NearbyCandidate` in
-[`catalog/nearby.ts`](../src/domain/catalog/nearby.ts), `PlaceCandidate` in
-[`itinerary/itinerary.ts`](../src/domain/itinerary/itinerary.ts), `GenerationCandidate` in
-[`itinerary/generation-plan.ts`](../src/domain/itinerary/generation-plan.ts), `SelectablePlace` in
-[`itinerary/place-selection.ts`](../src/domain/itinerary/place-selection.ts), and `AddablePlace` and `StopMapPin` in
-[`itinerary/itinerary-editor.ts`](../src/domain/itinerary/itinerary-editor.ts). The cost is recent. When
-the generator needed the number of reviews (#211, then #76), the field `reviewCount` had to be added to
-`PlaceCandidate`, `SelectablePlace` and `GenerationCandidate`, to the copy of the candidate in `run-generator.ts` and to
-the `select` of `generate-itinerary.ts`. Nothing told the author where the next copy was. The compiler caught the
-ones that were typed, and the tests the rest.
+shape of a place that it needs. The shapes overlap a lot. `PlaceCandidate` in
+[`itinerary/itinerary.ts`](../src/domain/itinerary/itinerary.ts) and `GenerationCandidate` in
+[`itinerary/generation-plan.ts`](../src/domain/itinerary/generation-plan.ts) hold the same nine fields (id, name,
+latitude, longitude, category, price level, average rating, review count, wishlist flag) and differ only in
+`visitDurationMinutes` against `openingHours`. `SelectablePlace` in
+[`itinerary/place-selection.ts`](../src/domain/itinerary/place-selection.ts) and `NearbyCandidate` in
+[`catalog/nearby.ts`](../src/domain/catalog/nearby.ts) repeat four to five of them, and so do `PlaceItem` in
+[`src/types/place.ts`](../src/types/place.ts), `FilterablePlace` and `RankablePlace` in
+[`catalog/filters.ts`](../src/domain/catalog/filters.ts), and `AddablePlace` and `StopMapPin` in
+[`itinerary/itinerary-editor.ts`](../src/domain/itinerary/itinerary-editor.ts): nine declarations in all. The
+cost is recent. When the generator needed the number of reviews (#74, then #76), the field `reviewCount` was added
+to `PlaceCandidate`, `SelectablePlace` and `GenerationCandidate`, to the copy of the candidate in `run-generator.ts`
+and to the `select` of `generate-itinerary.ts`. Nothing told the author where the next copy was. The compiler caught
+the ones that were typed, and the tests the rest.
 
 **Design consequences.** A change of what a place is (the ticket price of #190 added `osmCharge`; the opening hours of
-#75 will be passed to the generator) is a Shotgun Surgery: a small change in many files. The shapes also drift
-(`priceLevel` is `string | null` in one and a union in another), and a mapping between two of them is easy to
-write wrong. The counter-argument is real. Small structural interfaces keep each module independent of the others and
-of Prisma, and they are what makes the domain tests short. The cost is paid at the border, not inside a module.
+#75 will be passed to the generator) is a Shotgun Surgery: a small change in many files. The shapes also drift. The
+price level is optional in some and required in others, and `StopMapPin` calls the rating `rating` where the others
+say `averageRating`, so a mapping between two of them is easy to write wrong. The counter-argument is real. Small
+structural interfaces keep each module independent of the others and of Prisma, and they are what makes the domain
+tests short. The cost is paid at the border, not inside a module. This is the weakest of the six smells, and the
+refactoring below is worth doing only for the three types that already move together.
 
-**Possible refactoring.** _Extract Type_ for a base `PlaceFacts` (id, name, coordinates, category, price level,
-rating, review count) in `src/domain/place-facts.ts`, and let each module declare `Pick<PlaceFacts, "id" | "name" | ...>`
-plus its own fields. The modules stay independent of Prisma and of each other, and a new fact is added once and
-selected where it is used. The first step is mechanical and covers `PlaceCandidate`, `GenerationCandidate` and `SelectablePlace`,
-which already move together. The tests to keep are the domain tests; the compiler finds the rest.
+**Possible refactoring.** _Extract Class_ (here a shared base type) `PlaceFacts` (id, name, coordinates, category,
+price level, rating, review count) in `src/domain/place-facts.ts`, and let each module declare
+`Pick<PlaceFacts, "id" | "name" | ...>` plus its own fields. The modules stay independent of Prisma and of each other,
+and a new fact is added once and selected where it is used. The first step is mechanical and covers
+`PlaceCandidate`, `GenerationCandidate` and `SelectablePlace`, which already move together. The tests to keep are the
+domain tests; the compiler finds the rest.
 
 **Implementation status.** Not started.
