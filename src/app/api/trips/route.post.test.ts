@@ -57,6 +57,7 @@ function created(overrides: Record<string, unknown> = {}) {
   };
 }
 
+// @covers US-E1-01 AC1 AC7
 describe("POST /api/trips", () => {
   beforeEach(() => {
     vi.resetAllMocks();

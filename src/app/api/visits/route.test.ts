@@ -55,6 +55,7 @@ beforeEach(() => {
   });
 });
 
+// @covers US-C3-01 AC1 AC3
 describe("GET /api/visits (Task #43)", () => {
   it("returns 401 when the user is not authenticated", async () => {
     requireUser.mockResolvedValue({

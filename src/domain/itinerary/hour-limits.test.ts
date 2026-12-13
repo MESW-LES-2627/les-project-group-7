@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { isOutsideHourLimits } from "./hour-limits";
 
+// @covers US-E6-01 AC6 AC7 AC8
+// @covers US-E4-01 AC8
 describe("isOutsideHourLimits: both limits set", () => {
   it("warns for a time after the end of the day (AC6)", () => {
     expect(isOutsideHourLimits("09:00", "20:00", "21:30")).toBe(true);

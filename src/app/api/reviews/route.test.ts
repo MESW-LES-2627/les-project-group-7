@@ -49,6 +49,7 @@ function call(body: unknown) {
   );
 }
 
+// @covers US-C1-01 AC1 AC2 AC3 AC4 AC5
 describe("POST /api/reviews", () => {
   beforeEach(() => {
     vi.resetAllMocks();

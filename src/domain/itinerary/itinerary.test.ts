@@ -5,6 +5,7 @@ import {
   type TripConstraints,
 } from "./itinerary";
 
+// @covers US-E8-01 AC2 AC3 AC4 AC5 AC6 AC7
 describe("Itinerary Generator — Time Packing & Days (TDD)", () => {
   const p1: PlaceCandidate = {
     id: "p1",

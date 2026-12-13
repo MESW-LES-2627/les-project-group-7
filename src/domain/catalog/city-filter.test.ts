@@ -13,6 +13,7 @@ const CITIES: CityCount[] = [
   { id: "city-lisboa", name: "Lisboa", count: 0 },
 ];
 
+// @covers US-B3-01 AC1
 describe("citiesWithPlaces: the buttons of a filter by city (#187)", () => {
   it("keeps only the cities with places, by name", () => {
     expect(citiesWithPlaces(CITIES).map((c) => c.name)).toEqual([

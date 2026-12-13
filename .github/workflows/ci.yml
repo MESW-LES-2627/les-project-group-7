@@ -36,6 +36,9 @@ jobs:
       - name: Check code formatting
         run: npm run format:check
 
+      - name: Docs (links and acceptance criteria)
+        run: npm run lint:docs
+
       - name: Type check (tsc)
         run: npx tsc --noEmit
 

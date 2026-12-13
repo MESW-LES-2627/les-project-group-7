@@ -37,6 +37,7 @@ function call(body: unknown, tripId = "t1") {
   );
 }
 
+// @covers US-E4-01 AC1 AC3 AC5 AC6 AC7 AC8
 describe("POST /api/trips/[id]/stops", () => {
   beforeEach(() => {
     data = sampleData();

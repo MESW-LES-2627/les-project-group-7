@@ -104,6 +104,7 @@ beforeEach(() => {
   findVisit.mockResolvedValue(null);
 });
 
+// @covers US-B4-01 AC1 AC3 AC4 AC5
 describe("Place page details (AC1)", () => {
   it("shows name, type, address, description, rating, review count and price level", async () => {
     findUnique.mockResolvedValue(mockPlace());
@@ -235,6 +236,7 @@ describe("Place without reviews (AC4)", () => {
   });
 });
 
+// @covers US-C2-01 AC4
 describe("Review edit and delete controls (Task #41)", () => {
   it("shows Edit and Delete for the review owner", async () => {
     getSession.mockResolvedValue({
