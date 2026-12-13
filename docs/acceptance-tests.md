@@ -5,7 +5,7 @@ lines of the test files. Do not edit it by hand. `npm run lint:docs` (it runs in
 is out of date, or when an MVP criterion has no test and is not marked as manual in
 `scripts/acceptance-table.ts`.
 
-**120 of 143** MVP criteria have an automated test, 12 are checked by hand and 11 are not built yet.
+**122 of 143** MVP criteria have an automated test, 12 are checked by hand and 9 are not built yet.
 
 ## US-A1-01 Register
 
@@ -258,8 +258,8 @@ is out of date, or when an MVP criterion has no test and is not marked as manual
 | AC10 | Given the Generate panel, when I open it, then the hour limits are filled in with 09:00 and 22:00 and all the types are chosen, and I can change them. The budget level has no default: while it is not chosen I cannot generate. | [app/api/trips/[id]/generate/route.test.ts](../src/app/api/trips/[id]/generate/route.test.ts), [components/GeneratePanel.test.tsx](../src/components/GeneratePanel.test.tsx), [domain/itinerary/generation-input.test.ts](../src/domain/itinerary/generation-input.test.ts) |
 | AC11 | Given hour limits that are not valid (the start is not before the end, or not a time of the day) or no type chosen, when I generate, then I see an error and nothing is generated. | [app/api/trips/[id]/generate/route.test.ts](../src/app/api/trips/[id]/generate/route.test.ts), [components/GeneratePanel.test.tsx](../src/components/GeneratePanel.test.tsx), [domain/itinerary/generation-input.test.ts](../src/domain/itinerary/generation-input.test.ts), [lib/request-generation.test.ts](../src/lib/request-generation.test.ts) |
 | AC12 | Given a generation, when it is done, then the itinerary is `GENERATED` and keeps the budget level and the hour limits as its settings. The types are not saved. | [app/api/trips/[id]/generate/route.test.ts](../src/app/api/trips/[id]/generate/route.test.ts), [lib/generate-itinerary.test.ts](../src/lib/generate-itinerary.test.ts), [lib/generation-settings.test.ts](../src/lib/generation-settings.test.ts) |
-| AC13 | Given restaurants are among the places, when a day is built, then a restaurant is only a lunch or a dinner, one of each at most per day, and never an extra stop between sights. | Not built yet |
-| AC14 | Given a bar is among the places, when a day is built, then it starts no earlier than 17:00. | Not built yet |
+| AC13 | Given restaurants are among the places, when a day is built, then a restaurant is only a lunch or a dinner, one of each at most per day, and never an extra stop between sights. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
+| AC14 | Given a bar is among the places, when a day is built, then it starts no earlier than 17:00. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
 
 ## US-P1-01 Use the app on any browser and phone
 

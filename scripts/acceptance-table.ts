@@ -42,8 +42,6 @@ const MANUAL: Record<string, string> = {
 const NOT_BUILT = [
   "US-D2-01",
   "US-D2-02",
-  // The dinner and bar rules of the generator are still open in issue #74.
-  ...[13, 14].map((n) => `US-E8-01:AC${n}`),
   // Opening hours are issue #75: no generator test checks them yet.
   "US-E8-01:AC6",
 ];
