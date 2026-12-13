@@ -20,11 +20,11 @@ MVP feature (mvp.md)  →  User story (epic)  →  Sub-issues  →  Branch + pul
 ```
 
 1. **User story** ([user-story.yml](../../.github/ISSUE_TEMPLATE/user-story.yml)):
-   an **epic** with the labels `epic` and `user story`. It says what a user needs and
+   an epic with the labels `epic` and `user story`. It says what a user needs and
    why, with numbered acceptance criteria, and belongs to one MVP feature from
    [mvp.md](../mvp.md). It says nothing about how it is built.
 2. **Issue** ([issue.yml](../../.github/ISSUE_TEMPLATE/issue.yml)): a piece of work
-   that delivers all or part of a story. It is created **from** the story with
+   that delivers all or part of a story. It is created from the story with
    **Create sub-issue**, so GitHub links it to its epic and shows the progress there.
    It copies the acceptance criteria it covers. A small story can have a single
    issue; a bigger one is split (for example backend and frontend).

@@ -133,7 +133,7 @@ yellow (small) = actor, yellow (tall) = aggregate, pink = open issue, grey = not
 - **Diagram:** ![Domain model](design/domain-model.png)
 - **Source:** [domain-model.puml](design/domain-model.puml) (PlantUML)
 
-The domain model **defines the problem**: the concepts of the business, their data and
+The domain model defines the problem: the concepts of the business, their data and
 how they relate. It has no technical ids and no behaviour. How the problem is solved
 (components, patterns, technology) is in the [component diagram](#31-component-diagram).
 Terms are defined in the [glossary](GLOSSARY.md).
@@ -221,7 +221,7 @@ Design notes:
 - **Diagram:** ![Component diagram](design/component-diagram.png)
 - **Source:** [component-diagram.puml](design/component-diagram.puml) (PlantUML)
 
-The component diagram is **the solution**: how the system is built to solve the problem
+The component diagram is the solution: how the system is built to solve the problem
 described by the [domain model](#22-domain-model). Green components are built (13 December,
 Iteration 4), light green ones are partly built (the label says what), yellow ones are
 MVP and not built yet, grey ones are Stretch: designed, not in the MVP.
@@ -302,7 +302,7 @@ board and in section 2.1.
 
 - **Status:** Accepted
 - **Context:** The initial split into two repositories (a React SPA and an Express.js backend) added needless operational friction: duplicated TypeScript interfaces, CORS problems in development and duplicated Docker containers.
-- **Decision:** Unify the stack in **Next.js 15 with the App Router**:
+- **Decision:** Unify the stack in Next.js 15 with the App Router:
   - _Frontend:_ React Server Components (RSC) for the initial render and static pages. Client Components (`"use client"`) for the interactive Leaflet map and modals.
   - _Backend:_ native Next.js Route Handlers (`src/app/api/`) for the REST endpoints (for example `/api/places` and `/api/reviews`).
   - _Persistence:_ Prisma Client, generated and instantiated as a shared singleton (`src/lib/prisma.ts`).
@@ -329,7 +329,7 @@ board and in section 2.1.
 - **Context:** OpenStreetMap does not provide exact ticket or meal prices. Collecting exact euro amounts would produce false or incomplete data and make the itinerary generator rigid and fragile.
 - **Decision:** A discrete cost-point model with a soft target:
   - Cost points by level: `FREE = 0`, `€ = 1`, `€€ = 2`, `€€€ = 3`.
-  - Public places without a ticket (for example OpenStreetMap `fee=no`) automatically get `FREE` (0 points). Other places get the statistical **mode** of the price levels that users give in their reviews. A `FREE` place only changes when at least 2 reviews give a paid price.
+  - Public places without a ticket (for example OpenStreetMap `fee=no`) automatically get `FREE` (0 points). Other places get the statistical mode of the price levels that users give in their reviews. A `FREE` place only changes when at least 2 reviews give a paid price.
   - An itinerary has an optional `budgetLevel`, the target for the average of the whole trip (it moved from `Trip` to `Itinerary` on 12 Nov 2026). The generator keeps the average close to it, and the planner warns when it is exceeded without blocking the user's choices. Places with an unknown price are not counted.
 - **Consequences:**
   - _Positive:_ a deterministic, resilient generator that is easy to test with TDD (`src/domain/itinerary/itinerary.ts`). The user can mix free and paid attractions.
@@ -339,7 +339,7 @@ board and in section 2.1.
 
 - **Status:** Accepted. Outside the committed MVP scope (see [mvp.md](mvp.md)). The search box runs on submit only.
 - **Context:** Text search over the PostgreSQL catalog cannot find a place that is not in our database. The MVP search (city, filters, sort) runs on the catalog only. The public Nominatim service has a strict usage policy: it forbids autocomplete (search as you type), allows at most 1 request per second for the whole application, asks for caching and requires a User-Agent that identifies the application.
-- **Decision:** Use the OpenStreetMap geocoding service (**Nominatim API**) through a dedicated backend endpoint (`/api/osm/search`), within the policy:
+- **Decision:** Use the OpenStreetMap geocoding service (Nominatim API) through a dedicated backend endpoint (`/api/osm/search`), within the policy:
   - Search runs only when the user submits (Enter), never while typing.
   - At most 1 request per second in total (extra requests get HTTP 429), results cached on our side, a short timeout and an identifying `User-Agent`. The counter is per server instance, which is enough at this scale.
   - Results are shown in two groups: _Local catalog_ and _Found on OpenStreetMap_.
@@ -409,7 +409,7 @@ board and in section 2.1.
 
 - **Status:** Accepted
 - **Context:** The MVP needs registration, login, logout, and "every write action requires login, users can only change their own data" (see [mvp.md](mvp.md)). The prototype has none of it: the user is chosen with buttons and the review endpoint trusts a `userId` from the request body. Security code (password hashing, sessions, rate limiting) is easy to get wrong, so we prefer a maintained library to our own.
-- **Decision:** Use **Better Auth** (npm `better-auth`, pinned to an exact version) with the Prisma adapter, e-mail and password, and the `username` plugin.
+- **Decision:** Use Better Auth (npm `better-auth`, pinned to an exact version) with the Prisma adapter, e-mail and password, and the `username` plugin.
   - _Where:_ the server instance in `src/lib/auth.ts`, the library's routes under `src/app/api/auth/[...all]/route.ts`, and our own `POST /api/register`. There is no browser client of the library: the login and logout buttons call its endpoints with `fetch`, and the rules of the login form are pure functions in `src/domain/identity/login.ts`.
   - _Passwords:_ hashed by the library (scrypt) and stored in its `Account` table, not in `User`.
   - _Sessions:_ kept in the database (`Session`), valid for 7 days and revocable on the server. Logging out ends the session.
@@ -490,11 +490,11 @@ each iteration, and its decision is recorded as an ADR in [section 3.3](#33-arch
 
 #### Change scenario and design context
 
-**The scenario.** **US-C2-01 Edit and delete my review** (MVP feature C2, issues #39, #40 and #41, planned for Iteration 2).
+**The scenario.** US-C2-01 Edit and delete my review (MVP feature C2, issues #39, #40 and #41, planned for Iteration 2).
 A user can change the rating, price level or text of their own review, or delete it. Acceptance criteria that
 matter here:
 
-- After an edit or a delete, **the place's rating and price level are recalculated** (AC1, AC2).
+- After an edit or a delete, the place's rating and price level are recalculated (AC1, AC2).
 - When the only review of a place is deleted, the place has no rating and no price level (AC3).
 - A visit survives the deletion of the review (AC5).
 
@@ -555,15 +555,15 @@ The rules behind the stored values changed five times between 2 and 5 Nov 2026 (
 half up, and a free place stays free until two reviews say it is paid (all 5 Nov). The reviews route changed
 five times in the same days. That is more than once a month, so V4.
 
-**Cohesion analysis.** **The handler `POST /api/reviews`** runs seven steps, in sequence: authenticate, validate the input,
+**Cohesion analysis.** The handler `POST /api/reviews` runs seven steps, in sequence: authenticate, validate the input,
 create the place if it was found on the map, refuse a second review, create the review, mark the place visited,
 recompute the three stored values. The steps are sequential (the output of one is the input of the next), but
-they belong to two components of the component diagram. Creating the review is **Reviews**. Ingesting the place,
-marking it visited and recomputing its values are policies of the **Place** aggregate, owned by **Place
-Catalog**. The diagram says "Reviews calls Place Catalog", but in the code one function does both. Cohesion is
+they belong to two components of the component diagram. Creating the review is Reviews. Ingesting the place,
+marking it visited and recomputing its values are policies of the Place aggregate, owned by Place
+Catalog. The diagram says "Reviews calls Place Catalog", but in the code one function does both. Cohesion is
 therefore low at the level of the component, and edit and delete would repeat the steps that are not about reviews.
 
-**`rating.ts`** is cohesive around the price level and the rating of a review (average, mode, score), but it
+`rating.ts` is cohesive around the price level and the rating of a review (average, mode, score), but it
 also holds the formatting of a price level for the screen (`formatPriceLevel`) and the cost points of a trip
 (`calculateAverageCostPoints`, used by the itinerary). It is a candidate to split later. It is not part of this
 decision, because splitting it would not reduce the copies of the sequence.
@@ -579,7 +579,7 @@ decision, because splitting it would not reduce the copies of the sequence.
 | C. Compute the values in the database (trigger or view)                  | Moves a volatile rule into SQL, far from the tested domain code (D5), harder to test                            | A new technology for the rules, migrations on every rule change                              |
 | D. Stop storing the values and compute them on read                      | Removes the sequence entirely                                                                                   | Every list, ranking and filter aggregates the reviews of thousands of places on each request |
 
-**Decision.** **Option B** ([ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place)). One function in `src/lib/place-stats.ts` recomputes the three stored values of a place:
+**Decision.** Option B ([ADR-010](#adr-010-one-function-recomputes-the-stored-values-of-a-place)). One function in `src/lib/place-stats.ts` recomputes the three stored values of a place:
 `refreshPlaceStats(db, placeId)`. Next to it, `markPlaceVisited(db, userId, placeId)` holds the visit policy.
 The post handler, the future edit and delete handlers and the seed call them, passing their database client.
 The formulas stay where they are, in `src/domain/reviews/rating.ts`, which stays pure and free of the database.
@@ -626,12 +626,12 @@ Before and after:
 #### Change scenario and design context
 
 **The scenario.** A user finds a place on the map or in the search, one that the catalog does not have yet, and wants to put it on
-the **wishlist** or to **bookmark** it, without writing a review first (an extension of US-D1-01, saved places, not yet a story of its
+the wishlist or to bookmark it, without writing a review first (an extension of US-D1-01, saved places, not yet a story of its
 own). The saved places API takes the id of a catalog place only, so such a place needs a `Place` row before it can be
 saved. The same step already exists in two features: a place found on the map is saved to the catalog when it is reviewed and when
 it is added to a trip. The wishlist would be the third, and a second source of places beside OpenStreetMap, which the component
 diagram already allows for (the places data source is an external system), would make every one of them change at once.
-All of these touch the same knowledge: **how a place found on the map becomes a `Place`**. The change is plausible because
+All of these touch the same knowledge: how a place found on the map becomes a `Place`. The change is plausible because
 reviewing, planning and saving are the three things a user does with a place, and it is sensitive because the rules of that
 step are volatile.
 
@@ -700,12 +700,12 @@ import, the seed and the backfill script.
   The relationship does not exist yet: it is the scenario.
 
 **Cohesion analysis.** The component diagram says that Place Catalog owns the `Place` aggregate and that Reviews and Trip Planner
-call it. The code says that **Place Catalog owns none of the creation**: Reviews and Trip Planner call `prisma.place.create`
-themselves. In the **reviews handler** about 80 lines (from "On-the-fly ingestion" to the 404) are about places, not about
-reviews, and they run before the first rule of the review itself. In the **stops handler** the lookup by id and by OpenStreetMap
+call it. The code says that Place Catalog owns none of the creation: Reviews and Trip Planner call `prisma.place.create`
+themselves. In the reviews handler about 80 lines (from "On-the-fly ingestion" to the 404) are about places, not about
+reviews, and they run before the first rule of the review itself. In the stops handler the lookup by id and by OpenStreetMap
 id, the parsing and the creation sit inside the same transaction callback as the ordering of the stops, which is what this
 handler is for (`stop-order.ts`). The sequence is the same, but it is written in two components that are not the owner. Cohesion is low at
-the level of the component, and a third copy would make it lower. **`discovered-place.ts`** is cohesive (it checks the data of a place of
+the level of the component, and a third copy would make it lower. `discovered-place.ts` is cohesive (it checks the data of a place of
 the map and nothing else), so it is the natural place for the shared part to grow.
 
 #### Alternatives, decision, and consequences
@@ -719,15 +719,15 @@ the map and nothing else), so it is the natural place for the shared part to gro
 | C. A separate endpoint "save a place from the map" that the browser calls before the review, the stop or the saved place | One writer, but the place is saved before the caller has accepted its request                                                | Breaks the rule of #60 that a refusal saves nothing (orphan places), needs two requests, and puts the order of the steps in the browser |
 | D. An abstract class with a Template Method and one subclass per caller                                  | Removes the copies, in the form of a class hierarchy                                                                              | The code base uses functions and modules, not classes, and the callers differ in two things only, which arguments say more simply than subclasses |
 
-**Decision.** **Option B** ([ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument)). In two steps, because a refusal must save nothing:
+**Decision.** Option B ([ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument)). In two steps, because a refusal must save nothing:
 
 1. `parseDiscoveredPlace(placeId, raw, cityRule)` in `src/domain/osm/discovered-place.ts` stays pure. It checks the data, asks
-   the **city rule** where the place goes, and returns the place with its city, or a refusal.
+   the city rule where the place goes, and returns the place with its city, or a refusal.
 2. `saveDiscoveredPlace(db, discovered)` in the new `src/lib/discovered-places.ts`, next to `place-stats.ts`, finds the place by
    its id or its OpenStreetMap id, or inserts it (ignoring duplicates, then reading it) with `source = LAZY_OSM` and the price baseline, and returns it. The
-   caller calls it **after its own checks**: the stop is accepted, the review is not a duplicate, the saved place is not saved yet.
+   caller calls it after its own checks: the stop is accepted, the review is not a duplicate, the saved place is not saved yet.
 
-A **city rule** is a function from a position to a city or a refusal. There are two, in the new `src/domain/osm/city-rules.ts`:
+A city rule is a function from a position to a city or a refusal. There are two, in the new `src/domain/osm/city-rules.ts`:
 `cityOfTrip(cityId)`, the rule the stops route uses today (the city of the trip, if the position is inside its area), and
 `nearestCity(cities)`, the rule of S19. The reviews route and the saved places route pass `nearestCity`, the stops route
 passes `cityOfTrip`. The change is made with the first story that needs it, S19 or the wishlist of places from the map, as its
@@ -735,7 +735,7 @@ first step, so that no third copy is ever written.
 
 **The pattern, in the course's terms.** The two callers need the same behaviour and differ in how the city is chosen.
 Without a design, that difference becomes a flag inside the function (`if (tripId) … else …`), which the course calls the "flag-based approach": each
-new caller adds a case, and the function has to be edited every time. The **Strategy** pattern captures the varying part
+new caller adds a case, and the function has to be edited every time. The Strategy pattern captures the varying part
 separately and plugs it in. In TypeScript the strategy is a function, which is the idiom of this code base (CUPID: idiomatic).
 
 | Pattern role           | In this design                                           | Explanation                                                                      |
@@ -746,7 +746,7 @@ separately and plugs it in. In TypeScript the strategy is a function, which is t
 | Context                | `parseDiscoveredPlace`                                   | Validates the data and delegates the choice of the city to the rule it is given  |
 | Client                 | The three route handlers                                 | Each one chooses the rule and decides when to save                               |
 
-**Template Method was considered and not used** (option D): it would put the steps in an abstract class and let each caller
+Template Method was considered and not used (option D): it would put the steps in an abstract class and let each caller
 override the city, but the callers do not need to inherit anything, and a function with one argument is smaller than a class
 with three subclasses.
 
@@ -973,7 +973,7 @@ calls `options.generate(request, candidates)`. It does not know how the days are
 
 #### Consequences and alternatives
 
-- _Benefits:_ the evidence is in the history. When #211 changed the generator, only `run-generator.ts` and its test
+- _Benefits:_ when #211 changed the generator, only `run-generator.ts` and its test
   changed (commit 8537a66): the endpoint, the choice of candidates and the transaction stayed as they were. The context is
   tested with a fake in a few lines, and the opening hours of #75 can be added inside the strategy, or as a second
   one, without touching the endpoint.

@@ -8,16 +8,16 @@ it in the retrospective meeting and changes what it does not agree with.
 
 ## What went well
 
-- **Whole stories only.** The plan took a story in only with all its tasks, and left E8 and D2 out whole. The 7 planned
+- Whole stories only. The plan took a story in only with all its tasks, and left E8 and D2 out whole. The 7 planned
   stories are done and none is half done, which was the problem of Iteration 2.
-- **The dependencies were written in the plan.** The tasks that unblock others were put in the first week, and #66,
+- The dependencies were written in the plan. The tasks that unblock others were put in the first week, and #66,
   #144 and #146 were merged 1 to 3 days after their date. Nobody was blocked for the whole second week.
-- **Reviews that test the work.** The reviewer built the pull request together with `dev`, used it in a real browser
+- Reviews that test the work. The reviewer built the pull request together with `dev`, used it in a real browser
   and wrote what failed before approving. Three pull requests (#194, #198, #199) were fixed and merged the same day,
   and the fixes were pushed to the author's branch only when the team asked for it.
-- **One issue per pull request held.** A bug found while reviewing went to its own pull request (#197) instead of being
+- One issue per pull request held. A bug found while reviewing went to its own pull request (#197) instead of being
   mixed into the one under review.
-- **Someone other than the author used the product.** The usability review was done by a person who did not write the
+- Someone other than the author used the product. The usability review was done by a person who did not write the
   pages, and each problem in [usability.md](usability.md) has a decision. It turned into a story with an owner for each
   part (US-P1-02).
 
@@ -33,37 +33,37 @@ it in the retrospective meeting and changes what it does not agree with.
 | Checkpoint of the board and open PRs       | 30 Nov  | No record of it.                                                           |
 | Freeze                                     | 2 Dec   | 6 pull requests of stories merged on 3 Dec.                                |
 
-- **The plan came late.** The iteration started on 20 Nov and the plan was ready on 24 Nov, so the first week had 3
+- The plan came late. The iteration started on 20 Nov and the plan was ready on 24 Nov, so the first week had 3
   working days.
-- **No estimates.** The plan says "each one estimates their own" at the planning, but the estimates were not written
+- No estimates. The plan says "each one estimates their own" at the planning, but the estimates were not written
   down. We cannot compare what we expected with what happened, and an overloaded week did not show in the plan.
-- **The second week was overloaded with dependent tasks.** 4 of its 6 tasks waited for another one (#64, #67, #70,
+- The second week was overloaded with dependent tasks. 4 of its 6 tasks waited for another one (#64, #67, #70,
   #145). Each delay pushed the end: #146 was 3 days late, so #67 was only opened on 3 Dec. The three tasks of one member
   were all opened on 1 Dec.
-- **Scope was added without removing anything.** US-P1-02 came out of the usability review in the middle of the
+- Scope was added without removing anything. US-P1-02 came out of the usability review in the middle of the
   iteration and was not in the plan.
-- **The checkpoint of 30 Nov left no trace**, so the late tasks were not decided there, as the risk section of the plan
+- The checkpoint of 30 Nov left no trace, so the late tasks were not decided there, as the risk section of the plan
   asked.
 
 ### Delivery
 
-- **The work arrived at the end again.** 7 of the 17 pull requests were merged on 2 and 3 Dec. In Iteration 2 it was 14
+- The work arrived at the end again. 7 of the 17 pull requests were merged on 2 and 3 Dec. In Iteration 2 it was 14
   of 21 on the last two days. It improved, but it is the same problem.
-- **The freeze was not kept.** 6 pull requests of stories were merged on 3 Dec (#152, #194, #195, #196, #198, #199).
-- **A pull request stayed open too long.** The pipeline (#152) was open from 15 Nov to 3 Dec. It had two owners and no
+- The freeze was not kept. 6 pull requests of stories were merged on 3 Dec (#152, #194, #195, #196, #198, #199).
+- A pull request stayed open too long. The pipeline (#152) was open from 15 Nov to 3 Dec. It had two owners and no
   date for its review, so no pull request of the iteration ran through it.
 
 ### Reviews and rules
 
-- **The approval rule of the Definition of Done was not met again.** 5 of the 17 pull requests have no approval from a
+- The approval rule of the Definition of Done was not met again. 5 of the 17 pull requests have no approval from a
   teammate (#178, #182, #183, #188, #192). On #183 the only review was a Copilot comment that could not run. A docs
   commit went to `dev` without a pull request (`b73cb45`).
-- **Nothing enforces the rules.** `dev` and `main` have no required checks and no required approval, so a red CI, a
+- Nothing enforces the rules. `dev` and `main` have no required checks and no required approval, so a red CI, a
   merge without approval or a push straight to `dev` are all possible.
 
 ### Coordination
 
-- **Three people changed the same file in the same days** (#194, #198, #199) without agreeing on the order of the
+- Three people changed the same file in the same days (#194, #198, #199) without agreeing on the order of the
   merges. The last ones were reconciled by hand, and one problem (the stale limits of #199) came from that.
 
 ## Did we do what Iteration 2 said?

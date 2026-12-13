@@ -4,7 +4,7 @@ Group 7 · Iteration 4 (4 to 18 Dec 2026, same as the Iteration field on board #
 
 Rules from the Iteration 3 retrospective: the plan is merged on day one with estimates and a tag, week 2 has no dependent task, the checkpoint is written down, the order of merges is below, and an admin sets required checks and one approval (N1).
 
-Rule kept from Iteration 3: **a story comes in only if all its tasks come in, and no epic is left half done.**
+Rule kept from Iteration 3: a story comes in only if all its tasks come in, and no epic is left half done.
 
 ## Calendar
 

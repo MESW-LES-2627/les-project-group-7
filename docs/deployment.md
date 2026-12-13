@@ -43,9 +43,9 @@ Status: the dev path was tested on 21 Oct 2026, first with a hello-world app (bo
    used one project and a preview address, but `vercel alias set` failed with
    "User not found" on a personal account.)
 3. In each project, **Settings, Environment Variables**, add `DATABASE_URL` (the
-   **pooled** string) for the Production environment: the prod string in `les-group7`,
+   pooled string) for the Production environment: the prod string in `les-group7`,
    the dev string in `les-group7-dev`. Authentication (ADR-009) also needs, in the same place,
-   `BETTER_AUTH_SECRET` (a random value of at least 32 characters, **different** in
+   `BETTER_AUTH_SECRET` (a random value of at least 32 characters, different in
    each project, for example from `openssl rand -base64 32`) and `BETTER_AUTH_URL` (the address
    of that site: `https://les-group7.vercel.app` and `https://les-group7-dev.vercel.app`). Both
    were created on 31 Oct 2026. Never commit or print these values.
@@ -130,8 +130,8 @@ migrations that prod does not have yet (trip day hours, Better Auth, the drop of
 with the direct string, as the deploy will do. Prod holds 535 places, 7 cities, 2 demo users and 95 reviews,
 with 20 repeated pairs: the migration deleted 49 reviews (95 became 46, all written by the two demo users),
 left no repeated pair, every place has the right count and average, and users, places, cities and visits
-are unchanged. The 2 demo users got their `name` and `displayUsername` from Better Auth, but **have no
-`Account` (0 accounts), so nobody can log in on prod until the seed has been run**. A second
+are unchanged. The 2 demo users got their `name` and `displayUsername` from Better Auth, but have no
+`Account` (0 accounts), so nobody can log in on prod until the seed has been run. A second
 `migrate deploy` does nothing.
 
 ## One-off data cleanups

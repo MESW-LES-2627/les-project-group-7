@@ -9,7 +9,7 @@ and the **Issues** under each MVP story follow the
 [templates/README.md](templates/README.md).
 
 This file is the draft that the GitHub issues are created from. Once the issues exist,
-**the issue is the source of truth** and this file is only the overview.
+the issue is the source of truth and this file is only the overview.
 
 ## How to read this file
 
@@ -408,7 +408,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Business rules**
 
-- Ranking method (decided, ADR-008): the **weighted rating** (a Bayesian average). `score = (n / (n + m)) × average + (m / (n + m)) × C`, where `n` is the number of reviews of the place, `average` is its plain average, `m = 3` and `C = 4.0` are named constants. Round to 2 decimals. Places without reviews have no score and are ranked last. Ties are broken by number of reviews, then by name.
+- Ranking method (decided, ADR-008): the weighted rating (a Bayesian average). `score = (n / (n + m)) × average + (m / (n + m)) × C`, where `n` is the number of reviews of the place, `average` is its plain average, `m = 3` and `C = 4.0` are named constants. Round to 2 decimals. Places without reviews have no score and are ranked last. Ties are broken by number of reviews, then by name.
 - The same score is used everywhere a list is sorted by rating (US-B3-02). The plain average and the number of reviews are still displayed.
 - Unit tests with these cases: 1 review of 5 gives 4.25; 3 reviews of 5 give 4.50; 50 reviews averaging 4.8 give 4.75; a place without reviews has no score.
 
@@ -418,7 +418,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Notes**
 
-- **This weighted rating is the method we use to rank places.** A plain average would put one 5-star review above fifty reviews averaging 4.8. IMDb ranks its Top 250 this way. See ADR-008 in [design.md](design.md).
+- This weighted rating is the method we use to rank places. A plain average would put one 5-star review above fifty reviews averaging 4.8. IMDb ranks its Top 250 this way. See ADR-008 in [design.md](design.md).
 - The score is computed when ranking, from the stored `averageRating` and `reviewCount`. The schema does not change.
 
 **Issues**
@@ -1052,7 +1052,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 # Stretch stories
 
 Taken only if the MVP is done, in the order of [mvp.md](mvp.md) section 3. Each story is
-created as an epic **without issues**. When the team takes one, it is split into issues
+created as an epic without issues. When the team takes one, it is split into issues
 at sprint planning, with the same template.
 
 ## S1 Smart generator

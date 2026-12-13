@@ -2,7 +2,7 @@
 
 Group 7 · MESW LES 2026-27
 
-This glossary defines the canonical ubiquitous language for the place review and itinerary planning platform. All code, database schemas (`schema.prisma`), API endpoints, and team communications must strictly adhere to these definitions. The names match the [EventStorming board and domain model](design.md). Items marked _post-MVP_ are designed but not built in the MVP (see [mvp.md](mvp.md)).
+This glossary defines the ubiquitous language for the place review and itinerary planning platform. All code, database schemas (`schema.prisma`), API endpoints, and team communications must follow these definitions. The names match the [EventStorming board and domain model](design.md). Items marked _post-MVP_ are designed but not built in the MVP (see [mvp.md](mvp.md)).
 
 ---
 
@@ -14,9 +14,9 @@ This glossary defines the canonical ubiquitous language for the place review and
 - **Key Attributes:** `id`, `osmId`, `name`, `description`, `category` (PlaceCategory), `address`, `latitude`, `longitude`, `openingHours`, `priceLevel` (`FREE` | `€` | `€€` | `€€€`, may be unknown), `osmPriceLevel` (`FREE` or empty: what OpenStreetMap says about the price, never changed by a review), `averageRating`, `reviewCount`, `source` (`IMPORTED` | `LAZY_OSM` | `SUGGESTED`). Its cost points (0..3) are derived from `priceLevel`.
 - **Invariants & Policies:**
   - `averageRating` is a floating-point average [1.0, 5.0] calculated from all associated `Review` records.
-  - `priceLevel`: places tagged `fee=no` in OpenStreetMap (parks, viewpoints, public landmarks) are `FREE` (0 cost points). OpenStreetMap has no other price data, so for every other place the `priceLevel` is the most common (mode) price level given in its reviews. A `FREE` place stays `FREE` until at least 2 reviews give a paid price (`PAID_REVIEWS_TO_LEAVE_FREE`, one review is not enough). A place with neither is **unknown**.
+  - `priceLevel`: places tagged `fee=no` in OpenStreetMap (parks, viewpoints, public landmarks) are `FREE` (0 cost points). OpenStreetMap has no other price data, so for every other place the `priceLevel` is the most common (mode) price level given in its reviews. A `FREE` place stays `FREE` until at least 2 reviews give a paid price (`PAID_REVIEWS_TO_LEAVE_FREE`, one review is not enough). A place with neither is unknown.
   - `osmPriceLevel` is what OpenStreetMap says: `FREE` for a place tagged `fee=no`, empty for every other place. It is set by the import, the seed and when a place is saved from the map, and no review changes it. It is the starting point of `priceLevel`: every time a review is posted, edited or deleted, `priceLevel` is calculated again from `osmPriceLevel` and the reviews that exist then. So deleting the only review of a place tagged free gives `FREE` back, a place that OpenStreetMap does not tag free has no price when its last review is deleted, and a review that said `FREE` and is edited to `€€€` changes the place to `€€€`.
-  - **A place enters the catalog in one of three ways** (see ADR-002): the _Import places_ command and the seed script (`source = IMPORTED`), on-the-fly saving when a user posts the first review for a place discovered live on the map, or adds it to a trip (Stretch, `source = LAZY_OSM`), or an approved suggestion (post-MVP, `source = SUGGESTED`). In the committed MVP only the first one is used.
+  - A place enters the catalog in one of three ways (see ADR-002): the _Import places_ command and the seed script (`source = IMPORTED`), on-the-fly saving when a user posts the first review for a place discovered live on the map, or adds it to a trip (Stretch, `source = LAZY_OSM`), or an approved suggestion (post-MVP, `source = SUGGESTED`). In the committed MVP only the first one is used.
   - The place saved on the fly is created inside _Post review_ or inside _Edit itinerary_ (adding a stop). In _Post review_ it is assigned to the city whose area holds its position, and a place outside Porto, Paris and Berlin is refused (since #197; the nearest city of S19 is not built). In _Edit itinerary_ it is assigned to the city of the trip, and only if its position is inside the area of that city (see _ItineraryStop_); a place outside it is refused.
   - The map and the search call OpenStreetMap live (Stretch) to _discover_ places (see _Live Discovery_ in section 7). A discovered place is not in the catalog, and cannot be rated or planned, until it is saved.
 
@@ -42,11 +42,11 @@ This glossary defines the canonical ubiquitous language for the place review and
 - **Definition:** User-authored evaluation of an experience at a specific `Place`.
 - **Key Attributes:** `id`, `userId`, `placeId`, `rating` (integer 1..5), `priceLevel` (how expensive it was, `FREE` | `€` | `€€` | `€€€`; required when a review is posted; a review written before the form required it may have none), `text`, `createdAt`, `updatedAt`.
 - **Lifecycle & Rules:**
-  - **A review needs a rating, a price level and a text.** The form has no preselected rating or price level, and Submit stays disabled until the reviewer has chosen both and written at least one character (spaces alone do not count). The endpoint answers 400, naming the fields, and saves nothing when one is missing or invalid.
+  - A review needs a rating, a price level and a text. The form has no preselected rating or price level, and Submit stays disabled until the reviewer has chosen both and written at least one character (spaces alone do not count). The endpoint answers 400, naming the fields, and saves nothing when one is missing or invalid.
   - Posting a review triggers two policies on `Place`: **Mark place visited** and **Recalculate rating and price level**.
   - Editing or deleting a review triggers **Recalculate rating and price level**.
-  - **A user can review a given place only once.** To change an opinion the user edits the review, and after deleting it can post a new one. Different users can each review the same place. The reviews endpoint answers 409 to a second review, the review dialog shows a notice and no form, and a unique index on the user and the place is the guarantee. The migration that added it deletes the older repeated reviews first and keeps the oldest.
-  - Deleting a review does **not** delete the corresponding `Visit`.
+  - A user can review a given place only once. To change an opinion the user edits the review, and after deleting it can post a new one. Different users can each review the same place. The reviews endpoint answers 409 to a second review, the review dialog shows a notice and no form, and a unique index on the user and the place is the guarantee. The migration that added it deletes the older repeated reviews first and keeps the oldest.
+  - Deleting a review does not delete the corresponding `Visit`.
 
 ### Visit
 
@@ -59,7 +59,7 @@ This glossary defines the canonical ubiquitous language for the place review and
 
 ### Rating Score (Weighted Rating)
 
-- **Definition:** The number used to **rank** places, instead of the plain `averageRating`, so that one review cannot outrank many (see ADR-008). It is a Bayesian average: `score = (n / (n + m)) × averageRating + (m / (n + m)) × C`, with `n` = `reviewCount`, `m = 6` and `C = 4.0` (named constants), rounded to 2 decimals.
+- **Definition:** The number used to rank places, instead of the plain `averageRating`, so that one review cannot outrank many (see ADR-008). It is a Bayesian average: `score = (n / (n + m)) × averageRating + (m / (n + m)) × C`, with `n` = `reviewCount`, `m = 6` and `C = 4.0` (named constants), rounded to 2 decimals.
 - **Rules:**
   - A place with no reviews has no score and is ranked after all rated places.
   - Ties are broken by `reviewCount`, then by name.
@@ -82,7 +82,7 @@ This glossary defines the canonical ubiquitous language for the place review and
 
 ### SavedList (aggregate: List)
 
-- **Definition:** A user-defined named collection of **bookmarked** places (e.g., "Best Bakeries in Porto", "Architecture Tour"). MVP.
+- **Definition:** A user-defined named collection of bookmarked places (e.g., "Best Bakeries in Porto", "Architecture Tour"). MVP.
 - **Key Attributes:** `id`, `userId`, `name`, `createdAt`.
 - **ListEntry:**
   - Join entity linking `SavedList` to a `Place` with `addedAt` (in the schema it references `Place`, not `SavedPlace`).
@@ -142,21 +142,21 @@ This glossary defines the canonical ubiquitous language for the place review and
 
 ### Cost Points Scale
 
-Places map to numeric **cost points** for algorithmic evaluation:
+Places map to numeric cost points for algorithmic evaluation:
 
 - `FREE` = 0 points (parks, viewpoints, public monuments tagged `fee=no` in OpenStreetMap)
 - `€` = 1 point (budget / inexpensive)
 - `€€` = 2 points (moderate)
 - `€€€` = 3 points (expensive)
-- **Unknown** = no `fee=no` tag and no price in reviews. It is shown as "price unknown" and **not counted** in any average.
+- Unknown = no `fee=no` tag and no price in reviews. It is shown as "price unknown" and not counted in any average.
 
 ### Target Average Budget Heuristic (Soft Filter)
 
-The trip's `budgetLevel` is a **soft target for the average cost points of the whole trip**. It is not a limit per day or per place, and it is not an amount in euros:
+The trip's `budgetLevel` is a soft target for the average cost points of the whole trip. It is not a limit per day or per place, and it is not an amount in euros:
 
-- A `€` budget trip targets an average of about **1.0**.
-- A `€€` budget trip targets an average of about **2.0**.
-- A `€€€` budget trip targets an average of about **3.0**.
+- A `€` budget trip targets an average of about 1.0.
+- A `€€` budget trip targets an average of about 2.0.
+- A `€€€` budget trip targets an average of about 3.0.
 - The trip's average is the mean of the cost points of its stops that have a known price. The planner shows it next to the budget level, when one is set, and warns when it is above.
 
 ### Generator Rules with Cost Points:
@@ -181,7 +181,7 @@ The trip's `budgetLevel` is a **soft target for the average cost points of the w
 
 ### Viewport Culling & Canvas Rendering
 
-- **Definition:** Performance optimization reducing DOM overhead for hundreds of geographic points.
+- **Definition:** A performance optimization that reduces DOM overhead for hundreds of geographic points.
 - **Behavior:** Only places lying within the active map viewport (with a 15% safety buffer) are mounted to Leaflet, rendered using HTML5 Canvas (`preferCanvas={true}`) for smooth 60fps panning and zooming.
 
 ---
@@ -218,7 +218,7 @@ The trip's `budgetLevel` is a **soft target for the average cost points of the w
 
 ### Honest Symbolic Category Representation & Ranking DataTable
 
-- **Definition:** Visual identity and ranking architecture ensuring zero misleading visuals by replacing external stock photography with canonical Lucide symbols and a rating-ordered ranking DataTable.
+- **Definition:** Visual identity and ranking table that avoid misleading visuals. Lucide symbols replace external stock photography, and a ranking DataTable orders the places by rating.
 - **Behavior:**
   - Categorical metadata defined in `src/domain/catalog/categories.ts` assigns dedicated icons, pastel backgrounds, and labels to every `PlaceCategory`.
   - Places are presented in a Letterboxd/TripAdvisor-style ranking table ordered by rating score (the weighted rating, see _Rating Score_ and ADR-008) descending, with direct toggles to symbolic card grid views.
@@ -240,7 +240,7 @@ The trip's `budgetLevel` is a **soft target for the average cost points of the w
 
 ### PublishedItinerary and ItineraryBookmark (Stretch)
 
-- **Definition:** A published itinerary is a **copy** of a trip's itinerary that can be shared with a link (`shareToken`), so it survives the deletion of the original trip. An `ItineraryBookmark` is another user's bookmark of it. Aggregate: _Published itinerary_.
+- **Definition:** A published itinerary is a copy of a trip's itinerary that can be shared with a link (`shareToken`), so it survives the deletion of the original trip. An `ItineraryBookmark` is another user's bookmark of it. Aggregate: _Published itinerary_.
 
 ### Reminder (Stretch)
 

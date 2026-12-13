@@ -141,7 +141,7 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 
 ### What the team used it for
 
-- GalaxyXYZ888: I used Claude Code to review the pull requests ([#194](https://github.com/MESW-LES-2627/les-project-group-7/pull/194), [#195](https://github.com/MESW-LES-2627/les-project-group-7/pull/195), [#196](https://github.com/MESW-LES-2627/les-project-group-7/pull/196), [#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198) and [#199](https://github.com/MESW-LES-2627/les-project-group-7/pull/199)). It built the merged tree of `dev` and the pull request, ran the type check, the tests and the format check, and tested the pages in a real browser with a real database before I wrote anything on GitHub. After that i did manual testing for every pull request reviewed in my local branch. I used it for the fix of the city of a place found on the map and then reviewed ([#197](https://github.com/MESW-LES-2627/les-project-group-7/pull/197)), and for the fixes, the tests and the documentation of the pipeline ([#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152)). I also used it to write the drafts of the claim and the stories of this iteration ([#200](https://github.com/MESW-LES-2627/les-project-group-7/pull/200)), and to bring the glossary, the user stories, the deployment guide and the README up to date.
+- GalaxyXYZ888: I used Claude Code to review the pull requests ([#194](https://github.com/MESW-LES-2627/les-project-group-7/pull/194), [#195](https://github.com/MESW-LES-2627/les-project-group-7/pull/195), [#196](https://github.com/MESW-LES-2627/les-project-group-7/pull/196), [#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198) and [#199](https://github.com/MESW-LES-2627/les-project-group-7/pull/199)). It built the merged tree of `dev` and the pull request, ran the type check, the tests and the format check, and tested the pages in a real browser with a real database before I wrote anything on GitHub. After that I did manual testing for every pull request reviewed in my local branch. I used it for the fix of the city of a place found on the map and then reviewed ([#197](https://github.com/MESW-LES-2627/les-project-group-7/pull/197)), and for the fixes, the tests and the documentation of the pipeline ([#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152)). I also used it to write the drafts of the claim and the stories of this iteration ([#200](https://github.com/MESW-LES-2627/les-project-group-7/pull/200)), and to bring the glossary, the user stories, the deployment guide and the README up to date.
 - joaopachecowork1: I used Claude Code for the opening-hours check
   ([#181](https://github.com/MESW-LES-2627/les-project-group-7/pull/181)), the nearby ranking
   ([#183](https://github.com/MESW-LES-2627/les-project-group-7/pull/183)) and the suggestions panel on a stop
@@ -192,5 +192,5 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 ### Tools
 
 - Claude Code (Anthropic)
-- Chat GPT (OpenAI)
+- ChatGPT (OpenAI)
 - Gemini (Google)

@@ -39,8 +39,7 @@ in the [MVP](mvp.md). Each idea is tagged:
 
 ## 4. Principles
 
-1. **Rankings drive plans.** Reviews are not decoration, they decide what the
-   generator suggests.
+1. **Rankings drive plans.** Reviews decide what the generator suggests.
 2. **The user stays in control.** A generated plan is a starting point that can be
    edited freely.
 3. **Plans respect reality.** Opening hours, distances and budget shape the plan.

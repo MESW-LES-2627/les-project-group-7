@@ -4,7 +4,7 @@ Group 7 · Iteration 3 (20 Nov to 4 Dec 2026, same as the Iteration field on boa
 
 Rules from the Iteration 2 retrospective: no PR is merged without a teammate's approval, one PR covers one issue ("Part of #N"), the freeze holds, the pipeline runs, the sprint start has a tag, and someone who is not the author uses the product on `dev` in the first week.
 
-Rule for this sprint: **a story comes in only if all its tasks come in, and no epic is left half done.** What does not fit whole moves whole to Iteration 4.
+Rule for this sprint: a story comes in only if all its tasks come in, and no epic is left half done. What does not fit whole moves whole to Iteration 4.
 
 ## Calendar
 
