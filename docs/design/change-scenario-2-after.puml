@@ -15,29 +15,29 @@ legend right
   |<#EEEEEE> Planned (saving a place of the map to a wishlist or bookmarks) |
   |<#DDF3DD> New with the decision (ADR-011) |
   The steps are written once. A caller passes the data of the
-  place and the rule for its city (a strategy: a function), and
+  place and the area of its city (data), and
   saves only after its own checks have passed.
 endlegend
 
 component "POST /api/reviews\n(post a review)" as post
 component "POST /api/trips/[id]/stops\n(add a stop)" as stops
 component "POST /api/saved-places\n(wishlist, bookmark)" as saved <<planned>>
-component "src/domain/osm/city-rules.ts\ncityOfTrip(cityId)\nnearestCity(cities)\n(CityRule strategies)" as rules <<new>>
+component "src/domain/osm/city-areas.ts\nareaOfCity(cityId)\ncityContaining(lat, lon)\n(the area is the rule)" as rules
 component "src/domain/osm/discovered-place.ts\nparseDiscoveredPlace(id, raw, cityRule)" as parse
-component "src/lib/discovered-places.ts\nsaveDiscoveredPlace(db, discovered)" as save <<new>>
+component "src/lib/discovered-places.ts\nfindCatalogPlace(db, id)\nsaveDiscoveredPlace(db, place, cityId)" as save <<new>>
 component "src/domain/osm/osm.ts\n(OSM id format, price baseline)" as osm
 database "Place\nsource = LAZY_OSM,\nosmId, osmPriceLevel" as place #E8E8E8
 
-post ..> rules : picks nearestCity
-stops ..> rules : picks cityOfTrip
-saved ..> rules : picks nearestCity
+post ..> rules : cityContaining
+stops ..> rules : areaOfCity
+saved ..> rules : planned
 post ..> parse : raw data, rule
 stops ..> parse : raw data, rule
 saved ..> parse : raw data, rule
 post ..> save : after its own checks
 stops ..> save : after its own checks
 saved ..> save : after its own checks
-parse ..> rules : applies the rule it is given
+parse ..> rules : checks the place is inside the area it is given
 parse ..> osm
 save ..> osm
 save --> place : finds or creates the row

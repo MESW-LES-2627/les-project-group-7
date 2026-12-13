@@ -1349,7 +1349,7 @@ at sprint planning, with the same template.
 **Notes**
 
 - Needs a schema change: the city moves from the trip to the day.
-- The rule for the city of a place added to a stop changes here: it becomes the city of the day. With ADR-011 that is one new city rule in `city-rules.ts`, not a change in the routes (design.md, section 4.2).
+- The rule for the city of a place added to a stop changes here: it becomes the city of the day. With ADR-011 that is the area passed to `parseDiscoveredPlace` (`areaOfCity`), not a change in `saveDiscoveredPlace` (design.md, section 4.2).
 
 ## S14 Trip summary e-mail
 
@@ -1467,5 +1467,5 @@ at sprint planning, with the same template.
 
 - Was MVP feature B7; moved to Stretch because it depends on the public Overpass servers and is not needed for the demo scenario.
 - Known bug in ADR-002, fixed in #197: a reviewed place goes to the city whose area holds it, not always to Porto. This story makes it the nearest city (AC2).
-- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the rule for its city is passed in. This story adds the rule `nearestCity`. #171 moved the two copies (reviews and stops) to that function. What to do with a place that is far from every city is not decided yet.
+- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the city is passed in. #171 built it and moved the two copies (reviews and stops) to that function. `nearestCity` was not built. What to do with a place that is far from every city is not decided yet.
 - Search by name outside the catalog is S18.

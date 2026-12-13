@@ -739,13 +739,13 @@ Without a design, that difference becomes a flag inside the function (`if (tripI
 new caller adds a case, and the function has to be edited every time. The **Strategy** pattern captures the varying part
 separately and plugs it in. In TypeScript the strategy is a function, which is the idiom of this code base (CUPID: idiomatic).
 
-| Pattern role         | In this design                                        | Explanation                                                                                           |
-| -------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Strategy (interface) | The type `CityRule`: position in, city or refusal out | One signature, so any rule can be plugged in                                                          |
-| Concrete strategy A  | `areaOfCity(cityId)` (as built)                       | The city of the trip, if the position is inside its area (a trip never holds a place of another city) |
-| Concrete strategy B  | `cityContaining` (as built); `nearestCity` is not built | The city whose area holds the place, for a review                                                   |
-| Context              | `parseDiscoveredPlace`                                | Validates the data and delegates the choice of the city to the rule it is given                       |
-| Client               | The three route handlers                              | Each one chooses the rule and decides when to save                                                    |
+| Pattern role         | In this design                                          | Explanation                                                                                           |
+| -------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Strategy (interface) | The type `CityRule`: position in, city or refusal out   | One signature, so any rule can be plugged in                                                          |
+| Concrete strategy A  | `areaOfCity(cityId)` (as built)                         | The city of the trip, if the position is inside its area (a trip never holds a place of another city) |
+| Concrete strategy B  | `cityContaining` (as built); `nearestCity` is not built | The city whose area holds the place, for a review                                                     |
+| Context              | `parseDiscoveredPlace`                                  | Validates the data and delegates the choice of the city to the rule it is given                       |
+| Client               | The three route handlers                                | Each one chooses the rule and decides when to save                                                    |
 
 **Template Method was considered and not used** (option D): it would put the steps in an abstract class and let each caller
 override the city, but the callers do not need to inherit anything, and a function with one argument is smaller than a class

@@ -155,7 +155,8 @@ export async function POST(
         place = await saveDiscoveredPlace(tx, discovered, state.layout.cityId);
 
         // Another request can have saved this place first, in another city: the stop is refused in
-        // the same way as a place of another city (AC6)
+        // the same way as a place of another city (AC6). Our insert was skipped then, so a refusal
+        // here still saves nothing new.
         const again = placeNewStop(
           state.stops,
           state.layout,

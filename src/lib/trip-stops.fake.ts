@@ -179,7 +179,9 @@ export function fakePrisma(
       }) => {
         const found = data.places.find((item) =>
           where.OR.some(
-            (match) => match.osmId === item.osmId || match.id === item.id
+            (match) =>
+              (match.osmId !== undefined && match.osmId === item.osmId) ||
+              (match.id !== undefined && match.id === item.id)
           )
         );
         if (found === undefined) throw new Error("No place found");
