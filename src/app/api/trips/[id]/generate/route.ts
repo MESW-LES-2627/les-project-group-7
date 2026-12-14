@@ -73,6 +73,7 @@ export async function POST(
       return NextResponse.json({
         stops: result.stops.map(toStopResponse),
         settings: { budgetLevel, dayStart, dayEnd },
+        leftOut: result.leftOut,
       });
     }
 

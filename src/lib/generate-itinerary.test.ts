@@ -90,7 +90,7 @@ beforeEach(() => {
   listStops.mockResolvedValue([{ id: "s1" }]);
 });
 
-// @covers US-E8-01 AC1 AC9 AC12
+// @covers US-E8-01 AC1 AC3 AC9 AC12
 describe("generateAndSaveItinerary", () => {
   it("replaces the stops with the planned ones and saves the settings, in this order", async () => {
     const { tx, db } = makeTx({ stopCount: 0 });
@@ -104,6 +104,7 @@ describe("generateAndSaveItinerary", () => {
       ok: true,
       stops: [{ id: "s1" }],
       mode: "GENERATED",
+      leftOut: [],
     });
     expect(tx.itineraryStop.createMany).toHaveBeenCalledWith({
       data: [
@@ -142,6 +143,36 @@ describe("generateAndSaveItinerary", () => {
     expect(
       tx.itineraryStop.deleteMany.mock.invocationCallOrder[0]
     ).toBeLessThan(tx.itineraryStop.createMany.mock.invocationCallOrder[0]);
+  });
+
+  it("answers the wishlist places that fit no day, and only those (AC3)", async () => {
+    // "w1" is planned, "w2" and "w3" are wishlist places the generator did not place, and "x" is a
+    // place from the best rated that was not placed either: only the wishlist is promised to the person.
+    const { db } = makeTx({
+      places: [
+        { id: "w1", ...PLACE, name: "Wish one" },
+        { id: "w2", ...PLACE, name: "Wish two" },
+        { id: "w3", ...PLACE, name: "Wish three" },
+        { id: "x", ...PLACE, name: "Rated" },
+      ],
+      wishlist: ["w1", "w2", "w3"],
+    });
+    const generate: PlanGenerator = () => [
+      { dayNumber: 1, stops: [{ placeId: "w1", visitTime: "09:00" }] },
+    ];
+
+    const result = await generateAndSaveItinerary(db, "t1", "u1", input, {
+      replace: false,
+      generate,
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      leftOut: [
+        { id: "w2", name: "Wish two" },
+        { id: "w3", name: "Wish three" },
+      ],
+    });
   });
 
   it("takes the lock of the itinerary before anything else (the owner is checked there)", async () => {

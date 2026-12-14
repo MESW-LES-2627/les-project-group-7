@@ -155,6 +155,8 @@ export default function ItineraryEditor({
     area: "plan" | "find";
   } | null>(null);
   const [status, setStatus] = useState("");
+  // The wishlist places the last generation could not fit in any day (US-E8-01, AC3).
+  const [leftOut, setLeftOut] = useState<{ id: string; name: string }[]>([]);
 
   // The page opens on the first day that has stops: a trip planned from Day 2 on should not open on an empty day.
   const [targetDayId, setTargetDayId] = useState(
@@ -417,8 +419,10 @@ export default function ItineraryEditor({
   function generated(result: {
     stops: EditorStop[];
     settings: ItinerarySettings;
+    leftOut: { id: string; name: string }[];
   }) {
     setStops(result.stops);
+    setLeftOut(result.leftOut);
     setLimits(result.settings);
     setTimeDrafts({});
     setError(null);
@@ -435,6 +439,11 @@ export default function ItineraryEditor({
       )?.id ?? ""
     );
   }
+
+  // A place that was left out and has since been added by hand is not left out any more.
+  const stillLeftOut = leftOut.filter(
+    (place) => !stops.some((stop) => stop.place.id === place.id)
+  );
 
   const selectedDay = days.find((day) => day.id === activeDayId);
   const dayStops = (selectedDay && byDay.get(selectedDay.id)) ?? [];
@@ -495,6 +504,18 @@ export default function ItineraryEditor({
       <p role="status" aria-live="polite" className="sr-only">
         {busy ? "Saving…" : status}
       </p>
+
+      {stillLeftOut.length > 0 && (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+        >
+          {stillLeftOut.length === 1
+            ? "1 wishlist place did not fit any day and was left out: "
+            : `${stillLeftOut.length} wishlist places did not fit any day and were left out: `}
+          {stillLeftOut.map((place) => place.name).join(", ")}.
+        </p>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
         <section
