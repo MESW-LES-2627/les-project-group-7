@@ -84,7 +84,12 @@ describe("the Generate panel", () => {
   });
 
   it("sends what was chosen and hands the result to the page", async () => {
-    requestGeneration.mockResolvedValue({ ok: true, stops: [], settings });
+    requestGeneration.mockResolvedValue({
+      ok: true,
+      stops: [],
+      settings,
+      leftOut: [{ id: "p1", name: "Serralves" }],
+    });
     const { user, onGenerated } = setup();
     await open(user);
 
@@ -106,7 +111,11 @@ describe("the Generate panel", () => {
     expect(input.types).not.toContain("BAR");
     expect(input.types).toContain("MUSEUM");
     expect(replace).toBe(false);
-    expect(onGenerated).toHaveBeenCalledWith({ stops: [], settings });
+    expect(onGenerated).toHaveBeenCalledWith({
+      stops: [],
+      settings,
+      leftOut: [{ id: "p1", name: "Serralves" }],
+    });
   });
 
   it("shows an error and generates nothing when no type is chosen (AC11)", async () => {
@@ -185,7 +194,12 @@ describe("the Generate panel", () => {
     });
 
     it("replaces them only after the confirmation", async () => {
-      requestGeneration.mockResolvedValue({ ok: true, stops: [], settings });
+      requestGeneration.mockResolvedValue({
+        ok: true,
+        stops: [],
+        settings,
+        leftOut: [],
+      });
       const { user, onGenerated } = setup(4);
       await open(user);
       await user.click(screen.getByRole("button", { name: "€€" }));

@@ -24,10 +24,21 @@ import type { StopRecord } from "@/domain/itinerary/stop-response";
  */
 
 export type GenerationResult =
-  | { ok: true; stops: StopRecord[]; mode: "GENERATED" }
+  | {
+      ok: true;
+      stops: StopRecord[];
+      mode: "GENERATED";
+      /** The wishlist places the generator could not fit in any day: the person is told (AC3). */
+      leftOut: LeftOutPlace[];
+    }
   | { ok: false; reason: "NO_TRIP" }
   | { ok: false; reason: "HAS_STOPS"; stopCount: number }
   | { ok: false; reason: "NO_PLACES" };
+
+export interface LeftOutPlace {
+  id: string;
+  name: string;
+}
 
 export const HAS_STOPS_MESSAGE =
   "This trip already has stops. Generating again replaces them";
@@ -136,9 +147,16 @@ export async function generateAndSaveItinerary(
   });
   await saveGenerationSettings(tx, tripId, input);
 
+  // A wishlist place is always asked for, so one that is in no day is said to the person, not dropped.
+  const placed = new Set(stops.map((stop) => stop.placeId));
+  const leftOut = candidates
+    .filter((place) => place.isWishlist && !placed.has(place.id))
+    .map(({ id, name }) => ({ id, name }));
+
   return {
     ok: true,
     stops: await listStops(tx, itineraryId),
     mode: "GENERATED",
+    leftOut,
   };
 }

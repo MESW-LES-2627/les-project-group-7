@@ -19,7 +19,7 @@ function answer(status: number, body: unknown) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-// @covers US-E8-01 AC9 AC11
+// @covers US-E8-01 AC3 AC9 AC11
 describe("requestGeneration", () => {
   it("posts the input and the confirmation to the generate route of the trip", async () => {
     const fetchMock = answer(200, {
@@ -49,6 +49,25 @@ describe("requestGeneration", () => {
       ok: true,
       stops: [{ id: "s1" }],
       settings: { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" },
+      leftOut: [],
+    });
+  });
+
+  it("answers the wishlist places that fit no day, and ignores a badly shaped entry (AC3)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      answer(200, {
+        stops: [],
+        settings: { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" },
+        leftOut: [{ id: "p1", name: "Serralves" }, { id: 4 }, null],
+      })
+    );
+
+    const result = await requestGeneration("t1", input, false);
+
+    expect(result).toMatchObject({
+      ok: true,
+      leftOut: [{ id: "p1", name: "Serralves" }],
     });
   });
 

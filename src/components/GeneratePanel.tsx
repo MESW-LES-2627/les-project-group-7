@@ -37,6 +37,7 @@ interface GeneratePanelProps {
   onGenerated: (result: {
     stops: EditorStop[];
     settings: ItinerarySettings;
+    leftOut: { id: string; name: string }[];
   }) => void;
 }
 
@@ -117,7 +118,11 @@ export default function GeneratePanel({
 
     if (result.ok) {
       setOpen(false);
-      onGenerated({ stops: result.stops, settings: result.settings });
+      onGenerated({
+        stops: result.stops,
+        settings: result.settings,
+        leftOut: result.leftOut,
+      });
       return;
     }
 
@@ -226,7 +231,8 @@ export default function GeneratePanel({
                 <DialogDescription id={`${id}-hint`} className="text-sm">
                   Every day gets stops from the best rated places of the types
                   you choose, inside your day hours. Your wishlist places of
-                  those types are always included.
+                  those types come first. Any that fits no day is listed after
+                  the generation.
                 </DialogDescription>
               </DialogHeader>
 

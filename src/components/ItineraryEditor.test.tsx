@@ -1651,7 +1651,7 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
   });
 });
 
-// @covers US-E8-01 AC8 AC9
+// @covers US-E8-01 AC3 AC8 AC9
 describe("ItineraryEditor: Generate itinerary (#76)", () => {
   const generatedStops = [
     stop("X", "d1", 1, "09:00"),
@@ -1719,6 +1719,37 @@ describe("ItineraryEditor: Generate itinerary (#76)", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).replace).toBe(false);
   });
 
+  it("says which wishlist places fit no day, and says nothing when all of them did (AC3)", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({
+        stops: generatedStops,
+        settings: generatedSettings,
+        leftOut: [
+          { id: "w1", name: "Casa da Música" },
+          { id: "w2", name: "Serralves" },
+        ],
+      })
+    );
+    render(<ItineraryEditor {...base} initialStops={[]} />);
+
+    await generate(false);
+
+    expect(
+      await screen.findByText(
+        /2 wishlist places did not fit any day and were left out: Casa da Música, Serralves\./
+      )
+    ).toBeTruthy();
+
+    fetchMock.mockResolvedValueOnce(
+      json({ stops: generatedStops, settings: generatedSettings, leftOut: [] })
+    );
+    await generate(true);
+
+    await waitFor(() =>
+      expect(screen.queryByText(/did not fit any day/)).toBeNull()
+    );
+  });
+
   it("keeps the stops it had when the generation fails", async () => {
     fetchMock.mockResolvedValue(
       json({ error: "No place of these types", reason: "NO_PLACES" }, 422)
@@ -1771,6 +1802,13 @@ describe("ItineraryEditor: removing the time of a stop", () => {
     ).toBeNull();
     expect(removeTime("Place B")).toBeTruthy();
     expect(removeTime("Place C")).toBeTruthy();
+  });
+
+  it("does not take the focus from the time field, so a blur-save cannot swallow the click", () => {
+    render(<ItineraryEditor {...base} />);
+
+    // fireEvent answers false when the handler called preventDefault
+    expect(fireEvent.mouseDown(removeTime("Place B"))).toBe(false);
   });
 
   it("saves no time at once and keeps the stop where it is", async () => {

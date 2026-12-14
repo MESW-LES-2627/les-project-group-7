@@ -12,14 +12,21 @@ import {
 /**
  * The request of the Generate panel (US-E8-01, #76): `POST /api/trips/[id]/generate`.
  *
- * - `ok`: the stops of the trip as they are now, and the settings the generation saved.
+ * - `ok`: the stops of the trip as they are now, the settings the generation saved and the wishlist
+ *   places that fit no day (`leftOut`).
  * - `has-stops`: the trip has stops and `replace` was not sent (AC9): ask the person, then send it again
  *   with `replace: true`. Nothing was changed.
  * - `error`: nothing was generated or saved. `errors` has a message for each wrong field when the
  *   server refused the input (AC11).
  */
 export type GenerationRequestResult =
-  | { ok: true; stops: EditorStop[]; settings: ItinerarySettings }
+  | {
+      ok: true;
+      stops: EditorStop[];
+      settings: ItinerarySettings;
+      /** Wishlist places that fit no day (they are not in `stops`). */
+      leftOut: { id: string; name: string }[];
+    }
   | { ok: false; kind: "has-stops"; stopCount: number }
   | {
       ok: false;
@@ -66,6 +73,7 @@ export async function requestGeneration(
       stopCount?: unknown;
       stops?: unknown;
       settings?: unknown;
+      leftOut?: unknown;
     } | null;
 
     if (response.status === 401) {
@@ -100,6 +108,12 @@ export async function requestGeneration(
       ok: true,
       stops: data.stops as EditorStop[],
       settings: settings.value,
+      leftOut: Array.isArray(data.leftOut)
+        ? data.leftOut.filter(
+            (place): place is { id: string; name: string } =>
+              typeof place?.id === "string" && typeof place?.name === "string"
+          )
+        : [],
     };
   } catch {
     return FAILURE;

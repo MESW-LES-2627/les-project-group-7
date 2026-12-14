@@ -60,6 +60,7 @@ beforeEach(() => {
     ok: true,
     stops: [stop],
     mode: "GENERATED",
+    leftOut: [{ id: "p9", name: "Casa da Música" }],
   });
 });
 
@@ -117,6 +118,7 @@ describe("POST /api/trips/[id]/generate", () => {
     expect(await response.json()).toEqual({
       stops: [stop],
       settings: { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" },
+      leftOut: [{ id: "p9", name: "Casa da Música" }],
     });
     expect(generateAndSaveItinerary).toHaveBeenCalledWith(
       { tx: true },
