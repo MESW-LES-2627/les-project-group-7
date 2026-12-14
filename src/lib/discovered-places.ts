@@ -4,8 +4,9 @@ import { osmIdFromDiscoveredPlaceId, osmPriceLevelOf } from "@/domain/osm/osm";
 
 /**
  * The one place where a place found on the map is looked up and saved (ADR-011, #171). The reviews
- * route and the stops route both use it, each inside its own transaction, and each passes the city:
- * the city whose area holds the place for a review, the city of the trip for a stop.
+ * route and the stops route both use it, each inside its own transaction. The city is already in the
+ * place: the city rule that each caller gave to `parseDiscoveredPlace` chose it (the city whose area
+ * holds the place for a review, the city of the trip for a stop).
  */
 
 const PLACE_REF = { id: true, cityId: true } as const;
@@ -37,14 +38,13 @@ export async function findCatalogPlace(
 }
 
 /**
- * Saves a place found on the map in a city and returns it. Two requests that save the same new place
+ * Saves a place found on the map, in the city it carries, and returns it. Two requests that save the same new place
  * at the same moment both get the one place: the insert skips a duplicate and the place is then read,
  * because a plain insert that failed would abort the transaction of the caller.
  */
 export async function saveDiscoveredPlace(
   db: Prisma.TransactionClient,
-  place: DiscoveredPlace,
-  cityId: string
+  place: DiscoveredPlace
 ): Promise<CatalogPlaceRef> {
   await db.place.createMany({
     data: [
@@ -52,7 +52,6 @@ export async function saveDiscoveredPlace(
         ...place,
         // What OpenStreetMap says about the price (FREE or nothing): reviews never change it
         osmPriceLevel: osmPriceLevelOf(place.priceLevel),
-        cityId,
         source: "LAZY_OSM",
       },
     ],

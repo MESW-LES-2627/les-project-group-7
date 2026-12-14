@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/guard";
 import { placeNewStop } from "@/domain/itinerary/stop-order";
 import { parseVisitTime } from "@/domain/itinerary/visit-time";
-import { areaOfCity } from "@/domain/osm/city-areas";
+import { cityOfTrip } from "@/domain/osm/city-rules";
 import {
   parseDiscoveredPlace,
   type DiscoveredPlace,
@@ -130,7 +130,7 @@ export async function POST(
         const parsed = parseDiscoveredPlace(
           placeId,
           body.place,
-          areaOfCity(state.layout.cityId)
+          cityOfTrip(state.layout.cityId)
         );
 
         if (!parsed.ok) {
@@ -152,7 +152,7 @@ export async function POST(
       }
 
       if (discovered !== null) {
-        place = await saveDiscoveredPlace(tx, discovered, state.layout.cityId);
+        place = await saveDiscoveredPlace(tx, discovered);
 
         // Another request can have saved this place first, in another city: the stop is refused in
         // the same way as a place of another city (AC6). Our insert was skipped then, so a refusal

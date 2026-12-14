@@ -6,16 +6,13 @@ import {
   ALREADY_REVIEWED_MESSAGE,
   isRepeatedReviewError,
 } from "@/domain/reviews/one-review-rule";
-import { cityContaining, cityNamesText } from "@/domain/osm/city-areas";
+import { cityByArea } from "@/domain/osm/city-rules";
 import {
   parseDiscoveredPlace,
   type DiscoveredPlace,
 } from "@/domain/osm/discovered-place";
 import { refreshPlaceStats, markPlaceVisited } from "@/lib/place-stats";
 import { findCatalogPlace, saveDiscoveredPlace } from "@/lib/discovered-places";
-
-/** The answer to a review of a place found on the map outside the cities the app supports. */
-const OUTSIDE_CITIES_MESSAGE = `For now only places in ${cityNamesText()} can be reviewed`;
 
 /**
  * GET /api/reviews?placeId={id}
@@ -118,20 +115,12 @@ export async function POST(request: Request) {
         ? (body as { place?: Record<string, unknown> }).place
         : undefined;
 
-    // A place found on the map that the catalog does not have yet: its data is checked and it goes to
-    // the city whose area holds it. It is saved later, inside the transaction of the review.
-    let discovered: { place: DiscoveredPlace; cityId: string } | null = null;
+    // A place found on the map that the catalog does not have yet: its data is checked and the city rule
+    // of reviews chooses its city, the one whose area holds it. It is saved later, inside the transaction
+    // of the review.
+    let discovered: DiscoveredPlace | null = null;
     if (existingPlace === null) {
-      const city =
-        typeof rawPlace?.latitude === "number" &&
-        typeof rawPlace?.longitude === "number"
-          ? cityContaining(rawPlace.latitude, rawPlace.longitude)
-          : null;
-      const parsed = parseDiscoveredPlace(
-        placeId,
-        rawPlace,
-        city?.area ?? null
-      );
+      const parsed = parseDiscoveredPlace(placeId, rawPlace, cityByArea);
 
       if (!parsed.ok && parsed.reason === "NO_DATA") {
         return NextResponse.json({ error: "Place not found" }, { status: 404 });
@@ -142,14 +131,14 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (!parsed.ok || city === null) {
+      if (!parsed.ok) {
         return NextResponse.json(
-          { error: OUTSIDE_CITIES_MESSAGE, reason: "OTHER_CITY" },
+          { error: parsed.error, reason: "OTHER_CITY" },
           { status: 400 }
         );
       }
 
-      discovered = { place: parsed.value, cityId: city.cityId };
+      discovered = parsed.value;
     }
 
     // A user reviews a place only once (US-C1-01): the unique index of the database is the guarantee,
@@ -175,13 +164,7 @@ export async function POST(request: Request) {
         const reviewedPlaceId =
           discovered === null
             ? targetPlaceId
-            : (
-                await saveDiscoveredPlace(
-                  tx,
-                  discovered.place,
-                  discovered.cityId
-                )
-              ).id;
+            : (await saveDiscoveredPlace(tx, discovered)).id;
 
         // Step 3: Create the Review record
         const newReview = await tx.review.create({

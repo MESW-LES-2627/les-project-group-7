@@ -5,7 +5,10 @@ import { findCatalogPlace, saveDiscoveredPlace } from "@/lib/discovered-places";
 import type { DiscoveredPlace } from "@/domain/osm/discovered-place";
 
 // Ids far above the real OpenStreetMap ones of the seed, so the tests never meet a seeded place
-function discoveredPlace(osmNumber: number): DiscoveredPlace {
+function discoveredPlace(
+  osmNumber: number,
+  cityId = "city-porto"
+): DiscoveredPlace {
   return {
     id: `osm-node-${osmNumber}`,
     osmId: `node/${osmNumber}`,
@@ -16,6 +19,7 @@ function discoveredPlace(osmNumber: number): DiscoveredPlace {
     longitude: -8.61,
     priceLevel: null,
     osmCharge: null,
+    cityId,
   };
 }
 
@@ -26,6 +30,7 @@ const OSM_IDS = [
   "node/990000004",
   "node/990000005",
   "node/990000006",
+  "node/990000007",
 ];
 
 describe("places found on the map (ADR-011, #171)", () => {
@@ -34,12 +39,8 @@ describe("places found on the map (ADR-011, #171)", () => {
     await prisma.$disconnect();
   });
 
-  it("saves a new place in the city it is given (AC1 and AC2 of #171)", async () => {
-    const saved = await saveDiscoveredPlace(
-      prisma,
-      discoveredPlace(990000001),
-      "city-porto"
-    );
+  it("saves a new place in its city (AC2 of #171)", async () => {
+    const saved = await saveDiscoveredPlace(prisma, discoveredPlace(990000001));
 
     expect(saved).toEqual({ id: "osm-node-990000001", cityId: "city-porto" });
     expect(
@@ -50,12 +51,20 @@ describe("places found on the map (ADR-011, #171)", () => {
     ).toEqual({ source: "LAZY_OSM", osmPriceLevel: null, priceLevel: null });
   });
 
-  it("keeps what OpenStreetMap says about the price apart from the price of the reviews", async () => {
+  it("saves a new place in the city it carries, not always in Porto (AC1 of #171)", async () => {
     const saved = await saveDiscoveredPlace(
       prisma,
-      { ...discoveredPlace(990000004), priceLevel: "FREE" },
-      "city-porto"
+      discoveredPlace(990000007, "city-paris")
     );
+
+    expect(saved).toEqual({ id: "osm-node-990000007", cityId: "city-paris" });
+  });
+
+  it("keeps what OpenStreetMap says about the price apart from the price of the reviews", async () => {
+    const saved = await saveDiscoveredPlace(prisma, {
+      ...discoveredPlace(990000004),
+      priceLevel: "FREE",
+    });
 
     expect(
       await prisma.place.findUnique({
@@ -69,8 +78,8 @@ describe("places found on the map (ADR-011, #171)", () => {
     const place = discoveredPlace(990000002);
 
     const [first, second] = await Promise.all([
-      prisma.$transaction((tx) => saveDiscoveredPlace(tx, place, "city-porto")),
-      prisma.$transaction((tx) => saveDiscoveredPlace(tx, place, "city-porto")),
+      prisma.$transaction((tx) => saveDiscoveredPlace(tx, place)),
+      prisma.$transaction((tx) => saveDiscoveredPlace(tx, place)),
     ]);
 
     expect(first).toEqual(second);
@@ -84,7 +93,7 @@ describe("places found on the map (ADR-011, #171)", () => {
     });
 
     const saved = await prisma.$transaction((tx) =>
-      saveDiscoveredPlace(tx, place, "city-porto")
+      saveDiscoveredPlace(tx, place)
     );
 
     expect(saved.id).toBe(place.id);
