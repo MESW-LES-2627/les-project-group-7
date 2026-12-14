@@ -244,7 +244,7 @@ Design notes:
 - **Source:** [component-diagram.puml](design/component-diagram.puml) (PlantUML)
 
 The component diagram is the solution: how the system is built to solve the problem
-described by the [domain model](#22-domain-model). Green components are built (13 December,
+described by the [domain model](#22-domain-model). Green components are built (14 December,
 Iteration 4), light green ones are partly built (the label says what), yellow ones are
 MVP and not built yet, grey ones are Stretch (designed, not in the MVP).
 The system is the box "DeTourist": the Web App, the Backend, the scripts and the database. The people and the pink clouds
@@ -272,7 +272,7 @@ The system is the box "DeTourist": the Web App, the Backend, the scripts and the
 | Reviews (built) | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011) | Place Catalog |
 | Saved Places (partly built) | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks, the My places page and the saved places panel of the trip planner. Not yet: the lists. Saving a place found on the map would go through Place Catalog (ADR-011) | Place Catalog |
 | Trip Planner (built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the settings box for the optional budget level and hour limits (form and API), the warning when the average price of the trip is above its budget, the warnings when a visit is outside the opening hours of the place or outside the hour limits (and a note when the hours of the place are not known), the walking time estimated between two stops of a day, the places near a stop, and the Generate itinerary button with its panel (budget level, hours, types) and the question before the stops are replaced. Not in the MVP: real travel times from a routing service (Stretch). A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
-| Itinerary Generator (partly built) | Builds an itinerary from the places of the city. Built: the wishlist first, then the best rated, the budget average, the distance, the hour limits given for the generation, one lunch and one dinner a day, bars from 17:00 and a visit time for each kind of place (`src/domain/itinerary/itinerary.ts`), connected to the Generate button through `POST /api/trips/[id]/generate`. The generator is passed to that endpoint as a function, so it can be replaced (section 5.3). Not yet: the opening hours of the places (#75) | Place Catalog, Saved Places |
+| Itinerary Generator (partly built) | Builds an itinerary from the places of the city. Built: the wishlist first, then the best rated, the budget average, the distance, the hour limits given for the generation, one lunch and one dinner a day, bars from 17:00 and a visit time for each kind of place (`src/domain/itinerary/itinerary.ts`), connected to the Generate button through `POST /api/trips/[id]/generate`, which also answers the wishlist places that fit no day, so the person is told which ones were left out. The generator is passed to that endpoint as a function, so it can be replaced (section 5.3). Not yet: the opening hours of the places (#75) | Place Catalog, Saved Places |
 | Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, and loads the demo users, places and sample reviews. They are run by hand and reuse the rules of `src/domain` | Database, Geocoding service (external), Place Catalog rules |
 | Publishing (Stretch) | Published itineraries, sharing, bookmarks                                                                                                                                    | Trip Planner                                                            |
 | Reminders (Stretch)  | Scheduler that sends visit reminders                                                                                                                                         | Trip Planner, Notification service (external)                           |
@@ -826,7 +826,7 @@ Before and after:
 
 ## 5. Existing design pattern instances
 
-Pattern instances found in the code at the end of Iteration 4 (13 Dec 2026). Sections 5.1 and 5.2 were written in
+Pattern instances found in the code at the end of Iteration 4 (14 Dec 2026). Sections 5.1 and 5.2 were written in
 Iteration 3 and sections 5.3 to 5.8 are new. The patterns are those of the
 Design Patterns book (Gamma et al.). The code is written with functions and React components rather than
 classes, so here a "class" of a pattern is a module, a function or a component. The mapping tables name each one.
@@ -969,7 +969,9 @@ calls `options.generate(request, candidates)`. It does not know how the days are
 - _Costs and limits:_ there is one strategy in production, so for now the flexibility is paid for and used only by the
   tests. The type is synchronous, so real travel times from a routing service would need `Promise<PlannedDay[]>` and the
   context would have to wait for it inside the transaction. The route chooses the strategy, and the person has no way
-  to ask for another algorithm.
+  to ask for another algorithm. The strategy answers only the days, so the wishlist places that fit no day are worked out
+  by the context, which compares the candidates with the stops (`leftOut` in `generate-itinerary.ts`, shown to the person after
+  a generation, #216). If the strategy answered the places it left out, the context would not repeat that reasoning.
 - _Alternative: call `generateItinerary` from the context:_ one file less, but the endpoint would depend on the
   generator's types, which changed once already. _Alternative: a class hierarchy_ (`PlanGenerator` as an abstract
   class): the same flexibility with more code, and the project writes its domain as functions.
@@ -1192,7 +1194,7 @@ and the popup stay with each marker.
 
 ## 6. Existing code smells and possible refactorings
 
-Smells found in the code in Iteration 3 (sections 6.1 to 6.3, measured again on 13 Dec 2026) and in Iteration 4
+Smells found in the code in Iteration 3 (sections 6.1 to 6.3, measured again on 14 Dec 2026) and in Iteration 4
 (sections 6.4 and 6.5), named after the catalogue of _Refactoring: Improving the Design of Existing Code_ (Fowler, 2nd
 edition). Each one makes a change that the backlog already plans harder than it needs to be, and the third one caused a bug
 (fixed in #197, the duplicated code remains). None of the five is refactored yet: they are collected in one epic of the
@@ -1200,9 +1202,9 @@ backlog (see the status of each).
 
 ### 6.1. Large Class (and Long Function): the itinerary editor
 
-**Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 1113 lines on `dev` on 13 Dec (933 on 1 Dec), and 1205 lines with the Generate button of #76 (#216), which
-added about 90 lines to the same file. The component `ItineraryEditor` alone runs from line 120 to line 727 on `dev` (about 608 lines)
-and makes 13 React hook calls.
+**Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 1113 lines on `dev` on 13 Dec (933 on 1 Dec), and 1228 lines on 14 Dec, after the Generate button of #76 and its review fixes (#216), which
+added about 115 lines to the same file. The component `ItineraryEditor` alone ran from line 120 to line 727 before #216 (about 608 lines)
+and runs from line 123 to line 818 now (about 696 lines). It makes 13 React hook calls, the same number as before.
 It owns, at the same time: the stops of every day and their order, the visit times being typed (`timeDrafts`),
 the add-a-place search, the tabs of the side panel (Search, Saved, Map, Nearby), the HTTP calls for adding, moving,
 timing and removing a stop with their error messages, the leave-the-page guard, the trip price summary (#70), the limits of the day and their dialog (#145) and, in `StopCard`, the removal question (#186), the warnings of a stop (#67) and, in #216, the Generate button with its panel and its question.
@@ -1237,7 +1239,7 @@ file, so each step should be merged on its own.
 
 ### 6.2. Divergent Change: `rating.ts`
 
-**Location and evidence.** [`src/domain/reviews/rating.ts`](../src/domain/reviews/rating.ts) (210 lines, unchanged on 13 Dec) holds four
+**Location and evidence.** [`src/domain/reviews/rating.ts`](../src/domain/reviews/rating.ts) (210 lines, unchanged on 14 Dec) holds four
 unrelated groups of code:
 
 - The price levels and how they are shown: `PRICE_LEVELS`, `isPriceLevel`, `formatPriceLevel` (imported by nine
