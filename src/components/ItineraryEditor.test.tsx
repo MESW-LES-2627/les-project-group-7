@@ -1804,6 +1804,13 @@ describe("ItineraryEditor: removing the time of a stop", () => {
     expect(removeTime("Place C")).toBeTruthy();
   });
 
+  it("does not take the focus from the time field, so a blur-save cannot swallow the click", () => {
+    render(<ItineraryEditor {...base} />);
+
+    // fireEvent answers false when the handler called preventDefault
+    expect(fireEvent.mouseDown(removeTime("Place B"))).toBe(false);
+  });
+
   it("saves no time at once and keeps the stop where it is", async () => {
     const [a, b, c] = stops;
     fetchMock.mockResolvedValueOnce(

@@ -1002,6 +1002,8 @@ function StopCard({
             <button
               type="button"
               onClick={onTimeClear}
+              // Keeps the focus in the time field, so its blur-save does not swallow the click
+              onMouseDown={(event) => event.preventDefault()}
               disabled={busy}
               title="Remove the time"
               aria-label={`Remove the time of ${stop.place.name}`}
