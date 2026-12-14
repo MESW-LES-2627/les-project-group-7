@@ -39,8 +39,8 @@ export function cityOfTrip(cityId: string): CityRule {
 
 /**
  * The rule of the reviews route (#197): the place goes to the city whose area holds it, and a place
- * outside the cities of the MVP is refused. It stands in for `nearestCity` of S19 (US-S19-01 AC2),
- * which waits for the team to decide what happens to a place that is far from every city.
+ * outside the cities of the MVP is refused. It is also the rule of S19 (US-S19-01 AC2): `nearestCity` was
+ * dropped on 14 Dec 2026, because the nearest city would save a place of Lisbon in Porto.
  */
 export const cityByArea: CityRule = (latitude, longitude) => {
   const city = cityContaining(latitude, longitude);
