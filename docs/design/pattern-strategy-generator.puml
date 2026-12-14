@@ -1,0 +1,52 @@
+@startuml pattern-strategy-generator
+title Strategy: the generation is given the algorithm that plans the days
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam class {
+  BackgroundColor #FFF8E1
+  BorderColor #666666
+}
+hide empty members
+
+class "POST /api/trips/[id]/generate" as Route <<client>> {
+  +POST(request, { id })
+}
+
+class "generateAndSaveItinerary" as Context <<Context>> {
+  +generateAndSaveItinerary(tx, tripId, userId, input, options)
+  options.generate : PlanGenerator
+}
+
+interface "PlanGenerator" as Strategy <<Strategy>> {
+  +(request: PlanRequest, candidates): PlannedDay[]
+}
+
+class "runGenerator" as Concrete <<ConcreteStrategy>> {
+  +(request, candidates): PlannedDay[]
+}
+
+class "generateItinerary" as Algorithm <<domain>> {
+  +generateItinerary(constraints, places): ItineraryPlan
+}
+
+class "a fake in the tests" as Fake <<ConcreteStrategy>> {
+  +(request, candidates): PlannedDay[]
+}
+
+Route ..> Context : calls with generate: runGenerator
+Context ..> Strategy : options.generate(request, candidates)
+Concrete ..|> Strategy
+Fake ..|> Strategy
+Concrete ..> Algorithm : translates the request\nand reads the plan
+note right of Context
+  Chooses the places, replaces the stops,
+  saves the settings. Does not know how
+  the days are planned.
+end note
+note bottom of Concrete
+  The only file that knows the shape of
+  the algorithm. #211 changed that shape
+  and only this file changed here.
+end note
+@enduml
