@@ -152,7 +152,7 @@ Each finding of the board became a part of the [domain model](#22-domain-model):
 The board has no open-issue notes (pink) left. These questions are still open:
 
 - **List entries.** Should a list entry point at the place or at the bookmark? The schema uses the place and the application would have to keep the rule (see [section 2.2](#22-domain-model)).
-- **City of a reviewed place.** A review takes the city whose area holds the place and refuses a place outside the three cities. The nearest city of the catalog (S19) is not decided (ADR-002, ADR-011).
+- **City of a reviewed place.** A review takes the city whose area holds the place and refuses a place outside the three cities. The nearest city of the catalog (S19) is not decided (ADR-002, ADR-011): reviews use the rule `cityByArea` until it is.
 - **Travel times.** The provider of real travel times on foot, by car and by public transport is not chosen (Stretch).
 - **Reminders.** The channel that sends a reminder (e-mail or push) is not chosen (Stretch).
 
@@ -233,7 +233,7 @@ Design notes:
   catalog until it becomes one (the dashed `<<become>>` arrow). The rule for its city depends on who saves it: a trip
   takes it in the city of the trip, only if its position is inside that city (a trip
   never holds a place of another city), and a review should take it in the nearest city of the
-  catalog (S19). A review saves the place in the city whose area holds it and refuses a place outside the three cities (#197, 2 Dec); the nearest city of S19 is not built (see ADR-002). The two rules are one decision in [ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument).
+  catalog (S19). A review saves the place in the city whose area holds it and refuses a place outside the three cities (#197, 2 Dec); the nearest city of S19 is not built (see ADR-002). Since #171 the city comes from a city rule (`cityByArea` for reviews, `cityOfTrip` for stops), one decision in [ADR-011](#adr-011-one-function-saves-a-place-found-on-the-map-and-the-rule-for-its-city-is-an-argument).
 - _Top-rated places_ is a read model (a query), not a class.
 
 ## 3. High-level architecture
@@ -320,7 +320,7 @@ board and in section 2.1.
 | ADR-008 | Rank places by a weighted rating                          | Accepted              |
 | ADR-009 | Authentication with Better Auth                           | Accepted              |
 | ADR-010 | One function recomputes the stored values of a place      | Accepted              |
-| ADR-011 | One function saves a place found on the map, and the rule for its city is an argument | Accepted (built with S19 or the first story that needs it) |
+| ADR-011 | One function saves a place found on the map, and the rule for its city is an argument | Accepted (built in #171) |
 | ADR-012 | CI on every pull request, with integration tests on a real PostgreSQL and a coverage threshold | Accepted              |
 
 #### ADR-001: Full-stack architecture with Next.js 15 App Router
@@ -473,16 +473,16 @@ board and in section 2.1.
 
 #### ADR-011: One function saves a place found on the map, and the rule for its city is an argument
 
-- **Status:** Accepted. It is built with the first story that needs it: S19 (live discovery, AC2) or saving a place found on the map to a wishlist or bookmarks, as its first step. The issue is #171, under S19. Update, 3 Dec 2026: the bug that motivated it is fixed in the reviews route (#197: the city by area, `parseDiscoveredPlace`, the place saved in the transaction of the review with an insert that skips duplicates, a refusal outside Porto, Paris and Berlin), but the two copies of the saving code and the two rules for the city are still there, so the decision stands and is not built.
+- **Status:** Accepted and built in #171 (under S19), as the first step of S19 (live discovery, AC2) and of saving a place found on the map to a wishlist or bookmarks. Update, 3 Dec 2026: the bug that motivated it was fixed first in the reviews route (#197: the city by area, `parseDiscoveredPlace`, the place saved in the transaction of the review with an insert that skips duplicates, a refusal outside Porto, Paris and Berlin), but the two copies of the saving code and the two rules for the city were still there. #171 removed the copies and made the rules two functions of one type.
 - **Context:** A place found on the map becomes a `Place` the first time it is reviewed or added to a trip. Two handlers do it, each with its own copy of the sequence. Saving a place from the map to a wishlist or bookmarks would add a third copy, and a second source of places would change all of them. The copies already disagree. `POST /api/reviews` assigns the city Porto without checking the position, `POST /api/trips/[id]/stops` assigns the city of the trip, checks the position against the city areas and saves only after the stop is accepted, and S19 asks for a third rule, the nearest city of the catalog. The rules change often (the place-creation block of the reviews route changed 6 times between 1 and 19 Nov 2026, and the stories to come, S19 and ticket prices, touch it again) and the column `osmPriceLevel` (#157) had to be added in both. The full analysis is in section 4.2 ([change scenarios](#4-future-change-scenarios-coupling-cohesion-and-design-decisions)).
-- **Decision:** Two steps, because a refusal must save nothing. `parseDiscoveredPlace(placeId, raw, cityRule)` (pure, `src/domain/osm/discovered-place.ts`) checks the data and applies a city rule. `saveDiscoveredPlace(db, discovered)` (new, `src/lib/discovered-places.ts`) finds the place by id or OpenStreetMap id or creates it with `source = LAZY_OSM` and the price baseline, and the caller calls it after its own checks, inside its own transaction. A city rule is a function from a position to a city or a refusal, in `src/domain/osm/city-rules.ts`: `cityOfTrip(cityId)` for trips and `nearestCity(cities)` for reviews and saved places (the Strategy pattern, in function form).
+- **Decision:** Two steps, because a refusal must save nothing. `parseDiscoveredPlace(placeId, raw, cityRule)` (pure, `src/domain/osm/discovered-place.ts`) checks the data and applies a city rule. `saveDiscoveredPlace(db, discovered)` (new, `src/lib/discovered-places.ts`) inserts the place in the city that the rule chose, with `source = LAZY_OSM` and the price baseline, skipping a duplicate, and returns the saved place. The caller calls it after its own checks, inside its own transaction. Before that it asks `findCatalogPlace(db, placeId)`, in the same file, whether the catalog has the place by id or OpenStreetMap id. A city rule is a function from a position to a city or a refusal, in `src/domain/osm/city-rules.ts`: `cityOfTrip(cityId)` for trips and `cityByArea` for reviews (the city whose area holds the place, the rule of #197). `nearestCity(cities)`, the rule of S19, is not built, because S19 does not say what happens to a place that is far from every city. Saved places will pass `cityByArea` until then (the Strategy pattern, in function form).
 - **Alternatives considered:**
   - _Copying the steps into the saved places route:_ three writers become functionally coupled, and the copies keep drifting.
   - _A separate endpoint that the browser calls before the review, the stop or the saved place:_ it breaks the rule that a refusal saves nothing, and it needs two requests.
   - _An abstract class with a Template Method and one subclass per caller:_ the code base uses functions, and the callers differ in two things only.
 - **Consequences:**
   - _Positive:_ functional coupling becomes contract coupling, a change of the rule for the city touches `city-rules.ts` only, Place Catalog owns the creation of a `Place` as the component diagram says, and the reviews handler loses about 80 lines that are not about reviews.
-  - _Trade-offs:_ one more module and one more level of indirection. The reviews route stops assigning Porto, so S19 has to say what happens to a place that is far from every city. The function inserts the place ignoring duplicates and then reads it, so two requests for the same new place do not collide (a plain insert that fails would abort the transaction of the caller).
+  - _Trade-offs:_ one more module and one more level of indirection. The reviews route no longer assigns Porto (#197), so S19 has to say what happens to a place that is far from every city before `nearestCity` is written. The function inserts the place ignoring duplicates and then reads it, so two requests for the same new place do not collide (a plain insert that fails would abort the transaction of the caller).
   - _Revisit:_ when a second source of places is added (`Place.osmId` and `source = LAZY_OSM` name the provider), or when the city rules need more than a position.
 
 #### ADR-012: CI on every pull request, with integration tests on a real PostgreSQL and a coverage threshold
@@ -683,7 +683,7 @@ step are volatile.
 checks the data with `parseDiscoveredPlace`, takes the city whose area holds the position (`cityContaining`), refuses a place outside Porto, Paris
 and Berlin, and saves the place in the transaction of the review with an insert that skips duplicates. The Porto assignment is gone, so the evidence of the
 drift is smaller. The functional coupling of R1 is not: each route still has its own sequence (look up, check, find the city, insert), and now the
-two rules for the city are written in two different forms. The decision (ADR-011) is therefore unchanged and still waits for #171.
+two rules for the city are written in two different forms. The decision (ADR-011) is therefore unchanged. #171 built it (see the implementation status of section 6.3).
 
 Both write `source = LAZY_OSM`, set the price baseline with `osmPriceLevelOf` and reuse a place that has the same OpenStreetMap
 id. The two rules differ, and neither is the one that the story S19 (live discovery) asks for, "the nearest city
@@ -760,15 +760,20 @@ the map and nothing else), so it is the natural place for the shared part to gro
 
 1. `parseDiscoveredPlace(placeId, raw, cityRule)` in `src/domain/osm/discovered-place.ts` stays pure. It checks the data, asks
    the city rule where the place goes, and returns the place with its city, or a refusal.
-2. `saveDiscoveredPlace(db, discovered)` in the new `src/lib/discovered-places.ts`, next to `place-stats.ts`, finds the place by
-   its id or its OpenStreetMap id, or inserts it (ignoring duplicates, then reading it) with `source = LAZY_OSM` and the price baseline, and returns it. The
-   caller calls it after its own checks: the stop is accepted, the review is not a duplicate, the saved place is not saved yet.
+2. `saveDiscoveredPlace(db, discovered)` in the new `src/lib/discovered-places.ts`, next to `place-stats.ts`, inserts the place
+   in the city that the rule chose (ignoring duplicates, then reading back the place with its OpenStreetMap id or its id) with
+   `source = LAZY_OSM` and the price baseline, and returns it. The caller calls it after its own checks: the stop is accepted,
+   the review is not a duplicate, the saved place is not saved yet. A first function of the same file, `findCatalogPlace(db, placeId)`,
+   finds a place that the catalog already has, by its id or its OpenStreetMap id, so the caller knows whether it has a place to parse.
 
 A city rule is a function from a position to a city or a refusal. There are two, in the new `src/domain/osm/city-rules.ts`:
-`cityOfTrip(cityId)`, the rule the stops route uses today (the city of the trip, if the position is inside its area), and
-`nearestCity(cities)`, the rule of S19. The reviews route and the saved places route pass `nearestCity`, the stops route
-passes `cityOfTrip`. The change is made with the first story that needs it, S19 or the wishlist of places from the map, as its
-first step, so that no third copy is ever written.
+`cityOfTrip(cityId)`, the rule the stops route uses (the city of the trip, if the position is inside its area), and
+`cityByArea`, the rule the reviews route uses since #197 (the city whose area holds the position, and a refusal outside the three
+cities). `nearestCity(cities)`, the rule that S19 asks for, is not built: S19 does not say what happens to a place that is far from
+every city, and that is decided with the story. It will be a third rule in the same file, and `parseDiscoveredPlace`,
+`saveDiscoveredPlace` and the routes will not change. The reviews route and, later, the saved places route pass `cityByArea`,
+the stops route passes `cityOfTrip`. The change was made with the first story that needs it (#171, under S19), so that no
+third copy is ever written.
 
 **The pattern, in the course's terms.** The two callers need the same behaviour and differ in how the city is chosen.
 Without a design, that difference becomes a flag inside the function (`if (tripId) … else …`), which the course calls the "flag-based approach": each
@@ -779,9 +784,9 @@ separately and plugs it in. In TypeScript the strategy is a function, which is t
 | ---------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | Strategy (interface)   | The type `CityRule`: position in, city or refusal out    | One signature, so any rule can be plugged in                                     |
 | Concrete strategy A    | `cityOfTrip(cityId)` in `city-rules.ts`                  | The city of the trip, if the position is inside its area (a trip never holds a place of another city) |
-| Concrete strategy B    | `nearestCity(cities)` in `city-rules.ts`                 | The rule of S19                                                                  |
+| Concrete strategy B    | `cityByArea` in `city-rules.ts`                          | The city whose area holds the position. A third strategy, `nearestCity` (S19), is not built |
 | Context                | `parseDiscoveredPlace`                                   | Validates the data and delegates the choice of the city to the rule it is given  |
-| Client                 | The three route handlers                                 | Each one chooses the rule and decides when to save                               |
+| Client                 | The route handlers (two today, the third is planned)     | Each one chooses the rule and decides when to save                               |
 
 Template Method was considered and not used (option D): it would put the steps in an abstract class and let each caller
 override the city, but the callers do not need to inherit anything, and a function with one argument is smaller than a class
@@ -807,8 +812,9 @@ Before and after:
 **Costs and risks.**
 
 - One more module and one more level of indirection, and two small rules to test (one with a list of cities).
-- The behaviour of the reviews route changes on purpose: it stops using the city whose area holds the place (#197 replaced Porto with that) and follows S19. S19 says "the nearest city
-  that is in the catalog" and does not say what to do with a place that is far from every city. That has to be decided with the story.
+- The behaviour of the routes does not change: the reviews route keeps the city whose area holds the place (#197 replaced Porto with that), now as the rule
+  `cityByArea`. S19 says "the nearest city that is in the catalog" and does not say what to do with a place that is far from every city. That has to be
+  decided with the story, and then `nearestCity` replaces `cityByArea` in the reviews route.
 - The reviews handler must save the place inside the transaction of the review, as the stops handler already does, so that a
   refused review saves no place (done in #197).
 - Two users who save the same new place at the same moment race on the unique OpenStreetMap id. When the scenario was written the stops route answered 409 and the
@@ -1291,8 +1297,8 @@ or the nearest city). The _Substitute Algorithm_ step, making the reviews route 
 like the stops route, was done in #197, together with a test that a place reviewed outside Porto is saved in its own
 city. The tests to keep are the route tests of both endpoints.
 
-**Implementation status.** Planned in #171 (open on 13 Dec, assigned to João, to be merged by the sprint plan of 14 Dec). The two copies
-remain on `dev`. The bug was fixed on 2 Dec in #197, without removing the copies.
+**Implementation status.** Done in #171: `src/lib/discovered-places.ts` holds the shared steps (`findCatalogPlace`, `saveDiscoveredPlace`), the city comes from a
+city rule given to `parseDiscoveredPlace` (`cityOfTrip` and `cityByArea` in `src/domain/osm/city-rules.ts`), and both routes call them. The bug was fixed before, on 2 Dec in #197.
 A smaller instance of the same smell was fixed on
 1 Dec 2026. The budget levels (`€`, `€€`, `€€€`) were defined twice, in `itinerary-settings.ts` and in
 `trip-average.ts`, and could drift so that a level saved by the settings API would never warn. PR #193 removed the

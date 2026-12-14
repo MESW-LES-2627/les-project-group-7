@@ -1471,5 +1471,5 @@ at sprint planning, with the same template.
 
 - Was MVP feature B7; moved to Stretch because it depends on the public Overpass servers and is not needed for the demo scenario.
 - Known bug in ADR-002, fixed in #197: a reviewed place goes to the city whose area holds it, not always to Porto. This story makes it the nearest city (AC2).
-- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the city is passed in. #171 built it and moved the two copies (reviews and stops) to that function. `nearestCity` was not built. What to do with a place that is far from every city is not decided yet.
+- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the rule for its city is passed in (`cityOfTrip` for stops and `cityByArea` for reviews, in `city-rules.ts`). #171 built it and moved the two copies (reviews and stops) to that function. This story adds the rule `nearestCity`, once the team decides what happens to a place that is far from every city.
 - Search by name outside the catalog is S18.
