@@ -91,6 +91,107 @@ export function osmPriceLevelOf(priceLevel?: string | null): "FREE" | null {
   return priceLevel === "FREE" ? "FREE" : null;
 }
 
+/** One entry parsed from an OpenStreetMap `charge` tag (US-S11-01, #96). */
+export interface ChargeEntry {
+  /** The amount and currency as written in the tag, e.g. "5 EUR", "€5", "1.50 EUR". */
+  amount: string;
+  /** Optional unit after `/`, e.g. "hour", "person". */
+  unit?: string;
+  /** Optional condition after `@`, e.g. "students", "adults". */
+  condition?: string;
+}
+
+const CHARGE_NUMBER = "\\d+(?:[.,]\\d+)?(?:\\s*[-–]\\s*\\d+(?:[.,]\\d+)?)?";
+const CHARGE_CURRENCY = "(?:[A-Z]{3}|\\p{Sc})";
+const AMOUNT_NUMBER_FIRST = new RegExp(
+  `^${CHARGE_NUMBER}\\s*${CHARGE_CURRENCY}$`,
+  "u"
+);
+const AMOUNT_CURRENCY_FIRST = new RegExp(
+  `^${CHARGE_CURRENCY}\\s*${CHARGE_NUMBER}$`,
+  "u"
+);
+
+function parseChargePart(rawPart: string): ChargeEntry | null {
+  const atIndex = rawPart.indexOf("@");
+  let pricePart = rawPart.trim();
+  let condition: string | undefined;
+
+  if (atIndex !== -1) {
+    pricePart = rawPart.slice(0, atIndex).trim();
+    condition = rawPart
+      .slice(atIndex + 1)
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!pricePart || !condition) {
+      return null;
+    }
+  }
+
+  const slashParts = pricePart.split("/");
+  if (slashParts.length > 2) {
+    return null;
+  }
+
+  const amount = slashParts[0].replace(/\s+/g, " ").trim();
+  const unit =
+    slashParts.length === 2
+      ? slashParts[1].replace(/\s+/g, " ").trim()
+      : undefined;
+
+  if (slashParts.length === 2 && (!unit || !/[A-Za-z0-9]/.test(unit))) {
+    return null;
+  }
+
+  if (
+    !AMOUNT_NUMBER_FIRST.test(amount) &&
+    !AMOUNT_CURRENCY_FIRST.test(amount)
+  ) {
+    return null;
+  }
+
+  return {
+    amount,
+    ...(unit !== undefined ? { unit } : {}),
+    ...(condition !== undefined ? { condition } : {}),
+  };
+}
+
+/**
+ * Parses an OpenStreetMap `charge` tag into amounts to display (US-S11-01, #96).
+ * Amounts are kept as given; an empty, missing, or unreadable tag returns `[]`.
+ */
+export function parseCharge(tag?: string | null): ChargeEntry[] {
+  if (typeof tag !== "string") {
+    return [];
+  }
+
+  const trimmed = tag.trim();
+  if (!trimmed) {
+    return [];
+  }
+
+  const parts = trimmed
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+
+  if (parts.length === 0) {
+    return [];
+  }
+
+  const entries: ChargeEntry[] = [];
+  for (const part of parts) {
+    const parsed = parseChargePart(part);
+    if (!parsed) {
+      return [];
+    }
+    entries.push(parsed);
+  }
+
+  return entries;
+}
+
 /** The longest `charge` text that is kept: OpenStreetMap does not allow a tag value longer than this. */
 export const OSM_CHARGE_MAX_LENGTH = 255;
 
