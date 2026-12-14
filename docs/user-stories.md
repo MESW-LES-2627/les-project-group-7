@@ -923,25 +923,29 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 3. **Given** the trip has wishlist places in the city, **when** I generate, **then** all of them are included.
 4. **Given** the budget level I gave, **when** I generate, **then** the average price of the stops is at or near the level, and the plan shows the average (a warning if above).
 5. **Given** the city has too few cheap places, **when** I generate, **then** the days are still filled with the closest fit.
-6. **Given** a place with known opening hours, **when** I generate, **then** it is never given a visit time at which it is closed. A place with unknown hours can be given any time.
+6. **Given** a place with known opening hours, **when** I generate, **then** it is never given a visit time at which it is closed, and its visit starts at least 1 hour before it closes. A place with unknown hours, or with hours the check cannot read, can be given any time.
 7. **Given** the hour limits I gave, **when** I generate, **then** every stop, with its visit and the walk to it, falls inside them.
 8. **Given** a generated itinerary, **when** I edit it, **then** it behaves like a manual one.
 9. **Given** a trip already has stops, **when** I generate again, **then** I am asked before they are replaced.
-10. **Given** the Generate panel, **when** I open it, **then** the hour limits are filled in with 09:00 and 20:00 and all the types are chosen, and I can change them. The budget level has no default: while it is not chosen I cannot generate.
+10. **Given** the Generate panel, **when** I open it, **then** the hour limits are filled in with 09:00 and 22:00 and all the types are chosen, and I can change them. The budget level has no default: while it is not chosen I cannot generate.
 11. **Given** hour limits that are not valid (the start is not before the end, or not a time of the day) or no type chosen, **when** I generate, **then** I see an error and nothing is generated.
 12. **Given** a generation, **when** it is done, **then** the itinerary is `GENERATED` and keeps the budget level and the hour limits as its settings. The types are not saved.
+13. **Given** restaurants are among the places, **when** a day is built, **then** a restaurant is only a lunch or a dinner, one of each at most per day, and never an extra stop between sights.
+14. **Given** a bar is among the places, **when** a day is built, **then** it starts no earlier than 17:00.
 
 **Business rules**
 
-- The budget level is required to generate. The hour limits and the types have a default (09:00 to 20:00 and all seven types, also `OTHER`) that the person can change. At least one type is needed.
+- The budget level is required to generate. The hour limits and the types have a default (09:00 to 22:00 and all seven types, also `OTHER`) that the person can change. At least one type is needed.
 - Picks the best-ranked places first; skips or replaces a pick that would push the running average above the budget level. Wishlist places are always included and count towards the average.
-- The first stop starts at the first hour limit (`dayStart`, 09:00 by default). A stop is placed only if its visit and the walk to it end by the second (`dayEnd`, 20:00 by default). This replaces the prototype's `maxHoursPerDay`.
-- Visit duration per category and the lunch time (for example 12:00 to 14:30) are named constants chosen by the team.
-- Lunch: one restaurant per day, starting between 12:00 and 14:30. Before lunch, a stop must end by 14:00, so a longer visit waits for the afternoon. If no restaurant fits, the day has no lunch. A restaurant is not an ordinary stop while a sight still fits. Among the restaurants that fit, the best budget tier wins (wishlist, then within the budget, then the cheapest over it), then the nearest to the last morning stop.
+- The first stop starts at the first hour limit (`dayStart`, 09:00 by default). A stop is placed only if its visit and the walk to it end by the second (`dayEnd`, 22:00 by default). This replaces the prototype's `maxHoursPerDay`.
+- Visit duration per category, the lunch time (12:00 to 14:30), the dinner time (19:00 to 21:00) and the first hour of a bar (17:00) are named constants chosen by the team.
+- Lunch: one restaurant per day, starting between 12:00 and 14:30. Before lunch, a stop must end by 14:00, so a longer visit waits for the afternoon. If no restaurant fits, the day has no lunch. Among the restaurants that fit, the best budget tier wins (wishlist, then within the budget, then the cheapest over it), then the nearest to the last morning stop.
 - A wishlist visit too long for the morning keeps that morning to 12:00, so lunch is early and the afternoon can hold it. Accepted limit of AC3: a wishlist visit longer than both the morning and the afternoon fits no day and is shown as left out (team decision, PR #211).
 - Wishlist places far apart: the generator always takes the nearest place next, and a wishlist place comes before any other whatever the distance. Six wishlist places spread over Porto gave a day with a walk of 122 minutes between two stops. Accepted limit of AC3: all of them are included, and the days can be hard to follow.
+- A wishlist place that fits no day (a visit too long for the day, a restaurant beyond the one lunch and one dinner, a restaurant or bar that fits none of its times) is not placed. After the generation the person is told which ones, in a notice above the plan, so "all of them" in AC3 means all that can fit (#76).
 - "Top-rated" (AC1) is the job of the caller (#76), not of the generator: it passes only the wishlist and the best 75 places by weighted rating. Inside the generator the distance decides and the rating breaks ties.
-- If a place is known to be closed at a time, the generator tries another time or another place. If hours are unknown it does not check.
+- A restaurant is only a lunch or a dinner, one of each at most per day. A bar starts at 17:00 at the earliest.
+- If a place is known to be closed at a time, the generator tries another time or another place. If hours are unknown it does not check. A visit starts at least 1 hour before the place closes; it does not have to end before closing. Opening hours the check cannot read count as unknown.
 - The same input gives the same result (deterministic). Unit tested.
 - The types are used only for that generation and are not saved. The budget level and the hour limits are saved as the settings of the itinerary. After a generation the itinerary is edited like a manual one and the generator is not involved any more.
 
@@ -957,7 +961,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Issues**
 
-1. **Generator rules: trip-average budget, wishlist, lunch** · covers AC2 to AC5 · depends on: Trip average (US-E6-02)
+1. **Generator rules: trip-average budget, wishlist, lunch** · covers AC2 to AC5, AC13 and AC14 · depends on: Trip average (US-E6-02)
    - Adjust `itinerary.ts` and its tests
 2. **Visit times inside the hour limits and opening hours** · covers AC1, AC6, AC7 · depends on: Generator rules, Opening-hours check with unit tests (US-E6-01), Trip creation API with its days and an empty itinerary (US-E1-01)
 3. **Generation input: budget level, hour limits and types, validated and saved** · covers AC10 to AC12 · depends on: Itinerary settings API (US-E4-01)

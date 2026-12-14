@@ -1,16 +1,21 @@
 import { describe, it, expect } from "vitest";
 import { estimateWalkingMinutes, haversineDistanceKm } from "../catalog/geo";
 import {
+  BAR_START,
+  DINNER_END,
+  DINNER_START,
   generateItinerary,
   LUNCH_END,
   LUNCH_START,
   MORNING_END,
+  VISIT_MINUTES,
   type GeneratorConstraints,
   type PlaceCandidate,
 } from "./itinerary";
 
 const NINE = 9 * 60;
 const TWENTY = 20 * 60;
+const TWENTY_TWO = 22 * 60;
 
 const constraints = (
   over: Partial<GeneratorConstraints> = {}
@@ -484,18 +489,21 @@ describe("generateItinerary: lunch (AC2)", () => {
     expect(ids(result.days[0].stops)).toEqual(["a", "c", "d", "b"]);
   });
 
-  it("includes a wishlist restaurant even when it is not the lunch (AC3)", () => {
+  it("gives a second wishlist restaurant the dinner of the day (AC3, AC13)", () => {
     // Review 2, finding 1. Two wishlist restaurants and a day full of sights: one is the lunch, the
-    // other must still go in instead of a sight that is not on the wishlist.
+    // other must still go in instead of a sight that is not on the wishlist. It takes the dinner.
     const sights = Array.from({ length: 10 }, (_, n) =>
       place(`s${n}`, 41.15 + n * 0.0001, -8.611)
     );
 
-    const result = generateItinerary(constraints(), [
-      ...sights,
-      restaurant("wa", 41.1502, { isWishlist: true }),
-      restaurant("wb", 41.1504, { isWishlist: true }),
-    ]);
+    const result = generateItinerary(
+      constraints({ dayEndMinute: TWENTY_TWO }),
+      [
+        ...sights,
+        restaurant("wa", 41.1502, { isWishlist: true }),
+        restaurant("wb", 41.1504, { isWishlist: true }),
+      ]
+    );
 
     expect(ids(result.days[0].stops)).toEqual(
       expect.arrayContaining(["wa", "wb"])
@@ -570,5 +578,135 @@ describe("generateItinerary: weighted rating (ADR-008, review of PR #211)", () =
     ]);
 
     expect(ids(plan.days[0].stops)[0]).toBe("lello");
+  });
+});
+
+// @covers US-E8-01 AC13 AC14
+describe("generateItinerary: dinner, restaurants and bars (AC13, AC14)", () => {
+  const day = constraints({ dayEndMinute: TWENTY_TWO });
+  const sights = (count: number) =>
+    Array.from({ length: count }, (_, n) =>
+      place(`s${n}`, 41.15 + n * 0.0001, -8.611, { averageRating: 4 })
+    );
+  const eatery = (id: string, over: Partial<PlaceCandidate> = {}) =>
+    place(id, 41.1505, -8.611, {
+      category: "RESTAURANT",
+      visitDurationMinutes: undefined,
+      ...over,
+    });
+  const bar = (id: string, over: Partial<PlaceCandidate> = {}) =>
+    place(id, 41.1506, -8.611, {
+      category: "BAR",
+      visitDurationMinutes: undefined,
+      ...over,
+    });
+
+  it("has one lunch and one dinner at most, and no restaurant between sights", () => {
+    const places = [
+      ...sights(8),
+      ...[1, 2, 3, 4, 5].map((n) => eatery(`r${n}`, { averageRating: 5 })),
+    ];
+
+    const stops = generateItinerary(day, places).days[0].stops;
+    const meals = stops.filter((s) => s.place.category === "RESTAURANT");
+
+    expect(meals).toHaveLength(2);
+    expect(meals.filter((s) => s.isLunch)).toHaveLength(1);
+    expect(meals.filter((s) => s.isDinner)).toHaveLength(1);
+  });
+
+  it("starts the lunch inside the lunch window and the dinner inside the dinner window", () => {
+    const stops = generateItinerary(day, [
+      ...sights(6),
+      eatery("a"),
+      eatery("b"),
+    ]).days[0].stops;
+    const lunch = stops.find((s) => s.isLunch);
+    const dinner = stops.find((s) => s.isDinner);
+
+    expect(lunch!.startMinute).toBeGreaterThanOrEqual(LUNCH_START);
+    expect(lunch!.startMinute).toBeLessThanOrEqual(LUNCH_END);
+    expect(dinner!.startMinute).toBeGreaterThanOrEqual(DINNER_START);
+    expect(dinner!.startMinute).toBeLessThanOrEqual(DINNER_END);
+  });
+
+  it("keeps the evening for the dinner even when there are sights enough to fill the day", () => {
+    const stops = generateItinerary(day, [
+      ...sights(30),
+      eatery("a"),
+      eatery("b"),
+    ]).days[0].stops;
+
+    expect(stops.filter((s) => s.isDinner)).toHaveLength(1);
+  });
+
+  it("has no dinner when the dinner would end after the end of the day", () => {
+    const stops = generateItinerary(constraints({ dayEndMinute: TWENTY }), [
+      ...sights(6),
+      eatery("a"),
+      eatery("b"),
+    ]).days[0].stops;
+
+    expect(stops.filter((s) => s.isDinner)).toHaveLength(0);
+    expect(stops.filter((s) => s.place.category === "RESTAURANT")).toHaveLength(
+      1
+    );
+  });
+
+  it("leaves out a wishlist restaurant that fits neither the lunch nor the dinner", () => {
+    const wishlist = ["w1", "w2", "w3"].map((id) =>
+      eatery(id, { isWishlist: true })
+    );
+    const result = generateItinerary(day, [...sights(6), ...wishlist]);
+
+    const planned = ids(result.days[0].stops).filter((id) =>
+      id.startsWith("w")
+    );
+    expect(planned).toHaveLength(2);
+    expect(
+      result.excludedPlaces.map((p) => p.id).filter((id) => id.startsWith("w"))
+    ).toHaveLength(1);
+  });
+
+  it("never starts a bar before 17:00, even when it is the only place", () => {
+    const stops = generateItinerary(day, [bar("b")]).days[0].stops;
+
+    expect(stops).toHaveLength(1);
+    expect(stops[0].startMinute).toBe(BAR_START);
+  });
+
+  it("puts the bars of a day after 17:00, as many as fit, and the sights before them", () => {
+    const stops = generateItinerary(constraints({ dayEndMinute: 23 * 60 }), [
+      ...sights(4),
+      bar("b1"),
+      bar("b2"),
+    ]).days[0].stops;
+    const bars = stops.filter((s) => s.place.category === "BAR");
+
+    expect(bars).toHaveLength(2);
+    for (const b of bars)
+      expect(b.startMinute).toBeGreaterThanOrEqual(BAR_START);
+  });
+
+  it("leaves out a wishlist bar when the day ends before it could start and finish", () => {
+    const result = generateItinerary(
+      constraints({ dayEndMinute: 17 * 60 + 30 }),
+      [...sights(3), bar("wb", { isWishlist: true })]
+    );
+
+    expect(result.excludedPlaces.map((p) => p.id)).toContain("wb");
+    expect(ids(result.days[0].stops)).not.toContain("wb");
+  });
+
+  it("uses the visit minutes of the categories", () => {
+    expect(VISIT_MINUTES).toEqual({
+      RESTAURANT: 90,
+      MUSEUM: 90,
+      MONUMENT: 60,
+      PARK: 60,
+      BAR: 60,
+      CAFE: 45,
+      OTHER: 45,
+    });
   });
 });
