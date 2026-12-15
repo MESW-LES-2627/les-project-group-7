@@ -4,6 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -17,7 +18,7 @@ import { PlaceCategory } from "@prisma/client";
 import "@/test-support/dom";
 import { chooseOption } from "@/test-support/select";
 import { chooseTime, leaveTimeField, shownTime } from "@/test-support/time";
-import { openStop } from "@/test-support/timetable";
+import { fakeTimetableLayout, openStop } from "@/test-support/timetable";
 import ItineraryEditor from "./ItineraryEditor";
 import type {
   EditorDay,
@@ -2218,5 +2219,72 @@ describe("taking a removal back (Undo button, Ctrl+Z and the message)", () => {
       await screen.findByText("Place B");
       expect(screen.queryByText("Place A")).toBeNull();
     });
+  });
+});
+
+describe("moving a block of the timetable with the keyboard", () => {
+  let restoreLayout: () => void;
+  beforeEach(() => {
+    restoreLayout = fakeTimetableLayout(days.map((day) => day.id));
+  });
+  afterEach(() => restoreLayout());
+
+  const patches = () =>
+    fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
+  const blockIn = (day: string, name: RegExp) =>
+    within(screen.getByRole("group", { name: day })).queryByRole("button", {
+      name,
+    });
+
+  it("sends one request with the day and the time, shows the block there at once, and Undo puts it back with one request", async () => {
+    const moved = stops.map((item) =>
+      item.id === "C" ? { ...item, dayId: "d2", position: 2 } : item
+    );
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === "PATCH" && patches().length === 1
+        ? new Promise<Response>((resolve) => (answer = resolve))
+        : json({ stops: init?.method === "PATCH" ? stops : moved })
+    );
+    render(<ItineraryEditor {...base} />);
+
+    screen.getByRole("button", { name: /^Place C/ }).focus();
+    await userEvent.keyboard(" ");
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await userEvent.keyboard("{ArrowRight} ");
+
+    // before the server answers
+    expect(blockIn("Day 2", /^Place C, 11:00/)).toBeTruthy();
+    expect(blockIn("Day 1", /^Place C/)).toBeNull();
+    expect(patches()).toHaveLength(1);
+    expect(patches()[0][0]).toBe("/api/trips/t1/stops/C");
+    expect(JSON.parse(patches()[0][1].body)).toEqual({
+      dayId: "d2",
+      visitTime: "11:00",
+    });
+
+    await act(async () => answer(json({ stops: moved })));
+    await waitFor(() =>
+      expect(
+        (
+          screen.getAllByRole("button", {
+            name: "Undo",
+          })[0] as HTMLButtonElement
+        ).disabled
+      ).toBe(false)
+    );
+
+    await userEvent.click(screen.getAllByRole("button", { name: "Undo" })[0]);
+
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(JSON.parse(patches()[1][1].body)).toEqual({
+      dayId: "d1",
+      position: 3,
+      visitTime: "11:00",
+      durationMinutes: null,
+    });
+    await waitFor(() =>
+      expect(blockIn("Day 1", /^Place C, 11:00/)).toBeTruthy()
+    );
   });
 });

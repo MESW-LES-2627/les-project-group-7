@@ -426,3 +426,140 @@ describe("useItineraryStops: review fixes", () => {
     expect(outcome).toBe(false);
   });
 });
+
+describe("useItineraryStops: reschedule", () => {
+  const D = stop("D", 1, "09:00", "d2");
+  const E = stop("E", 2, "15:00", "d2");
+  const day2 = [D, E];
+  const idsOf = (result: { current: { stops: EditorStop[] } }, dayId: string) =>
+    result.current.stops
+      .filter((item) => item.dayId === dayId)
+      .sort((a, b) => a.position - b.position)
+      .map((item) => item.id);
+
+  it("sends one PATCH with the day and the time, and puts the stop among the timed stops of the other day at once", () => {
+    replies.push(later().reply);
+    const { result } = setup([A, B, C, ...day2]);
+
+    act(
+      () =>
+        void result.current.reschedule("A", { dayId: "d2", visitTime: "12:00" })
+    );
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      url: "/api/trips/t1/stops/A",
+      method: "PATCH",
+      body: { dayId: "d2", visitTime: "12:00" },
+    });
+    expect(timeOf(result, "A")).toBe("12:00");
+    expect(idsOf(result, "d2")).toEqual(["D", "A", "E"]);
+    expect(idsOf(result, "d1")).toEqual(["B", "C"]);
+  });
+
+  it("keeps the stop among the timed stops in time order when only the time changes", () => {
+    replies.push(later().reply);
+    const { result } = setup(day2);
+
+    act(() => void result.current.reschedule("D", { visitTime: "16:00" }));
+
+    expect(idsOf(result, "d2")).toEqual(["E", "D"]);
+    expect(calls[0].body).toEqual({ visitTime: "16:00" });
+  });
+
+  it("does not send the day it is already on, so the server puts the time in order", () => {
+    replies.push(later().reply);
+    const { result } = setup(day2);
+
+    act(
+      () =>
+        void result.current.reschedule("D", {
+          dayId: "d2",
+          visitTime: "16:00",
+          durationMinutes: 90,
+        })
+    );
+
+    expect(calls[0].body).toEqual({ visitTime: "16:00", durationMinutes: 90 });
+  });
+
+  it("pushes one undo entry that restores day, position, time and duration in one PATCH", async () => {
+    const after = [{ ...A, dayId: "d2", position: 2, visitTime: "12:00" }];
+    replies.push(ok([B, C, D, ...after, E]), ok([A, B, C, D, E]));
+    const { result } = setup([A, B, C, ...day2]);
+
+    await act(
+      async () =>
+        void (await result.current.reschedule("A", {
+          dayId: "d2",
+          visitTime: "12:00",
+          durationMinutes: 120,
+        }))
+    );
+    expect(result.current.topEntry()).toEqual({
+      kind: "edit",
+      stopId: "A",
+      before: {
+        dayId: "d1",
+        position: 1,
+        visitTime: null,
+        durationMinutes: null,
+      },
+    });
+
+    await act(async () => void result.current.undo());
+    await waitFor(() => expect(calls).toHaveLength(2));
+
+    expect(calls[1]).toMatchObject({
+      method: "PATCH",
+      body: {
+        dayId: "d1",
+        position: 1,
+        visitTime: null,
+        durationMinutes: null,
+      },
+    });
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it("goes back to the last saved stops when the request fails", async () => {
+    replies.push(fail);
+    const { result } = setup([A, B, C, ...day2]);
+
+    await act(
+      async () =>
+        void (await result.current.reschedule("A", {
+          dayId: "d2",
+          visitTime: "12:00",
+        }))
+    );
+
+    expect(result.current.error).not.toBeNull();
+    expect(result.current.stops).toEqual([A, B, C, ...day2]);
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it("runs in the order of the other actions, and a failure drops the ones queued after it", async () => {
+    replies.push(fail);
+    const { result } = setup([A, B, C, ...day2]);
+
+    act(() => {
+      void result.current.reschedule("A", { visitTime: "10:00" });
+      void result.current.setDuration("B", 60);
+    });
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].body).toEqual({ visitTime: "10:00" });
+    expect(result.current.stops).toEqual([A, B, C, ...day2]);
+
+    replies.push(ok([A, B, C, ...day2]), ok([A, B, C, ...day2]));
+    act(() => {
+      void result.current.reschedule("A", { visitTime: "10:00" });
+      void result.current.setDuration("B", 60);
+    });
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[1].body).toEqual({ visitTime: "10:00" });
+    expect(calls[2].body).toEqual({ durationMinutes: 60 });
+  });
+});

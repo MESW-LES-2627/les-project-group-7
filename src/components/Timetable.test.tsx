@@ -3,10 +3,18 @@
  */
 
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import "@/test-support/dom";
+import { fakeTimetableLayout } from "@/test-support/timetable";
 import Timetable, { PX_PER_MINUTE } from "./Timetable";
 import type {
   EditorDay,
@@ -46,6 +54,7 @@ function stop(
 }
 
 const limits = { start: "09:00", end: "20:00" };
+const noop = { onMove: vi.fn(), onResize: vi.fn(), onClearTime: vi.fn() };
 
 function renderTimetable(
   stops: EditorStop[],
@@ -57,6 +66,9 @@ function renderTimetable(
       stops={stops}
       limits={limits}
       renderStop={(s) => <p>Content of {s.place.name}</p>}
+      onMove={vi.fn()}
+      onResize={vi.fn()}
+      onClearTime={vi.fn()}
       {...extra}
     />
   );
@@ -199,6 +211,7 @@ describe("Timetable: the focus follows a block that changes slot", () => {
         days={days}
         stops={[stop("A", "d1", 1, time)]}
         limits={limits}
+        {...noop}
         renderStop={() => (
           <>
             <button onClick={() => setTime("10:00")}>Set</button>
@@ -232,6 +245,7 @@ describe("Timetable: the focus follows a block that changes slot", () => {
         days={days}
         stops={[stop("A", "d1", 1, time)]}
         limits={limits}
+        {...noop}
         renderStop={() => <p>Content</p>}
       />
     );
@@ -243,5 +257,258 @@ describe("Timetable: the focus follows a block that changes slot", () => {
     rerender(withTime("10:00"));
 
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("Timetable: moving and resizing", () => {
+  let restoreLayout: () => void;
+  beforeEach(() => {
+    restoreLayout = fakeTimetableLayout(days.map((day) => day.id));
+  });
+  afterEach(() => restoreLayout());
+
+  const pickUp = async (name: RegExp | string) => {
+    block(name).focus();
+    await userEvent.keyboard(" ");
+    // the sensor listens for the arrow keys from the next tick
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  };
+
+  it("moves a block 15 minutes at a time with the arrow keys and drops it with Space", async () => {
+    const onMove = vi.fn();
+    renderTimetable([stop("A", "d1", 1, "10:00")], { onMove });
+
+    await pickUp(/^Place A/);
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    await userEvent.keyboard(" ");
+
+    expect(onMove).toHaveBeenCalledOnce();
+    expect(onMove).toHaveBeenCalledWith("A", {
+      dayId: "d1",
+      visitTime: "10:30",
+    });
+    expect(screen.queryByText("Content of Place A")).toBeNull();
+  });
+
+  it("moves a block up with ArrowUp", async () => {
+    const onMove = vi.fn();
+    renderTimetable([stop("A", "d1", 1, "10:00")], { onMove });
+
+    await pickUp(/^Place A/);
+    await userEvent.keyboard("{ArrowUp} ");
+
+    expect(onMove).toHaveBeenCalledWith("A", {
+      dayId: "d1",
+      visitTime: "09:45",
+    });
+  });
+
+  it("moves a block to the next day with ArrowRight, at the same time", async () => {
+    const onMove = vi.fn();
+    renderTimetable([stop("A", "d1", 1, "10:00")], { onMove });
+
+    await pickUp(/^Place A/);
+    await userEvent.keyboard("{ArrowRight} ");
+
+    expect(onMove).toHaveBeenCalledWith("A", {
+      dayId: "d2",
+      visitTime: "10:00",
+    });
+  });
+
+  it("moves a block to the previous day with ArrowLeft, and a step down at the same time", async () => {
+    const onMove = vi.fn();
+    renderTimetable([stop("B", "d2", 1, "10:00")], { onMove });
+
+    await pickUp(/^Place B/);
+    await userEvent.keyboard("{ArrowLeft}{ArrowDown} ");
+
+    expect(onMove).toHaveBeenCalledWith("B", {
+      dayId: "d1",
+      visitTime: "10:15",
+    });
+  });
+
+  describe("the focus after a drop", () => {
+    // what the editor does: the stop is at once where it was dropped
+    function Harness({ start }: { start: EditorStop[] }) {
+      const [all, setAll] = useState(start);
+      return (
+        <Timetable
+          days={days}
+          stops={all}
+          limits={limits}
+          {...noop}
+          onMove={(id, to) =>
+            setAll((now) => now.map((s) => (s.id === id ? { ...s, ...to } : s)))
+          }
+          renderStop={() => <p>Content</p>}
+        />
+      );
+    }
+
+    it("stays on the block that moved to the next day, to go on with the keyboard", async () => {
+      render(<Harness start={[stop("A", "d1", 1, "10:00")]} />);
+
+      await pickUp(/^Place A/);
+      await userEvent.keyboard("{ArrowRight} ");
+
+      expect(document.activeElement).toBe(block(/^Place A/));
+      expect(
+        within(screen.getByRole("group", { name: "Day 2" })).getByRole(
+          "button",
+          { name: /^Place A/ }
+        )
+      ).toBe(document.activeElement);
+      expect(screen.queryByText("Content")).toBeNull();
+    });
+
+    it("stays on a block that moved to another day among other timed blocks", async () => {
+      render(
+        <Harness
+          start={[stop("A", "d1", 1, "10:00"), stop("B", "d2", 1, "13:00")]}
+        />
+      );
+
+      await pickUp(/^Place A/);
+      await userEvent.keyboard("{ArrowRight}{ArrowDown}{ArrowDown} ");
+
+      expect(document.activeElement).toBe(block(/^Place A, 10:30/));
+    });
+  });
+
+  it("cancels with Escape and calls nothing", async () => {
+    const onMove = vi.fn();
+    const onClearTime = vi.fn();
+    renderTimetable([stop("A", "d1", 1, "10:00")], { onMove, onClearTime });
+
+    await pickUp(/^Place A/);
+    await userEvent.keyboard("{ArrowDown}{ArrowRight}{Escape}");
+
+    expect(onMove).not.toHaveBeenCalled();
+    expect(onClearTime).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when the block is dropped where it was", async () => {
+    const onMove = vi.fn();
+    renderTimetable([stop("A", "d1", 1, "10:00")], { onMove });
+
+    await pickUp(/^Place A/);
+    await userEvent.keyboard(" ");
+
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("gives a time to a stop that has none when it is dropped on the grid", async () => {
+    const onMove = vi.fn();
+    renderTimetable([stop("A", "d1", 1, null)], { onMove });
+
+    // the block starts in the area under the grid: 20 steps up take it into the grid
+    await pickUp("Place A");
+    for (let i = 0; i < 20; i++) await userEvent.keyboard("{ArrowUp}");
+    await userEvent.keyboard(" ");
+
+    expect(onMove).toHaveBeenCalledOnce();
+    expect(onMove).toHaveBeenCalledWith("A", {
+      dayId: "d1",
+      visitTime: "15:15",
+    });
+  });
+
+  it("clears the time of a block dropped on Without a time", async () => {
+    const onClearTime = vi.fn();
+    const onMove = vi.fn();
+    renderTimetable(
+      [stop("A", "d1", 1, "19:00", 60), stop("B", "d1", 2, null)],
+      { onClearTime, onMove }
+    );
+
+    await pickUp(/^Place A/);
+    for (let i = 0; i < 5; i++) await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard(" ");
+
+    expect(onClearTime).toHaveBeenCalledWith("A");
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("opens the popover with a click, and not after a drop with the keyboard", async () => {
+    renderTimetable([stop("A", "d1", 1, "10:00")], { onMove: vi.fn() });
+
+    await pickUp(/^Place A/);
+    await userEvent.keyboard("{ArrowDown} ");
+    expect(screen.queryByText("Content of Place A")).toBeNull();
+
+    await userEvent.click(block(/^Place A/));
+    expect(screen.getByText("Content of Place A")).toBeTruthy();
+  });
+
+  it("tells where the block is with each step, in plain words", async () => {
+    renderTimetable([stop("A", "d1", 1, "10:00")], { onMove: vi.fn() });
+
+    await pickUp(/^Place A/);
+    const live = () => screen.getByRole("status").textContent;
+    expect(live()).toBe("Picked up Place A at 10:00.");
+
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(live()).toBe("Over Day 1 at 10:30.");
+
+    await userEvent.keyboard("{ArrowRight}");
+    expect(live()).toBe("Over Day 2 at 10:30.");
+
+    await userEvent.keyboard(" ");
+    expect(live()).toBe("Dropped Place A at 10:30 on Day 2.");
+  });
+
+  it("tells that a drag was cancelled", async () => {
+    renderTimetable([stop("A", "d1", 1, "10:00")], { onMove: vi.fn() });
+
+    await pickUp(/^Place A/);
+    await userEvent.keyboard("{ArrowDown}{Escape}");
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "Cancelled. Place A stays at 10:00."
+    );
+  });
+
+  it("changes the length with the arrow keys on the handle of the bottom edge", async () => {
+    const onResize = vi.fn();
+    renderTimetable([stop("A", "d1", 1, "10:00", 60)], { onResize });
+
+    const handle = screen.getByRole("button", {
+      name: "Change the length of Place A",
+    });
+    handle.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(onResize).toHaveBeenLastCalledWith("A", 75);
+
+    await userEvent.keyboard("{ArrowUp}");
+    expect(onResize).toHaveBeenLastCalledWith("A", 45);
+  });
+
+  it("changes the length with a drag of the handle, and shows it while it moves", () => {
+    const onResize = vi.fn();
+    renderTimetable([stop("A", "d1", 1, "10:00", 60)], { onResize });
+    const handle = screen.getByRole("button", {
+      name: "Change the length of Place A",
+    });
+    const wrapper = block(/^Place A/).parentElement!;
+
+    fireEvent.pointerDown(handle, { clientY: 200, pointerId: 1 });
+    // 45 px down are 30 minutes
+    fireEvent.pointerMove(handle, { clientY: 245, pointerId: 1 });
+    expect(wrapper.style.height).toBe(`${90 * PX_PER_MINUTE}px`);
+    expect(onResize).not.toHaveBeenCalled();
+
+    fireEvent.pointerUp(handle, { clientY: 245, pointerId: 1 });
+    expect(onResize).toHaveBeenCalledWith("A", 90);
+    expect(wrapper.style.height).toBe(`${60 * PX_PER_MINUTE}px`);
+  });
+
+  it("has no handle for a stop without a time", () => {
+    renderTimetable([stop("A", "d1", 1, null)]);
+
+    expect(
+      screen.queryByRole("button", { name: /Change the length/ })
+    ).toBeNull();
   });
 });

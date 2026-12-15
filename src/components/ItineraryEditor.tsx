@@ -425,6 +425,16 @@ export default function ItineraryEditor({
     }
   }, [top]);
 
+  // A block dragged, resized or dropped on Without a time: one request, one Undo.
+  function reschedule(
+    id: string,
+    to: Parameters<typeof itinerary.reschedule>[1],
+    now: string
+  ) {
+    const name = stops.find((stop) => stop.id === id)?.place.name;
+    track(() => itinerary.reschedule(id, to), `${name}: ${now}.`);
+  }
+
   function remove(stop: EditorStop) {
     forgetDraft(stop.id);
     setFocusTarget(addButtonId(stop.dayId));
@@ -690,6 +700,23 @@ export default function ItineraryEditor({
                   end: limits.dayEnd ?? DEFAULT_DAY_END,
                 }}
                 activeDayId={activeDayId}
+                onMove={(id, to) =>
+                  reschedule(
+                    id,
+                    to,
+                    `moved to ${to.visitTime} on ${dayLabel(to.dayId)}`
+                  )
+                }
+                onResize={(id, durationMinutes) =>
+                  reschedule(
+                    id,
+                    { durationMinutes },
+                    `length set to ${durationMinutes} minutes`
+                  )
+                }
+                onClearTime={(id) =>
+                  reschedule(id, { visitTime: null }, "no time now")
+                }
                 warningsOf={(stop) =>
                   stopWarnings(
                     stop,

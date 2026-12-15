@@ -85,7 +85,8 @@ function without(stops: EditorStop[], stopId: string): EditorStop[] {
  * result at once, from the same rules the server uses, and is saved in the background, one request
  * after the other. The stops of the server replace the prediction when the last request answers. When
  * one fails, the actions queued after it are dropped and the stops go back to the last saved ones.
- * The actions that were saved can be taken back, newest first.
+ * The actions that were saved can be taken back, newest first. Actions: `add`, `move`, `setTime`,
+ * `setDuration`, `reschedule` (day, time and length of a stop in one request), `remove`, `undo`.
  */
 export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
   const [stops, setShown] = useState(initialStops);
@@ -340,6 +341,39 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
     );
   }
 
+  /**
+   * A drag or a resize of a block: the day, the time and the length in one request and one undo entry.
+   * The day it is already on is not sent, so the server puts the new time in order among the stops of
+   * the day (with a day it leaves the order alone).
+   */
+  function reschedule(
+    stopId: string,
+    to: {
+      dayId?: string;
+      visitTime?: string | null;
+      durationMinutes?: number | null;
+    }
+  ): Promise<boolean> {
+    const stop = shown.current.find((item) => item.id === stopId);
+    const { dayId, ...fields } = to;
+    const body = {
+      ...(dayId !== undefined && dayId !== stop?.dayId && { dayId }),
+      ...fields,
+    } as UpdateStopBody;
+    if (!stop || Object.keys(body).length === 0) return Promise.resolve(true);
+
+    const timed = shown.current.map((item) =>
+      item.id === stopId ? { ...item, ...fields } : item
+    );
+    const rule = body.dayId
+      ? moveStop(timed, alone(body.dayId), stopId, body.dayId)
+      : fields.visitTime !== undefined
+        ? setStopTime(shown.current, stopId, fields.visitTime)
+        : null;
+
+    return edit(stopId, body, rule?.ok ? placeAll(timed, rule.changes) : timed);
+  }
+
   function remove(stopId: string): Promise<boolean> {
     const old = shown.current.find((stop) => stop.id === stopId);
     show(without(shown.current, stopId));
@@ -447,6 +481,7 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
     move,
     setTime,
     setDuration,
+    reschedule,
     remove,
     undo,
     reset,

@@ -151,3 +151,61 @@ export function durationAfterResize(
     MAX_DURATION_MINUTES
   );
 }
+
+/** What a block is dropped on: a day's grid (`top` is the top edge of the grid, in px) or its Without a time area. */
+export type DropOver =
+  | { kind: "grid"; dayId: string; top: number }
+  | { kind: "without"; dayId: string };
+
+export interface DropTarget {
+  dayId: string;
+  /** null: the stop has no time. */
+  visitTime: string | null;
+  /** false when the stop lands on the day and the time it already has. */
+  changed: boolean;
+}
+
+/**
+ * Where a dragged stop ends up. On a grid the time is where the top edge of the block (`blockTop`,
+ * the same px space as the grid top) falls, snapped to 15 minutes and kept inside the grid and the
+ * day. A time outside the opening hours is a time like any other: the warnings tell about it.
+ */
+export function dropTarget({
+  stop,
+  over,
+  blockTop,
+  startHour,
+  pxPerMinute,
+}: {
+  stop: Pick<EditorStop, "dayId" | "visitTime">;
+  over: DropOver | null;
+  blockTop: number;
+  startHour: number;
+  pxPerMinute: number;
+}): DropTarget | null {
+  if (!over) return null;
+  const sameDay = over.dayId === stop.dayId;
+  const dropped =
+    over.kind === "grid"
+      ? startHour * 60 + movedMinutes(blockTop - over.top, pxPerMinute)
+      : null;
+  // A drop that barely moved keeps the time it had, even one that is not on a 15-minute slot.
+  const stays =
+    sameDay &&
+    dropped !== null &&
+    stop.visitTime !== null &&
+    Math.abs(dropped - timeToMinutes(stop.visitTime)) < SNAP_MINUTES / 2;
+  const visitTime =
+    over.kind === "without"
+      ? null
+      : stays
+        ? stop.visitTime
+        : minutesToTime(
+            Math.max(snapMinutes(dropped as number), startHour * 60)
+          );
+  return {
+    dayId: over.dayId,
+    visitTime,
+    changed: over.dayId !== stop.dayId || visitTime !== stop.visitTime,
+  };
+}

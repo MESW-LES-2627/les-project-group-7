@@ -1,6 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  pointerWithin,
+  rectIntersection,
+  useDndContext,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type Active,
+  type Announcements,
+  type CollisionDetection,
+  type DragEndEvent,
+  type KeyboardCoordinateGetter,
+  type Modifier,
+  type Over,
+} from "@dnd-kit/core";
 import { TriangleAlert } from "lucide-react";
 import { CategorySymbol } from "@/components/CategorySymbol";
 import {
@@ -15,10 +35,16 @@ import type {
   EditorStop,
 } from "@/domain/itinerary/itinerary-editor";
 import type { StopWarnings } from "@/domain/itinerary/stop-warnings";
+import { defaultDurationMinutes } from "@/domain/itinerary/duration";
 import { formatDayLabel } from "@/domain/trips/trip-labels";
 import {
+  SNAP_MINUTES,
+  dropTarget,
+  durationAfterResize,
   hourRange,
   layoutDay,
+  timeToMinutes,
+  type DropTarget,
   type TimetableBlock,
 } from "@/domain/itinerary/timetable";
 
@@ -26,6 +52,67 @@ import {
 export const PX_PER_MINUTE = 1.5;
 
 const AXIS_WIDTH = "3.5rem";
+const STEP_PX = SNAP_MINUTES * PX_PER_MINUTE;
+
+/** The grid of a day, and the area under it for the stops without a time, are what a block is dropped on. */
+const gridId = (dayId: string) => `grid:${dayId}`;
+const withoutId = (dayId: string) => `without:${dayId}`;
+
+/** What a dragged block carries: the stop (not the node) says where it comes from. */
+interface DragData {
+  stopId: string;
+}
+
+// Space picks up and drops (Enter keeps opening the popover), Escape cancels. An arrow moves the block
+// by 15 minutes (up, down) or by a column (left, right).
+const keyboardCodes = {
+  start: ["Space"],
+  cancel: ["Escape"],
+  end: ["Space"],
+};
+
+const coordinateGetter: KeyboardCoordinateGetter = (
+  event,
+  { currentCoordinates: { x, y }, context }
+) => {
+  const column = [...context.droppableRects].find(([id]) =>
+    String(id).startsWith("grid:")
+  )?.[1];
+  switch (event.code) {
+    case "ArrowDown":
+      return { x, y: y + STEP_PX };
+    case "ArrowUp":
+      return { x, y: y - STEP_PX };
+    case "ArrowRight":
+      return { x: x + (column?.width ?? 0), y };
+    case "ArrowLeft":
+      return { x: x - (column?.width ?? 0), y };
+  }
+};
+
+// A drop on Without a time wins where it covers a grid (it sticks to the bottom of the view).
+const collisions: CollisionDetection = (args) => {
+  const under = pointerWithin(args);
+  return under.length > 0
+    ? [...under].sort(
+        (a, b) =>
+          Number(String(b.id).startsWith("without:")) -
+          Number(String(a.id).startsWith("without:"))
+      )
+    : rectIntersection(args);
+};
+
+/** The block snaps to the 15-minute rows of the grid it is over, while it is dragged. */
+const snapToRows: Modifier = ({ transform, draggingNodeRect, over }) => {
+  if (!draggingNodeRect || over?.data.current?.kind !== "grid")
+    return transform;
+  const row = (draggingNodeRect.top + transform.y - over.rect.top) / STEP_PX;
+  return {
+    ...transform,
+    y: transform.y + (Math.round(row) - row) * STEP_PX,
+  };
+};
+
 const NO_WARNINGS: StopWarnings = {
   opening: null,
   outsidePersonalHours: false,
@@ -42,6 +129,12 @@ interface TimetableProps {
   warningsOf?: (stop: EditorStop) => StopWarnings;
   /** The day that new places go to; its column is scrolled into view when it changes. */
   activeDayId?: string;
+  /** A block was dropped on a time of a day: one request for the day and the time. */
+  onMove: (stopId: string, to: { dayId: string; visitTime: string }) => void;
+  /** The bottom edge of a block was dragged, or its handle used with the keyboard. */
+  onResize: (stopId: string, durationMinutes: number) => void;
+  /** A block was dropped on Without a time of its own day. */
+  onClearTime: (stopId: string) => void;
 }
 
 /** The minutes of a block inside its day: it is cut at midnight, so its end reads 24:00 at most. */
@@ -65,9 +158,119 @@ export default function Timetable({
   renderStop,
   warningsOf = () => NO_WARNINGS,
   activeDayId,
+  onMove,
+  onResize,
+  onClearTime,
 }: TimetableProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const { startHour, endHour } = hourRange(stops, limits);
+  const sensors = useSensors(
+    // a plain click stays a click: the block opens its popover, it is not a drag of 0 px
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { keyboardCodes, coordinateGetter })
+  );
+  // The block that is dragged and where it would land now: the overlay and the announcements say it.
+  const [drag, setDrag] = useState<{
+    stop: EditorStop;
+    target: DropTarget | null;
+  } | null>(null);
+
+  const stopOf = (active: Active) =>
+    stops.find(
+      (stop) =>
+        stop.id === (active.data.current as DragData | undefined)?.stopId
+    );
+  const targetOf = (active: Active, over: Over | null) => {
+    const stop = stopOf(active);
+    const rect = active.rect.current.translated;
+    const data = over?.data.current;
+    if (!stop || !rect || !over || !data) return null;
+    return dropTarget({
+      stop,
+      over:
+        data.kind === "grid"
+          ? { kind: "grid", dayId: data.dayId, top: over.rect.top }
+          : { kind: "without", dayId: data.dayId },
+      blockTop: rect.top,
+      startHour,
+      pxPerMinute: PX_PER_MINUTE,
+    });
+  };
+  const track = (active: Active, over: Over | null) => {
+    const target = targetOf(active, over);
+    setDrag((now) =>
+      now &&
+      now.target?.dayId === target?.dayId &&
+      now.target?.visitTime === target?.visitTime
+        ? now
+        : now && { ...now, target }
+    );
+    return target;
+  };
+
+  const justPickedUp = useRef(false);
+  const dayName = (dayId: string) =>
+    `Day ${days.find((day) => day.id === dayId)?.dayNumber}`;
+  const where = (target: DropTarget) =>
+    target.visitTime
+      ? `at ${target.visitTime} on ${dayName(target.dayId)}`
+      : `without a time on ${dayName(target.dayId)}`;
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => {
+      justPickedUp.current = true;
+      const stop = stopOf(active);
+      return stop
+        ? `Picked up ${stop.place.name}${stop.visitTime ? ` at ${stop.visitTime}` : " without a time"}.`
+        : undefined;
+    },
+    onDragMove: ({ active, over }) => announceOver(active, over),
+    // At pick-up the block is "over" its own day at once: that must not hide "Picked up".
+    onDragOver: ({ active, over }) =>
+      justPickedUp.current
+        ? ((justPickedUp.current = false), undefined)
+        : announceOver(active, over),
+    onDragEnd: ({ active, over }) => {
+      const stop = stopOf(active);
+      const target = targetOf(active, over);
+      return stop && target
+        ? `Dropped ${stop.place.name} ${where(target)}.`
+        : stop && `Dropped ${stop.place.name} where it was.`;
+    },
+    onDragCancel: ({ active }) => {
+      const stop = stopOf(active);
+      return stop
+        ? `Cancelled. ${stop.place.name} stays ${stop.visitTime ? `at ${stop.visitTime}` : "without a time"}.`
+        : undefined;
+    },
+  };
+  function announceOver(active: Active, over: Over | null) {
+    const target = targetOf(active, over);
+    if (!target) return undefined;
+    return target.visitTime
+      ? `Over ${dayName(target.dayId)} at ${target.visitTime}.`
+      : `Over Without a time, ${dayName(target.dayId)}.`;
+  }
+
+  function drop({ active, over }: DragEndEvent) {
+    const stop = stopOf(active);
+    const target = targetOf(active, over);
+    setDrag(null);
+    if (!stop || !target?.changed) return;
+    if (target.visitTime === null) onClearTime(stop.id);
+    else onMove(stop.id, { dayId: target.dayId, visitTime: target.visitTime });
+  }
+
+  // the length that the dragged block would have, to say its time range in the overlay
+  const overlayRange = (stop: EditorStop, target: DropTarget | null) => {
+    const start = target?.visitTime ?? stop.visitTime;
+    if (!target?.visitTime && target) return "No time";
+    if (!start) return null;
+    const minutes =
+      stop.durationMinutes ?? defaultDurationMinutes(stop.place.category);
+    const from = timeToMinutes(start);
+    return `${clock(from)} to ${clock(Math.min(from + minutes, 24 * 60))}`;
+  };
+
   const gridHeight = (endHour - startHour) * 60 * PX_PER_MINUTE;
   const hours = Array.from(
     { length: endHour - startHour },
@@ -75,9 +278,11 @@ export default function Timetable({
   );
 
   // The stop whose block or popover holds the focus, and the slot (grid or Without a time) of each
-  // stop. A stop that changes slot gets a new block, so the focus it had is put on the new one.
+  // stop. A stop that changes slot (or day) gets a new block, so the focus it had is put on the new one.
   const focusIn = useRef<string | null>(null);
-  const timed = useRef(new Map<string, boolean>());
+  const slots = useRef(new Map<string, string>());
+  const slotOf = (stop: EditorStop) =>
+    `${stop.dayId}|${stop.visitTime !== null}`;
   useEffect(() => {
     // a click on something other than a block or a popover moves the focus on purpose
     const forget = (event: Event) => {
@@ -92,8 +297,8 @@ export default function Timetable({
     const moved = stops.find(
       (stop) =>
         stop.id === id &&
-        timed.current.has(stop.id) &&
-        timed.current.get(stop.id) !== (stop.visitTime !== null)
+        slots.current.has(stop.id) &&
+        slots.current.get(stop.id) !== slotOf(stop)
     );
     if (
       moved &&
@@ -103,9 +308,7 @@ export default function Timetable({
         ?.querySelector<HTMLElement>(`button[data-stop-id="${moved.id}"]`)
         ?.focus();
     }
-    timed.current = new Map(
-      stops.map((stop) => [stop.id, stop.visitTime !== null])
-    );
+    slots.current = new Map(stops.map((stop) => [stop.id, slotOf(stop)]));
   }, [stops]);
 
   useEffect(() => {
@@ -122,56 +325,94 @@ export default function Timetable({
   }, [activeDayId]);
 
   return (
-    <div
-      ref={scroller}
-      className="relative max-h-[75vh] overflow-auto rounded-b-2xl"
-      // a scrolling box has to be reachable from the keyboard
-      tabIndex={0}
-      role="region"
-      aria-label="Timetable of the trip"
-      onFocus={(event) => {
-        focusIn.current =
-          (event.target as HTMLElement)
-            .closest("[data-stop-id]")
-            ?.getAttribute("data-stop-id") ?? null;
+    <DndContext
+      sensors={sensors}
+      collisionDetection={collisions}
+      modifiers={[snapToRows]}
+      accessibility={{
+        announcements,
+        screenReaderInstructions: {
+          draggable:
+            "To move a block, press Space. Then use the up and down arrow keys to move it by 15 minutes, the left and right arrow keys to move it to another day, and Space to drop it. Press Escape to cancel.",
+        },
       }}
+      onDragStart={({ active }) => {
+        const stop = stopOf(active);
+        if (stop) setDrag({ stop, target: null });
+      }}
+      onDragMove={({ active, over }) => track(active, over)}
+      onDragOver={({ active, over }) => track(active, over)}
+      onDragEnd={drop}
+      onDragCancel={() => setDrag(null)}
     >
-      <div className="flex min-w-max">
-        <div
-          aria-hidden
-          data-axis
-          className="sticky left-0 z-20 shrink-0 border-r border-slate-100 bg-white"
-          style={{ width: AXIS_WIDTH }}
-        >
-          <div className="sticky top-0 z-10 h-12 border-b border-slate-100 bg-white" />
-          <div className="relative" style={{ height: gridHeight }}>
-            {hours.map((hour) => (
-              <span
-                key={hour}
-                className="absolute right-2 -translate-y-1/2 text-xs text-slate-500 first:translate-y-0"
-                style={{ top: (hour - startHour) * 60 * PX_PER_MINUTE }}
-              >
-                {clock(hour * 60)}
-              </span>
-            ))}
+      <div
+        ref={scroller}
+        className="relative max-h-[75vh] overflow-auto rounded-b-2xl"
+        // a scrolling box has to be reachable from the keyboard
+        tabIndex={0}
+        role="region"
+        aria-label="Timetable of the trip"
+        onFocus={(event) => {
+          focusIn.current =
+            (event.target as HTMLElement)
+              .closest("[data-stop-id]")
+              ?.getAttribute("data-stop-id") ?? null;
+        }}
+      >
+        <div className="flex min-w-max">
+          <div
+            aria-hidden
+            data-axis
+            className="sticky left-0 z-20 shrink-0 border-r border-slate-100 bg-white"
+            style={{ width: AXIS_WIDTH }}
+          >
+            <div className="sticky top-0 z-10 h-12 border-b border-slate-100 bg-white" />
+            <div className="relative" style={{ height: gridHeight }}>
+              {hours.map((hour) => (
+                <span
+                  key={hour}
+                  className="absolute right-2 -translate-y-1/2 text-xs text-slate-500 first:translate-y-0"
+                  style={{ top: (hour - startHour) * 60 * PX_PER_MINUTE }}
+                >
+                  {clock(hour * 60)}
+                </span>
+              ))}
+            </div>
           </div>
-        </div>
 
-        {days.map((day) => (
-          <DayColumn
-            key={day.id}
-            day={day}
-            stops={stops.filter((stop) => stop.dayId === day.id)}
-            startHour={startHour}
-            gridHeight={gridHeight}
-            hours={hours}
-            active={day.id === activeDayId}
-            renderStop={renderStop}
-            warningsOf={warningsOf}
-          />
-        ))}
+          {days.map((day) => (
+            <DayColumn
+              key={day.id}
+              day={day}
+              stops={stops.filter((stop) => stop.dayId === day.id)}
+              startHour={startHour}
+              gridHeight={gridHeight}
+              hours={hours}
+              active={day.id === activeDayId}
+              renderStop={renderStop}
+              warningsOf={warningsOf}
+              onResize={onResize}
+            />
+          ))}
+        </div>
       </div>
-    </div>
+      <DragOverlay dropAnimation={null}>
+        {drag && (
+          <div
+            className={cn(
+              blockClass(drag.stop, drag.stop.visitTime !== null),
+              "cursor-grabbing shadow-lg"
+            )}
+          >
+            <BlockFace
+              stop={drag.stop}
+              range={overlayRange(drag.stop, drag.target)}
+              problems={false}
+            />
+          </div>
+        )}
+      </DragOverlay>
+    </DndContext>
   );
 }
 
@@ -184,6 +425,7 @@ function DayColumn({
   active,
   renderStop,
   warningsOf,
+  onResize,
 }: {
   day: EditorDay;
   stops: EditorStop[];
@@ -193,11 +435,26 @@ function DayColumn({
   active: boolean;
   renderStop: TimetableProps["renderStop"];
   warningsOf: (stop: EditorStop) => StopWarnings;
+  onResize: TimetableProps["onResize"];
 }) {
   const { blocks, withoutTime } = layoutDay(stops);
   const stopOf = (block: TimetableBlock) =>
     stops.find((stop) => stop.id === block.stopId) as EditorStop;
   const [, date] = formatDayLabel(day.dayNumber, day.date).split(" — ");
+
+  // Without a time only takes a block of its own day (a drop there clears the time, it does not move
+  // the stop). It shows while a block with a time is dragged, so there is somewhere to drop it.
+  const dragged = useDndContext().active?.data.current as DragData | undefined;
+  const draggedHere = stops.find((stop) => stop.id === dragged?.stopId);
+  const grid = useDroppable({
+    id: gridId(day.id),
+    data: { kind: "grid", dayId: day.id },
+  });
+  const tray = useDroppable({
+    id: withoutId(day.id),
+    data: { kind: "without", dayId: day.id },
+    disabled: !draggedHere,
+  });
 
   return (
     <div
@@ -218,7 +475,12 @@ function DayColumn({
         <p className="text-xs text-slate-500">{date}</p>
       </div>
 
-      <div className="relative" style={{ height: gridHeight }}>
+      <div
+        ref={grid.setNodeRef}
+        data-grid={day.id}
+        className="relative"
+        style={{ height: gridHeight }}
+      >
         {hours.map((hour) => (
           <div
             key={hour}
@@ -232,35 +494,28 @@ function DayColumn({
             Nothing planned
           </p>
         )}
-        {blocks.map((block) => {
-          const stop = stopOf(block);
-          return (
-            <div
-              key={block.stopId}
-              className="absolute p-px"
-              style={{
-                top: (block.startMinutes - startHour * 60) * PX_PER_MINUTE,
-                // the grid ends at midnight, a block that runs past it is cut there
-                height: blockMinutes(block) * PX_PER_MINUTE,
-                left: `${(block.lane / block.lanes) * 100}%`,
-                width: `${100 / block.lanes}%`,
-              }}
-            >
-              <StopBlock
-                stop={stop}
-                range={`${clock(block.startMinutes)} to ${clock(block.startMinutes + blockMinutes(block))}`}
-                warnings={warningsOf(stop)}
-                renderStop={renderStop}
-              />
-            </div>
-          );
-        })}
+        {blocks.map((block) => (
+          <PlacedBlock
+            key={block.stopId}
+            block={block}
+            stop={stopOf(block)}
+            startHour={startHour}
+            warnings={warningsOf(stopOf(block))}
+            renderStop={renderStop}
+            onResize={onResize}
+          />
+        ))}
       </div>
 
-      {withoutTime.length > 0 && (
+      {(withoutTime.length > 0 || draggedHere) && (
         <section
+          ref={tray.setNodeRef}
+          data-without={day.id}
           aria-label={`Without a time, Day ${day.dayNumber}`}
-          className="sticky bottom-0 z-10 space-y-1 border-t border-slate-200 bg-white p-2"
+          className={cn(
+            "sticky bottom-0 z-10 space-y-1 border-t border-slate-200 bg-white p-2",
+            tray.isOver && "bg-indigo-50 ring-2 ring-inset ring-indigo-600"
+          )}
         >
           <p className="text-xs font-medium text-slate-600">Without a time</p>
           <ul className="space-y-1">
@@ -281,6 +536,157 @@ function DayColumn({
   );
 }
 
+/** A block of the grid: where its time puts it, and the handle on its bottom edge. */
+function PlacedBlock({
+  block,
+  stop,
+  startHour,
+  warnings,
+  renderStop,
+  onResize,
+}: {
+  block: TimetableBlock;
+  stop: EditorStop;
+  startHour: number;
+  warnings: StopWarnings;
+  renderStop: TimetableProps["renderStop"];
+  onResize: TimetableProps["onResize"];
+}) {
+  // The length while the handle is dragged: the block shows it, and a request goes out on release.
+  const [live, setLive] = useState<number | null>(null);
+  const shown = { ...block, durationMinutes: live ?? block.durationMinutes };
+
+  return (
+    <div
+      className="group absolute p-px"
+      style={{
+        top: (block.startMinutes - startHour * 60) * PX_PER_MINUTE,
+        // the grid ends at midnight, a block that runs past it is cut there
+        height: blockMinutes(shown) * PX_PER_MINUTE,
+        left: `${(block.lane / block.lanes) * 100}%`,
+        width: `${100 / block.lanes}%`,
+      }}
+    >
+      <StopBlock
+        stop={stop}
+        range={`${clock(block.startMinutes)} to ${clock(block.startMinutes + blockMinutes(shown))}`}
+        warnings={warnings}
+        renderStop={renderStop}
+      />
+      <ResizeHandle
+        stop={stop}
+        minutes={block.durationMinutes}
+        onPreview={setLive}
+        onResize={onResize}
+      />
+    </div>
+  );
+}
+
+/** A real control, not only a drag zone: the arrow keys change the length by 15 minutes. */
+function ResizeHandle({
+  stop,
+  minutes,
+  onPreview,
+  onResize,
+}: {
+  stop: EditorStop;
+  minutes: number;
+  onPreview: (minutes: number | null) => void;
+  onResize: TimetableProps["onResize"];
+}) {
+  const startY = useRef<number | null>(null);
+  const lengthAt = (clientY: number) =>
+    durationAfterResize(
+      minutes,
+      clientY - (startY.current ?? clientY),
+      PX_PER_MINUTE
+    );
+
+  return (
+    <button
+      type="button"
+      aria-label={`Change the length of ${stop.place.name}`}
+      className="absolute inset-x-3 bottom-0 flex h-2 cursor-ns-resize touch-none items-end justify-center opacity-0 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100"
+      onPointerDown={(event) => {
+        startY.current = event.clientY;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        if (startY.current !== null) onPreview(lengthAt(event.clientY));
+      }}
+      onPointerUp={(event) => {
+        if (startY.current === null) return;
+        const next = lengthAt(event.clientY);
+        startY.current = null;
+        onPreview(null);
+        if (next !== minutes) onResize(stop.id, next);
+      }}
+      onPointerCancel={() => {
+        startY.current = null;
+        onPreview(null);
+      }}
+      onKeyDown={(event) => {
+        const step =
+          event.key === "ArrowDown"
+            ? STEP_PX
+            : event.key === "ArrowUp"
+              ? -STEP_PX
+              : 0;
+        if (step === 0) return;
+        event.preventDefault();
+        const next = durationAfterResize(minutes, step, PX_PER_MINUTE);
+        if (next !== minutes) onResize(stop.id, next);
+      }}
+    >
+      <span className="mb-px h-1 w-10 rounded-full bg-slate-600/60 group-focus-within:bg-indigo-600" />
+    </button>
+  );
+}
+
+const blockClass = (stop: EditorStop, timed: boolean) => {
+  const config = getCategoryConfig(stop.place.category);
+  return cn(
+    "flex h-full w-full items-start gap-1 overflow-hidden rounded-md border px-1.5 py-0.5 text-left text-xs leading-snug",
+    !timed && "h-auto items-center py-1.5",
+    config.bgColor,
+    config.borderColor,
+    config.textColor
+  );
+};
+
+function BlockFace({
+  stop,
+  range,
+  problems,
+}: {
+  stop: EditorStop;
+  range: string | null;
+  problems: boolean;
+}) {
+  const config = getCategoryConfig(stop.place.category);
+  return (
+    <>
+      <CategorySymbol
+        type={config.iconType}
+        aria-hidden
+        className="mt-px h-3.5 w-3.5 shrink-0"
+      />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{stop.place.name}</span>
+        {range && (
+          <span className="block truncate opacity-80">
+            {range.replace(" to ", "–")}
+          </span>
+        )}
+      </span>
+      {problems && (
+        <TriangleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />
+      )}
+    </>
+  );
+}
+
 function StopBlock({
   stop,
   range,
@@ -294,11 +700,14 @@ function StopBlock({
 }) {
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
-  const config = getCategoryConfig(stop.place.category);
   const problems = warningTexts(warnings);
   const name = [stop.place.name, range, ...problems]
     .filter((part) => part !== null)
     .join(", ");
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `stop:${stop.id}`,
+    data: { stopId: stop.id } satisfies DragData,
+  });
 
   return (
     <Popover
@@ -314,35 +723,23 @@ function StopBlock({
       <PopoverTrigger asChild>
         <button
           type="button"
+          {...attributes}
+          {...listeners}
+          ref={setNodeRef}
           aria-label={name}
           data-stop-id={stop.id}
           title={name}
+          // Space picks the block up and drops it: its key-up must not click the button (open the popover)
+          onKeyUp={(event) => {
+            if (event.key === " ") event.preventDefault();
+          }}
           className={cn(
-            "flex h-full w-full items-start gap-1 overflow-hidden rounded-md border px-1.5 py-0.5 text-left text-xs leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1",
-            range === null && "h-auto items-center py-1.5",
-            config.bgColor,
-            config.borderColor,
-            config.textColor
+            blockClass(stop, range !== null),
+            "cursor-grab focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1",
+            isDragging && "opacity-40"
           )}
         >
-          <CategorySymbol
-            type={config.iconType}
-            aria-hidden
-            className="mt-px h-3.5 w-3.5 shrink-0"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">
-              {stop.place.name}
-            </span>
-            {range && (
-              <span className="block truncate opacity-80">
-                {range.replace(" to ", "–")}
-              </span>
-            )}
-          </span>
-          {problems.length > 0 && (
-            <TriangleAlert aria-hidden className="h-3.5 w-3.5 shrink-0" />
-          )}
+          <BlockFace stop={stop} range={range} problems={problems.length > 0} />
         </button>
       </PopoverTrigger>
       <PopoverContent
