@@ -1464,12 +1464,12 @@ at sprint planning, with the same template.
 
 **Business rules**
 
-- A discovered place is assigned to the nearest city that is in the catalog.
+- A discovered place is assigned to the city whose area holds it. A place outside the areas of the cities of the catalog is refused, so it is never saved in a city that it is not in (decided on 14 Dec 2026, #171).
 - Unique by OpenStreetMap id.
 
 **Notes**
 
 - Was MVP feature B7; moved to Stretch because it depends on the public Overpass servers and is not needed for the demo scenario.
-- Known bug in ADR-002: in the prototype a saved place always goes to Porto. This story fixes it (AC2).
-- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the rule for its city is passed in. This story adds the rule `nearestCity`. The first step is #171, which moves the two existing copies (reviews and stops) to that function; the Porto assignment disappears with it. What to do with a place that is far from every city is not decided yet.
+- Known bug in ADR-002, fixed in #197: a reviewed place goes to the city whose area holds it, not always to Porto. Decided on 14 Dec 2026: this is the rule of AC2. "The nearest city", the first wording, was dropped, because it would save a place of Lisbon in Porto, and the area of a city is also the rule of the stops (US-E4-01).
+- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the rule for its city is passed in (`cityOfTrip` for stops and `cityByArea` for reviews, in `city-rules.ts`). #171 built it and moved the two copies (reviews and stops) to that function. `nearestCity` was dropped (see the note above): `cityByArea` is the rule of this story.
 - Search by name outside the catalog is S18.
