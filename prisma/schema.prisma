@@ -229,6 +229,7 @@ model Itinerary {
 model ItineraryStop {
   id           String    @id @default(uuid())
   visitTime    String?   // "HH:mm"
+  durationMinutes Int?   // 15 to 720 in steps of 15; empty: the default of the place category
   position     Int       // 1, 2, 3 within the Day
   reminderSent Boolean   @default(false)
 

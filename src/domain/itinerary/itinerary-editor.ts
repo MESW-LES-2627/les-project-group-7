@@ -146,6 +146,7 @@ export interface AddStopBody {
   dayId: string;
   placeId: string;
   visitTime?: string;
+  durationMinutes?: number | null;
   place?: {
     name: string;
     latitude: number;

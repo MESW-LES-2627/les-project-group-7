@@ -64,6 +64,7 @@ function mockStop(id: string, dayId: string, position: number, name: string) {
     placeId: `p-${id}`,
     position,
     visitTime: position === 1 ? "10:00" : null,
+    durationMinutes: null,
     place: {
       id: `p-${id}`,
       name,

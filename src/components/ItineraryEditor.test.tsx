@@ -78,6 +78,7 @@ function stop(
     placeId: `p-${id}`,
     position,
     visitTime,
+    durationMinutes: null,
     place: {
       id: `p-${id}`,
       name: `Place ${id}`,

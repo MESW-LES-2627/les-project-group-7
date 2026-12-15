@@ -10,7 +10,8 @@ import {
 export type StopsResult =
   { ok: true; stops: EditorStop[] } | ({ ok: false } & StopRequestError);
 
-export type UpdateStopBody = MoveBody | { visitTime: string | null };
+export type UpdateStopBody =
+  MoveBody | { visitTime: string | null } | { durationMinutes: number | null };
 
 const NETWORK_FAILURE: StopsResult = {
   ok: false,
