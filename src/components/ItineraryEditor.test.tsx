@@ -55,8 +55,9 @@ vi.mock("@/components/SavedPlacesProvider", () => ({
   useSavedPlaces: () => savedPlaces.value,
 }));
 
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => router,
 }));
 
 const days: EditorDay[] = [
@@ -150,12 +151,9 @@ afterEach(() => {
 const move = (label: string, name: string) =>
   screen.getByRole("button", { name: `${label}: ${name}` });
 
-// Removing asks first: the trash button, then the confirmation of that stop.
+// Removing is immediate: the trash button (the Undo of Task 6 takes it back).
 async function removeStop(name: string) {
   await userEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
-  await userEvent.click(
-    screen.getByRole("button", { name: `Confirm remove ${name}` })
-  );
 }
 
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
@@ -1162,9 +1160,14 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
 
     await userEvent.click(add);
 
-    expect(add.disabled).toBe(true);
+    // The place is on the plan at once, so its button is gone and a second click cannot happen.
+    expect(add.isConnected).toBe(false);
+    expect(
+      screen.queryByRole("button", { name: "Add to Day 1 (Cafe Near)" })
+    ).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST" });
     release(json({ stops }));
-    await waitFor(() => expect(add.disabled).toBe(false));
   });
 
   it("says the place was added, and puts the focus back on the type filter", async () => {
@@ -1239,6 +1242,55 @@ describe("where an error is shown (#186, AC3 of #185)", () => {
 });
 
 describe("the button that leaves the editor", () => {
+  beforeEach(() => {
+    router.push.mockClear();
+    router.refresh.mockClear();
+  });
+
+  it("waits for a save that is going on before it leaves", async () => {
+    let finish: (response: Response) => void = () => {};
+    fetchMock.mockImplementation(
+      () => new Promise<Response>((resolve) => (finish = resolve))
+    );
+    render(<ItineraryEditor {...base} />);
+    await userEvent.click(move("Move down", "Place A"));
+
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(router.push).not.toHaveBeenCalled();
+
+    finish(json({ stops }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/trips"));
+  });
+
+  it("does not leave when a save fails, and shows the error", async () => {
+    let finish: (response: Response) => void = () => {};
+    fetchMock.mockImplementation(
+      () => new Promise<Response>((resolve) => (finish = resolve))
+    );
+    render(<ItineraryEditor {...base} />);
+    await userEvent.click(move("Move down", "Place A"));
+
+    // Done is pressed while the save is still in flight, then the save fails.
+    const done = screen.getByRole("button", {
+      name: "Done",
+    }) as HTMLButtonElement;
+    expect(done.disabled).toBe(false);
+    await userEvent.click(done);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // The click was taken (the button waits), and the page has not left.
+    expect(done.disabled).toBe(true);
+    expect(router.push).not.toHaveBeenCalled();
+    finish(json({ error: "x" }, 500));
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    const leave = await screen.findByRole("button", { name: "Leave anyway" });
+    await waitFor(() =>
+      expect((leave as HTMLButtonElement).disabled).toBe(false)
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
   it("is called Done: the changes are saved one by one, so it does not save the trip", () => {
     render(<ItineraryEditor {...base} />);
 
@@ -1247,27 +1299,21 @@ describe("the button that leaves the editor", () => {
   });
 });
 
-describe("removing a stop asks first (#186)", () => {
-  it("does not remove on the first click, and Cancel gives the focus back to the trash button", async () => {
+describe("removing a stop is immediate", () => {
+  it("removes on the first click, with no question, and says so", async () => {
+    fetchMock.mockImplementation(
+      async () => new Response(null, { status: 204 })
+    );
     render(<ItineraryEditor {...base} />);
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Remove Place A" })
-    );
+    await removeStop("Place A");
 
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Cancel remove Place A" })
-    );
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "Cancel remove Place A" })
-    );
-
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(screen.getByText("Place A")).toBeTruthy();
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Remove Place A" })
+    expect(screen.queryByText("Place A")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Confirm remove Place A" })
+    ).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByText("Place A was removed from Day 1.")).toBeTruthy()
     );
   });
 });
@@ -1310,53 +1356,14 @@ describe("after a refused change (#186, review)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("gives the focus back to the trash button when the confirmed removal is refused", async () => {
+  it("puts the stop back when its removal is refused", async () => {
     refuse();
     render(<ItineraryEditor {...base} />);
 
     await removeStop("Place A");
 
     await screen.findByRole("alert");
-    await waitFor(() =>
-      expect(document.activeElement).toBe(
-        screen.getByRole("button", { name: "Remove Place A" })
-      )
-    );
-  });
-});
-
-describe("the question before a removal closes (#186, review)", () => {
-  it("closes with Escape and the focus goes back to the trash button", async () => {
-    render(<ItineraryEditor {...base} />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Remove Place A" })
-    );
-
-    await userEvent.keyboard("{Escape}");
-
-    expect(
-      screen.queryByRole("button", { name: "Confirm remove Place A" })
-    ).toBeNull();
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Remove Place A" })
-    );
-  });
-
-  it("closes when another change starts, so it cannot be answered later by mistake", async () => {
-    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
-    render(<ItineraryEditor {...base} />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Remove Place A" })
-    );
-
-    await chooseOption("Visit time of Place B hour", "10");
-    await leaveTimeField();
-
-    await waitFor(() =>
-      expect(
-        screen.queryByRole("button", { name: "Confirm remove Place A" })
-      ).toBeNull()
-    );
+    expect(screen.getByText("Place A")).toBeTruthy();
   });
 });
 

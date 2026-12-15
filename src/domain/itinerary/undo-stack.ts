@@ -13,7 +13,7 @@ export type UndoEntry =
       >;
     };
 
-/** The PATCH body that restores an edited stop: all four fields at once. */
+/** The fields of a stop that a PATCH changes; restoring an edited stop sends all four at once. */
 export type RestoreBody = Pick<
   EditorStop,
   "dayId" | "position" | "visitTime" | "durationMinutes"

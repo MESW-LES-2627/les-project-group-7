@@ -3,15 +3,18 @@ import {
   stopRequestError,
   type AddStopBody,
   type EditorStop,
-  type MoveBody,
   type StopRequestError,
 } from "@/domain/itinerary/itinerary-editor";
+import type { RestoreBody } from "@/domain/itinerary/undo-stack";
 
 export type StopsResult =
   { ok: true; stops: EditorStop[] } | ({ ok: false } & StopRequestError);
 
-export type UpdateStopBody =
-  MoveBody | { visitTime: string | null } | { durationMinutes: number | null };
+/** One PATCH body: any of the fields of a stop that the route changes together, at least one. */
+export type UpdateStopBody = {
+  [K in keyof RestoreBody]: Pick<RestoreBody, K> &
+    Partial<Omit<RestoreBody, K>>;
+}[keyof RestoreBody];
 
 const NETWORK_FAILURE: StopsResult = {
   ok: false,
