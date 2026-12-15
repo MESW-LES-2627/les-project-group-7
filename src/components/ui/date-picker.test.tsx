@@ -71,8 +71,9 @@ describe("DatePicker", () => {
 
     await userEvent.click(screen.getByRole("button", { name: /Start date/ }));
     expect(document.querySelector("th")?.textContent).toBe("Mo");
+    // A regex, because the calendar prefixes "Today, " to the name of the current day.
     await userEvent.click(
-      screen.getByRole("button", { name: "Tuesday, 15 December 2026" })
+      screen.getByRole("button", { name: /Tuesday, 15 December 2026/ })
     );
 
     expect(onChange).toHaveBeenCalledWith("2026-12-15");

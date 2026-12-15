@@ -23,7 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { TimePicker } from "@/components/ui/time-picker";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import ItinerarySettingsBox from "@/components/ItinerarySettingsBox";
@@ -766,16 +766,16 @@ export default function ItineraryEditor({
                       />
                     </div>
                     <div className="space-y-1">
-                      <Label htmlFor="add-place-time">
+                      <Label id="add-place-time-label" htmlFor="add-place-time">
                         Visit time (optional)
                       </Label>
-                      <Input
+                      <TimePicker
                         id="add-place-time"
-                        type="time"
+                        labelId="add-place-time-label"
                         value={addTime}
-                        onChange={(event) => setAddTime(event.target.value)}
+                        onChange={setAddTime}
                         disabled={busy}
-                        className="sm:w-32"
+                        className="sm:w-40"
                       />
                     </div>
                   </div>
@@ -971,7 +971,7 @@ function StopCard({
   const outsidePersonalHours = isOutsideHourLimits(dayStart, dayEnd, savedTime);
 
   return (
-    <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
+    <li className="grid grid-cols-[9.5rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
       {walkingMinutes !== null && (
         <p className="col-start-2 mb-2 text-xs text-slate-600">
           <span aria-hidden="true">
@@ -983,7 +983,7 @@ function StopCard({
         </p>
       )}
       <div className="col-start-1 flex items-start gap-1 pt-0.5">
-        <label htmlFor={timeId} className="sr-only">
+        <label id={`${timeId}-label`} htmlFor={timeId} className="sr-only">
           Visit time of {stop.place.name}
         </label>
         <div className="min-w-0 flex-1">
@@ -1196,6 +1196,11 @@ interface TimeFieldProps {
   onSave: () => void;
 }
 
+/**
+ * The time of a stop. A choice only changes the draft; the time is saved when the focus leaves the
+ * field, so a half-finished time (the hour chosen, the minute not yet) is never sent. The list of a
+ * select is drawn outside the field: moving into it does not count as leaving.
+ */
 function TimeField({
   id,
   value,
@@ -1205,24 +1210,28 @@ function TimeField({
   onSave,
 }: TimeFieldProps) {
   return (
-    <Input
-      id={id}
-      type="time"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      onBlur={() => {
+    <div
+      onBlur={(event) => {
+        const next = event.relatedTarget as HTMLElement | null;
+        if (event.currentTarget.contains(next)) return;
+        // Only the list of one of its own selects: the trigger names its list with aria-controls
+        const list = next?.closest('[role="listbox"]');
+        const ownLists = Array.from(
+          event.currentTarget.querySelectorAll("[aria-controls]")
+        ).map((trigger) => trigger.getAttribute("aria-controls"));
+        if (list && ownLists.includes(list.id)) return;
         if (changed) onSave();
       }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          if (changed) onSave();
-        }
-      }}
-      readOnly={disabled}
-      aria-busy={disabled}
-      title="Visit time"
-      className="h-8 w-full px-2 text-sm"
-    />
+    >
+      <TimePicker
+        id={id}
+        labelId={`${id}-label`}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        size="sm"
+        className="w-full"
+      />
+    </div>
   );
 }

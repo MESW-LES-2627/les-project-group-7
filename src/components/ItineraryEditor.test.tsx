@@ -15,6 +15,7 @@ import userEvent from "@testing-library/user-event";
 import { PlaceCategory } from "@prisma/client";
 import "@/test-support/dom";
 import { chooseOption } from "@/test-support/select";
+import { chooseTime, leaveTimeField, shownTime } from "@/test-support/time";
 import ItineraryEditor from "./ItineraryEditor";
 import type {
   EditorDay,
@@ -224,8 +225,7 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
   const openLimits = () =>
     userEvent.click(screen.getByRole("button", { name: "Edit limits" }));
   const dialog = () => within(screen.getByRole("dialog", { name: "Limits" }));
-  const setTime = (label: string, value: string) =>
-    fireEvent.change(dialog().getByLabelText(label), { target: { value } });
+  const setTime = (label: string, value: string) => chooseTime(label, value);
   const priceSummary = () =>
     within(screen.getByRole("region", { name: "Trip price summary" }));
 
@@ -265,8 +265,8 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
     expect(
       dialog().getByRole("button", { name: "€€" }).getAttribute("aria-pressed")
     ).toBe("true");
-    setTime("Day start", "09:00");
-    setTime("Day end", "20:00");
+    await setTime("Day start", "09:00");
+    await setTime("Day end", "20:00");
     await userEvent.click(
       dialog().getByRole("button", { name: "Save limits" })
     );
@@ -305,7 +305,7 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
     expect(save.disabled).toBe(true);
 
     await userEvent.click(dialog().getByRole("button", { name: "€€€" }));
-    setTime("Day start", "10:30");
+    await setTime("Day start", "10:30");
     expect(save.disabled).toBe(false);
 
     await userEvent.click(dialog().getByRole("button", { name: "Cancel" }));
@@ -316,9 +316,7 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
     expect(
       dialog().getByRole("button", { name: "€" }).getAttribute("aria-pressed")
     ).toBe("true");
-    expect(dialog().getByLabelText<HTMLInputElement>("Day start").value).toBe(
-      "09:00"
-    );
+    expect(shownTime("Day start")).toBe("09:00");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -333,7 +331,7 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
     );
     await openLimits();
     await userEvent.click(dialog().getByRole("button", { name: "€€€" }));
-    setTime("Day start", "20:00");
+    await setTime("Day start", "20:00");
     await userEvent.click(
       dialog().getByRole("button", { name: "Save limits" })
     );
@@ -342,27 +340,12 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
       "The end of the day has to be after its start"
     );
     expect(
-      dialog().getByLabelText("Day end").getAttribute("aria-invalid")
+      dialog()
+        .getByRole("combobox", { name: "Day end hour" })
+        .getAttribute("aria-invalid")
     ).toBe("true");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(priceSummary().getByText("€", { exact: true })).toBeTruthy();
-  });
-
-  it("refuses a half-typed time instead of clearing the limit", async () => {
-    render(<ItineraryEditor {...base} dayStart="09:00" />);
-    await openLimits();
-    const start = dialog().getByLabelText<HTMLInputElement>("Day start");
-    Object.defineProperty(start, "validity", { value: { badInput: true } });
-    fireEvent.change(start, { target: { value: "" } });
-    await userEvent.click(
-      dialog().getByRole("button", { name: "Save limits" })
-    );
-
-    expect(dialog().getByRole("alert").textContent).toBe(
-      "Finish the time, like 09:30, or clear it"
-    );
-    expect(start.getAttribute("aria-invalid")).toBe("true");
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("keeps the dialog and the draft after a failed save, to retry", async () => {
@@ -373,7 +356,7 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
       );
     render(<ItineraryEditor {...base} />);
     await openLimits();
-    setTime("Day start", "00:00");
+    await setTime("Day start", "00:00");
 
     await userEvent.click(
       dialog().getByRole("button", { name: "Save limits" })
@@ -381,9 +364,7 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
     expect((await dialog().findByRole("alert")).textContent).toMatch(
       /Try again/
     );
-    expect(dialog().getByLabelText<HTMLInputElement>("Day start").value).toBe(
-      "00:00"
-    );
+    expect(shownTime("Day start")).toBe("00:00");
 
     await userEvent.click(
       dialog().getByRole("button", { name: "Save limits" })
@@ -621,9 +602,8 @@ describe("ItineraryEditor: the page is read again", () => {
   it("forgets the unsaved time of a stop that is gone", async () => {
     const view = render(<ItineraryEditor {...base} />);
     await chooseDay(2);
-    const field = screen.getByLabelText("Visit time of Place D");
 
-    await userEvent.type(field, "1030");
+    await chooseOption("Visit time of Place D hour", "10");
     expect(screen.getByText(/1 visit time is not saved yet/)).toBeTruthy();
 
     view.rerender(
@@ -634,6 +614,45 @@ describe("ItineraryEditor: the page is read again", () => {
     );
 
     expect(screen.queryByText(/not saved yet/)).toBeNull();
+  });
+
+  it("does not save a time while the focus is still in its field, between the hour and the minute", async () => {
+    render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
+
+    await chooseOption("Visit time of Place D hour", "10");
+    await userEvent.click(
+      screen.getByRole("combobox", { name: "Visit time of Place D minute" })
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("saves a time when the focus goes into the list of another select, and not when it goes into its own", async () => {
+    fetchMock.mockImplementation(async () => json({ stops }));
+    render(<ItineraryEditor {...base} />);
+    await chooseDay(2);
+    await chooseOption("Visit time of Place D hour", "10");
+    const hour = screen.getByRole("combobox", {
+      name: "Visit time of Place D hour",
+    });
+
+    // The list of its own select: open it, the trigger then names it with aria-controls
+    await userEvent.click(hour);
+    const own = await screen.findByRole("listbox");
+    fireEvent.blur(hour, { relatedTarget: own });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+
+    // The list of another select
+    const other = document.createElement("div");
+    other.setAttribute("role", "listbox");
+    other.id = "another-list";
+    document.body.append(other);
+    fireEvent.blur(hour, { relatedTarget: other });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    other.remove();
   });
 });
 
@@ -655,26 +674,25 @@ describe("ItineraryEditor: removing a stop and saving a time", () => {
     expect(screen.queryByText("Place D")).toBeNull();
   });
 
-  it("keeps the time field focused, read-only and not disabled, while the time is saved", async () => {
+  it("keeps the time field closed to changes while the time is saved", async () => {
     let finish: (response: Response) => void = () => {};
     fetchMock.mockImplementation(
       () => new Promise<Response>((resolve) => (finish = resolve))
     );
     render(<ItineraryEditor {...base} />);
     await chooseDay(2);
-    const field = screen.getByLabelText(
-      "Visit time of Place D"
-    ) as HTMLInputElement;
 
-    await userEvent.type(field, "1030{Enter}");
+    await chooseOption("Visit time of Place D hour", "10");
+    await leaveTimeField();
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(field.readOnly).toBe(true);
-    expect(field.disabled).toBe(false);
-    expect(document.activeElement).toBe(field);
+    const hour = screen.getByRole("combobox", {
+      name: "Visit time of Place D hour",
+    });
+    expect(hour.hasAttribute("disabled")).toBe(true);
 
     finish(json({ stops }));
-    await waitFor(() => expect(field.readOnly).toBe(false));
+    await waitFor(() => expect(hour.hasAttribute("disabled")).toBe(false));
   });
 });
 
@@ -1054,10 +1072,7 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
   it("does not use the visit time typed in the search above the map", async () => {
     render(<ItineraryEditor {...props} />);
     await openSearch();
-    await userEvent.type(
-      screen.getByLabelText("Visit time (optional)"),
-      "10:00"
-    );
+    await chooseTime("Visit time (optional)", "10:00");
     await openNearby("Place A");
 
     await userEvent.click(
@@ -1333,10 +1348,8 @@ describe("the question before a removal closes (#186, review)", () => {
       screen.getByRole("button", { name: "Remove Place A" })
     );
 
-    await userEvent.type(
-      screen.getByLabelText("Visit time of Place B"),
-      "1030{Enter}"
-    );
+    await chooseOption("Visit time of Place B hour", "10");
+    await leaveTimeField();
 
     await waitFor(() =>
       expect(
@@ -1431,14 +1444,10 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         );
       }
       if (start !== null) {
-        fireEvent.change(dialog.getByLabelText("Day start"), {
-          target: { value: start },
-        });
+        await chooseTime("Day start", start);
       }
       if (end !== null) {
-        fireEvent.change(dialog.getByLabelText("Day end"), {
-          target: { value: end },
-        });
+        await chooseTime("Day end", end);
       }
       await userEvent.click(
         dialog.getByRole("button", { name: "Save limits" })
@@ -1629,12 +1638,8 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
     expect(screen.getByText(openingWarning)).toBeTruthy();
     expect(screen.getByText(personalWarning)).toBeTruthy();
 
-    const field = screen.getByLabelText(
-      "Visit time of Place A"
-    ) as HTMLInputElement;
-
-    await userEvent.clear(field);
-    await userEvent.type(field, "10:00{Enter}");
+    await chooseTime("Visit time of Place A", "10:00");
+    await leaveTimeField();
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalled();
@@ -1645,9 +1650,7 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
       expect(screen.queryByText(personalWarning)).toBeNull();
     });
 
-    expect(
-      (screen.getByLabelText("Visit time of Place A") as HTMLInputElement).value
-    ).toBe("10:00");
+    expect(shownTime("Visit time of Place A")).toBe("10:00");
   });
 });
 
@@ -1789,6 +1792,13 @@ describe("ItineraryEditor: Generate itinerary (#76)", () => {
   });
 });
 
+/** What a select of the time picker of a stop shows: "--" for an empty hour, nothing for an empty minute. */
+function timeText(place: string, part: "hour" | "minute") {
+  return screen.getByRole("combobox", {
+    name: `Visit time of ${place} ${part}`,
+  }).textContent;
+}
+
 describe("ItineraryEditor: removing the time of a stop", () => {
   const removeTime = (name: string) =>
     screen.getByRole("button", { name: `Remove the time of ${name}` });
@@ -1820,12 +1830,8 @@ describe("ItineraryEditor: removing the time of a stop", () => {
 
     await userEvent.click(removeTime("Place B"));
 
-    await waitFor(() =>
-      expect(
-        (screen.getByLabelText("Visit time of Place B") as HTMLInputElement)
-          .value
-      ).toBe("")
-    );
+    await waitFor(() => expect(timeText("Place B", "hour")).toBe("--"));
+    expect(timeText("Place B", "minute")).toBe("");
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe("/api/trips/t1/stops/B");
     expect(init.method).toBe("PATCH");
@@ -1843,20 +1849,18 @@ describe("ItineraryEditor: removing the time of a stop", () => {
     await userEvent.click(removeTime("Place B"));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(
-      (screen.getByLabelText("Visit time of Place B") as HTMLInputElement).value
-    ).toBe("09:00");
+    expect(timeText("Place B", "hour")).toBe("09");
+    expect(timeText("Place B", "minute")).toBe("00");
   });
 
   it("drops a time that was typed and not saved, without a request", async () => {
     render(<ItineraryEditor {...base} />);
-    const field = screen.getByLabelText("Visit time of Place A");
 
-    fireEvent.change(field, { target: { value: "13:30" } });
-    expect((field as HTMLInputElement).value).toBe("13:30");
+    await chooseOption("Visit time of Place A hour", "13");
+    expect(timeText("Place A", "hour")).toBe("13");
     await userEvent.click(removeTime("Place A"));
 
-    expect((field as HTMLInputElement).value).toBe("");
+    expect(timeText("Place A", "hour")).toBe("--");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -1880,7 +1884,9 @@ describe("ItineraryEditor: search and map in one view, and Open in map", () => {
     expect(
       search.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    expect(screen.getByLabelText("Visit time (optional)")).toBeTruthy();
+    expect(
+      screen.getByRole("combobox", { name: "Visit time (optional) hour" })
+    ).toBeTruthy();
   });
 
   it("opens the map on a saved place and opens its pin", async () => {
