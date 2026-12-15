@@ -13,6 +13,7 @@ const input: GenerationInput = {
   types: ["RESTAURANT", "MUSEUM"],
 };
 
+// @covers US-E8-01 AC12
 describe("saveGenerationSettings", () => {
   it("saves the budget level, the hour limits and the mode GENERATED on the itinerary of the trip", async () => {
     const update = vi.fn().mockResolvedValue({});

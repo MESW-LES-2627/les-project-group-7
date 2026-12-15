@@ -30,6 +30,7 @@ function errorsOf(body: unknown) {
   return result.errors;
 }
 
+// @covers US-E8-01 AC10 AC11
 describe("the defaults of the Generate panel", () => {
   it("are 09:00 to 22:00 and pass the validation themselves", () => {
     expect(DEFAULT_DAY_START).toBe("09:00");

@@ -1,0 +1,51 @@
+@startuml pattern-adapter-osm
+title Adapter: OpenStreetMap vocabulary is translated before it enters the domain
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam class {
+  BackgroundColor #FFF8E1
+  BorderColor #666666
+}
+hide empty members
+
+package "Clients" {
+  class "import-osm, backfill scripts" as C1 <<client>>
+  class "GET /api/osm, /api/osm/search" as C2 <<client>>
+  class "POST /api/reviews, POST /api/trips/[id]/stops" as C3 <<client>>
+}
+
+class "src/domain/osm/osm.ts" as Adapter <<Adapter>> {
+  +mapOsmCategory(tags): PlaceCategory
+  +mapOsmPriceLevel(tags): PriceLevel | null
+  +osmChargeFromTags(tags): string | null
+  +openingHoursFromTags(tags): string | null
+  +parseNominatimResult(raw): OsmSearchResult | null
+  +placeFromNominatim(raw): ImportedPlace | null
+}
+
+class "discovered-place.ts" as Adapter2 <<Adapter>> {
+  +parseDiscoveredPlace(placeId, raw, cityRule)
+}
+
+package "Adaptee (the data of OpenStreetMap)" {
+  class "OsmTags" as Tags <<external format>> {
+    tourism, amenity, historic, leisure,\nfee, charge, opening_hours, addr:*
+  }
+  class "NominatimRawItem" as Nom <<external format>> {
+    display_name, lat, lon, address, extratags
+  }
+}
+
+package "Target (what the domain speaks)" {
+  class "PlaceCategory, PriceLevel,\nPlace, OsmSearchResult,\nDiscoveredPlace" as Target <<domain types>>
+}
+
+C1 ..> Adapter
+C2 ..> Adapter
+C3 ..> Adapter2
+Adapter2 ..> Adapter
+Adapter ..> Tags : reads
+Adapter ..> Nom : reads
+Adapter ..> Target : returns
+@enduml

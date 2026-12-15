@@ -24,7 +24,7 @@ The acceptance criteria of each story are in [user-stories.md](../../user-storie
 
 ## Started, not done
 
-None: every story of the iteration has all its issues merged.
+None, because every story of the iteration has all its issues merged.
 
 ## Moved to Iteration 2
 

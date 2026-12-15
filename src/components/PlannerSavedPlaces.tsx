@@ -5,7 +5,7 @@
  * chosen in the planner. Only the places of the city of the trip can be added.
  */
 
-import { Plus, Star } from "lucide-react";
+import { MapPin, Plus, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSavedPlaces } from "@/components/SavedPlacesProvider";
 import { getCategoryConfig } from "@/domain/catalog/categories";
@@ -23,6 +23,8 @@ interface PlannerSavedPlacesProps {
   dayLabel: string;
   disabled: boolean;
   onAdd: (placeId: string) => void;
+  /** Opens the map on the place and opens its pin. */
+  onShowOnMap: (placeId: string) => void;
 }
 
 export default function PlannerSavedPlaces({
@@ -32,6 +34,7 @@ export default function PlannerSavedPlaces({
   dayLabel,
   disabled,
   onAdd,
+  onShowOnMap,
 }: PlannerSavedPlacesProps) {
   const savedPlaces = useSavedPlaces();
 
@@ -98,6 +101,16 @@ export default function PlannerSavedPlaces({
                         {getCategoryConfig(place.category).label}
                       </p>
                     </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => onShowOnMap(place.id)}
+                      aria-label={`Open ${place.name} in the map`}
+                      title="Open in the map"
+                    >
+                      <MapPin />
+                      Open in map
+                    </Button>
                     {plannedIds.has(place.id) ? (
                       <span className="text-xs text-slate-500">Planned</span>
                     ) : (

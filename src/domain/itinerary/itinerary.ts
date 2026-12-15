@@ -7,9 +7,13 @@
  * Domain Policies:
  * - Day window: the first stop starts at `dayStartMinute`; a stop is placed only if its visit ends by
  *   `dayEndMinute` (the walk to it comes before the visit).
- * - A day has three phases. Morning: sights that end by `MORNING_END`. Lunch: one restaurant starting
- *   between `LUNCH_START` and `LUNCH_END`, or no lunch if none fits. Afternoon: sights and wishlist
- *   restaurants, then the other restaurants when nothing else fits.
+ * - A day has five phases. Morning: sights that end by `MORNING_END`. Lunch: one restaurant starting
+ *   between `LUNCH_START` and `LUNCH_END`, or no lunch if none fits. Afternoon: sights, up to the dinner.
+ *   Dinner: one restaurant starting between `DINNER_START` and `DINNER_END` and ending by the end of the
+ *   day. Evening: bars and what is left of the sights. A restaurant is only a lunch or a dinner, one of
+ *   each at most per day, and never a stop between sights (AC13). A bar starts no earlier than
+ *   `BAR_START` (AC14). A wishlist restaurant or bar that fits none of its times is left out, like a
+ *   wishlist visit that is too long (accepted limit of AC3).
  * - A wishlist visit too long for the morning keeps the morning to `LUNCH_START`, so the afternoon can
  *   hold it. One longer than both the morning and the afternoon fits no day and goes to
  *   `excludedPlaces` (accepted limit of AC3, team decision, PR #211).
@@ -46,16 +50,23 @@ import { calculateTripAverage, type TripAverageResult } from "./trip-average";
 export const LUNCH_START = 12 * 60;
 export const LUNCH_END = 14 * 60 + 30;
 
+/** Dinner window, 19:00 to 21:00: a dinner starts no earlier than the first and no later than the second. */
+export const DINNER_START = 19 * 60;
+export const DINNER_END = 21 * 60;
+
+/** A bar starts no earlier than 17:00 (AC14). */
+export const BAR_START = 17 * 60;
+
 /** Before lunch, a stop must end by 14:00. The half hour to `LUNCH_END` leaves time to walk to lunch. */
 export const MORNING_END = 14 * 60;
 
 /** Minutes of a visit per category, when the place has no `visitDurationMinutes` of its own. */
 export const VISIT_MINUTES: Record<PlaceCategory, number> = {
-  RESTAURANT: 60,
+  RESTAURANT: 90,
   MUSEUM: 90,
-  MONUMENT: 45,
+  MONUMENT: 60,
   PARK: 60,
-  CAFE: 30,
+  CAFE: 45,
   BAR: 60,
   OTHER: 45,
 };
@@ -108,6 +119,7 @@ export interface ScheduledStop {
   visitDurationMinutes: number;
   walkingMinutesFromPrevious: number;
   isLunch: boolean;
+  isDinner: boolean;
 }
 
 /**
@@ -162,6 +174,7 @@ function isBetter(o: Option, than: Option): boolean {
 }
 
 const isRestaurant = (p: PlaceCandidate) => p.category === "RESTAURANT";
+const isBar = (p: PlaceCandidate) => p.category === "BAR";
 
 const distanceKm = (a: PlaceCandidate, b: PlaceCandidate) =>
   haversineDistanceKm(a.latitude, a.longitude, b.latitude, b.longitude);
@@ -268,8 +281,12 @@ export function generateItinerary(
         const km = last ? distanceKm(last, place) : 0;
         const walk = estimateWalkingMinutes(km);
         const duration = visitMinutes(place);
-        // A lunch never starts before LUNCH_START: if the morning ends early, the person waits
-        let startMinute = Math.max(last ? clock + walk : clock, notBefore);
+        // A lunch never starts before LUNCH_START, nor a bar before BAR_START (AC14): the person waits
+        let startMinute = Math.max(
+          last ? clock + walk : clock,
+          notBefore,
+          isBar(place) ? BAR_START : 0
+        );
         const lastStart = Math.min(endBy - duration, latestStart);
         while (
           wait &&
@@ -324,7 +341,7 @@ export function generateItinerary(
       return before.length > 0 ? earliest(before) : target;
     };
 
-    const schedule = (o: Option, isLunch: boolean) => {
+    const schedule = (o: Option, meal: "lunch" | "dinner" | null) => {
       day.stops.push({
         place: o.place,
         position: day.stops.length + 1,
@@ -332,7 +349,8 @@ export function generateItinerary(
         visitTime: hhmm(o.startMinute),
         visitDurationMinutes: o.duration,
         walkingMinutesFromPrevious: o.walk,
-        isLunch,
+        isLunch: meal === "lunch",
+        isDinner: meal === "dinner",
       });
       day.totalDurationMinutes += o.walk + o.duration;
       clock = o.startMinute + o.duration;
@@ -354,11 +372,9 @@ export function generateItinerary(
       dayEndMinute
     );
     let next: Option | undefined;
+    const sight = (p: PlaceCandidate) => !isRestaurant(p) && !isBar(p);
 
     // Every pick takes the places that can start now first, and waits for one to open only when none can
-    const sight = (p: PlaceCandidate) => !isRestaurant(p);
-    const afternoonPlace = (p: PlaceCandidate) =>
-      !isRestaurant(p) || p.isWishlist === true;
 
     // Morning: sights only, until lunch time
     while (
@@ -368,24 +384,41 @@ export function generateItinerary(
         // A wait in the morning ends by LUNCH_START, so it never takes the lunch away
         soonest(options(sight, morningEnd, 0, LUNCH_START, true)))
     )
-      schedule(next, false);
+      schedule(next, null);
 
     // Lunch: the best restaurant that can start inside the window. If none fits, the day has no lunch.
     const lunch = soonest(
       options(isRestaurant, dayEndMinute, LUNCH_START, LUNCH_END, true)
     );
-    if (lunch) schedule(lunch, true);
+    if (lunch) schedule(lunch, "lunch");
 
-    // Afternoon: sights and wishlist restaurants (AC3); the other restaurants only when nothing else fits.
-    // A wait comes after both, so the day keeps going while something is open.
+    // Afternoon: sights, up to the time of dinner when a dinner is possible (AC13). A wait comes after
+    // the places that can start now, so the day keeps going while something is open.
+    const dinnerPossible =
+      pool.some(isRestaurant) &&
+      DINNER_START + VISIT_MINUTES.RESTAURANT <= dayEndMinute;
+    const afternoonEnd = dinnerPossible ? DINNER_START : dayEndMinute;
     while (
       (next =
-        best(options(afternoonPlace, dayEndMinute)) ??
-        best(options(isRestaurant, dayEndMinute)) ??
-        soonest(options(afternoonPlace, dayEndMinute, 0, Infinity, true)) ??
-        soonest(options(isRestaurant, dayEndMinute, 0, Infinity, true)))
+        best(options(sight, afternoonEnd)) ??
+        soonest(options(sight, afternoonEnd, 0, Infinity, true)))
     )
-      schedule(next, false);
+      schedule(next, null);
+
+    // Dinner: the best restaurant that can start inside the window, and ends by the end of the day
+    const dinner = soonest(
+      options(isRestaurant, dayEndMinute, DINNER_START, DINNER_END, true)
+    );
+    if (dinner) schedule(dinner, "dinner");
+
+    // Evening: bars (from 17:00, AC14) and what is left of the sights, until the end of the day
+    const notRestaurant = (p: PlaceCandidate) => !isRestaurant(p);
+    while (
+      (next =
+        best(options(notRestaurant, dayEndMinute)) ??
+        soonest(options(notRestaurant, dayEndMinute, 0, Infinity, true)))
+    )
+      schedule(next, null);
   }
 
   const scheduled = days.flatMap((d) => d.stops.map((s) => s.place));
