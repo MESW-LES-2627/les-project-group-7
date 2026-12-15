@@ -13,15 +13,19 @@ import {
 } from "@/domain/osm/discovered-place";
 import { refreshPlaceStats, markPlaceVisited } from "@/lib/place-stats";
 import { findCatalogPlace, saveDiscoveredPlace } from "@/lib/discovered-places";
+import { auth } from "@/lib/auth";
 
 /**
- * GET /api/reviews?placeId={id}
- * Retrieves reviews history for a place, sorted with newest first.
+ * GET /api/reviews?placeId={id}&sort=most_helpful
+ *
+ * Retrieves reviews with helpful vote counts and the current user's vote status.
+ * By default, reviews are sorted by newest first.
  */
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const placeId = searchParams.get("placeId");
+    const sort = searchParams.get("sort");
 
     if (!placeId) {
       return NextResponse.json(
@@ -29,6 +33,19 @@ export async function GET(request: Request) {
         { status: 400 }
       );
     }
+
+    if (sort !== null && sort !== "newest" && sort !== "most_helpful") {
+      return NextResponse.json(
+        { error: "Invalid sort parameter" },
+        { status: 400 }
+      );
+    }
+
+    // Reading reviews is public. Authentication is optional.
+    const session = await auth.api.getSession({
+      headers: request.headers,
+    });
+    const userId = session?.user.id;
 
     const reviews = await prisma.review.findMany({
       where: { placeId },
@@ -39,11 +56,36 @@ export async function GET(request: Request) {
             username: true,
           },
         },
+        _count: {
+          select: {
+            helpfulVotes: true,
+          },
+        },
+        helpfulVotes: {
+          where: {
+            userId: userId ?? "__anonymous__",
+          },
+          select: {
+            id: true,
+          },
+        },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy:
+        sort === "most_helpful"
+          ? [
+              { helpfulVotes: { _count: "desc" } },
+              { createdAt: "desc" },
+            ]
+          : { createdAt: "desc" },
     });
 
-    return NextResponse.json(reviews);
+    return NextResponse.json(
+      reviews.map(({ _count, helpfulVotes, ...review }) => ({
+        ...review,
+        helpfulCount: _count.helpfulVotes,
+        hasVoted: helpfulVotes.length > 0,
+      }))
+    );
   } catch (error) {
     console.error("Failed to fetch reviews:", error);
 
