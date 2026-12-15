@@ -61,6 +61,7 @@ import type { UndoEntry } from "@/domain/itinerary/undo-stack";
 import type { OpenPinRequest } from "@/lib/open-pin";
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
+import { stopNumbers } from "@/domain/itinerary/timetable";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
 import GeneratePanel from "@/components/GeneratePanel";
 import UndoButton from "@/components/UndoButton";
@@ -498,6 +499,8 @@ export default function ItineraryEditor({
   const dateOf = (dayId: string) =>
     days.find((day) => day.id === dayId)?.date ?? "";
   const dayStops = (selectedDay && byDay.get(selectedDay.id)) ?? [];
+  // The pins of the selected day show the order of its stops, like the timetable
+  const numbers = stopNumbers(dayStops);
   const longDate = selectedDay
     ? formatDayLabel(selectedDay.dayNumber, selectedDay.date).split(" — ")[1]
     : "";
@@ -884,7 +887,10 @@ export default function ItineraryEditor({
                     {/* Beside the days (from 1024 px) the map reaches the bottom of the screen, never below 360 px (#187) */}
                     <MapWrapper
                       heightClassName="h-[440px] lg:h-[calc(100dvh-27rem)] lg:min-h-[360px]"
-                      places={pins}
+                      places={pins.map((pin) => ({
+                        ...pin,
+                        number: numbers.get(pin.id),
+                      }))}
                       center={center}
                       zoom={13}
                       selectedCenter={mapFocus?.center ?? null}

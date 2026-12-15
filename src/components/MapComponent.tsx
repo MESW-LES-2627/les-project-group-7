@@ -33,7 +33,8 @@ import MapClusterMarker from "./MapClusterMarker";
 import SavePlaceButtons from "./SavePlaceButtons";
 import PriceText from "@/components/PriceText";
 import { cn } from "@/lib/utils";
-import { getCategoryIcon } from "./map-pins";
+import { getCategoryIcon, getNumberedIcon } from "./map-pins";
+import MapResizeController from "./MapResizeController";
 import { opensNow, type OpenPinRequest } from "@/lib/open-pin";
 
 export interface MapPlace {
@@ -45,6 +46,8 @@ export interface MapPlace {
   latitude: number;
   longitude: number;
   isDiscovered?: boolean;
+  /** The order of the stop in the selected day: the pin shows it. */
+  number?: number;
 }
 
 // A button in the popup of every pin, for a page that plans with the map (the label says where the place goes).
@@ -226,7 +229,11 @@ const PlacePin = memo(function PlacePin({
       ref={markerRef}
       eventHandlers={events}
       position={[place.latitude, place.longitude]}
-      icon={getCategoryIcon(place.category)}
+      icon={
+        place.number
+          ? getNumberedIcon(place.category, place.number)
+          : getCategoryIcon(place.category)
+      }
       // The pin is a keyboard button: the title is its name for a screen reader
       title={place.name}
     >
@@ -429,6 +436,9 @@ export default function MapComponent({
           onBoundsChange={setCurrentBounds}
           onZoomChange={setCurrentZoom}
         />
+
+        {/* The pane can change size: Leaflet has to measure the box again */}
+        <MapResizeController />
 
         {/* Smooth Fly-To Controllers */}
         <MapFlyController targetCenter={selectedCenter} zoom={PLACE_ZOOM} />

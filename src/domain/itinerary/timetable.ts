@@ -93,6 +93,20 @@ export function layoutDay(stops: readonly EditorStop[]): {
 }
 
 /**
+ * The number of each stop of one day, from 1, by place id: the order of the timetable (timed
+ * stops by time, then the stops without a time by position). The pins of the map show it.
+ */
+export function stopNumbers(stops: readonly EditorStop[]): Map<string, number> {
+  const { blocks, withoutTime } = layoutDay(stops);
+  const byId = new Map(stops.map((stop) => [stop.id, stop.placeId]));
+  const placeIds = [
+    ...blocks.map((block) => byId.get(block.stopId) as string),
+    ...withoutTime.map((stop) => stop.placeId),
+  ];
+  return new Map(placeIds.map((placeId, index) => [placeId, index + 1]));
+}
+
+/**
  * The hours the grid shows: the hour limits, widened for a stop that starts before the start limit
  * or ends after the end limit. `endHour` is the line where the grid ends (at most 24).
  */

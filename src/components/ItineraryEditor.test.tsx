@@ -33,7 +33,7 @@ vi.mock("@/components/MapWrapper", () => ({
     selectedCenter,
     openPin,
   }: {
-    places: { id: string }[];
+    places: { id: string; number?: number }[];
     addAction?: { label: string; onAdd: (id: string) => void };
     selectedCenter?: [number, number] | null;
     openPin?: { placeId: string } | null;
@@ -42,6 +42,9 @@ vi.mock("@/components/MapWrapper", () => ({
       data-testid="map"
       data-center={selectedCenter ? selectedCenter.join(",") : ""}
       data-open-pin={openPin?.placeId ?? ""}
+      data-numbers={places
+        .map((place) => `${place.id}=${place.number ?? ""}`)
+        .join(",")}
     >
       {places.length} pins
       {places.map((place) => (
@@ -2337,4 +2340,19 @@ describe("ItineraryEditor: the layout buttons", () => {
     await waitFor(() => expect(hidden(plan())).toBe(true));
     expect(hidden(side())).toBe(false);
   });
+});
+
+it("numbers the pins of the selected day only, in the order of the timetable", async () => {
+  render(<ItineraryEditor {...base} />);
+  await openSearch();
+
+  // Day 1: B at 09:00, C at 11:00, then A without a time; D is on Day 2; the Louvre is no stop
+  expect(screen.getByTestId("map").dataset.numbers).toBe(
+    "louvre=,p-A=3,p-B=1,p-C=2,p-D="
+  );
+
+  await chooseDay(2);
+  expect(screen.getByTestId("map").dataset.numbers).toBe(
+    "louvre=,p-A=,p-B=,p-C=,p-D=1"
+  );
 });

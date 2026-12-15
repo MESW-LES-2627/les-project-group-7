@@ -7,6 +7,7 @@ import {
   layoutDay,
   minutesToTime,
   snapMinutes,
+  stopNumbers,
   timeAfterDrag,
   timeToMinutes,
 } from "./timetable";
@@ -288,5 +289,39 @@ describe("dropTarget: what a drop does", () => {
 
   it("gives nothing when the block is over no day", () => {
     expect(drop({ dayId: "d1", visitTime: "10:00" }, null, 190)).toBeNull();
+  });
+});
+
+describe("stopNumbers: the order of the stops of a day, as on the timetable", () => {
+  it("numbers timed stops by time, then the stops without a time by position, from 1", () => {
+    const numbers = stopNumbers([
+      stop("late", "15:00", 60, 1),
+      stop("none2", null, null, 5),
+      stop("early", "09:00", 60, 4),
+      stop("none1", null, null, 2),
+    ]);
+
+    expect([...numbers]).toEqual([
+      ["p-early", 1],
+      ["p-late", 2],
+      ["p-none1", 3],
+      ["p-none2", 4],
+    ]);
+  });
+
+  it("breaks a tie of times by position", () => {
+    const numbers = stopNumbers([
+      stop("second", "10:00", 60, 7),
+      stop("first", "10:00", 60, 3),
+    ]);
+
+    expect([...numbers]).toEqual([
+      ["p-first", 1],
+      ["p-second", 2],
+    ]);
+  });
+
+  it("gives nothing for a day without stops", () => {
+    expect(stopNumbers([]).size).toBe(0);
   });
 });
