@@ -17,6 +17,7 @@ import { PlaceCategory } from "@prisma/client";
 import "@/test-support/dom";
 import { chooseOption } from "@/test-support/select";
 import { chooseTime, leaveTimeField, shownTime } from "@/test-support/time";
+import { openStop } from "@/test-support/timetable";
 import ItineraryEditor from "./ItineraryEditor";
 import type {
   EditorDay,
@@ -155,6 +156,7 @@ const move = (label: string, name: string) =>
 
 // Removing is immediate: the trash button (the Undo of Task 6 takes it back).
 async function removeStop(name: string) {
+  await openStop(name);
   await userEvent.click(screen.getByRole("button", { name: `Remove ${name}` }));
 }
 
@@ -167,16 +169,19 @@ it("shows approximate walking times only between consecutive stops of the select
     <ItineraryEditor {...base} initialStops={[...walkingStops].reverse()} />
   );
 
-  const [first, second, third] = screen.getAllByRole("listitem");
-  expect(within(first).queryByText(/min walk/)).toBeNull();
-  expect(within(second).getByText("≈ 17 min walk")).toBeTruthy();
-  expect(within(third).getByText("≈ 35 min walk")).toBeTruthy();
+  await openStop("Place A");
+  expect(screen.queryByText(/min walk/)).toBeNull();
+  await openStop("Place B");
+  expect(screen.getByText("≈ 17 min walk")).toBeTruthy();
+  await openStop("Place C");
+  expect(screen.getByText("≈ 35 min walk")).toBeTruthy();
 
-  await chooseDay(2);
+  // Place D is the only stop of Day 2, so no walk comes before it
+  await openStop("Place D");
   expect(screen.queryByText(/min walk/)).toBeNull();
 });
 
-it("says less than a minute, not 0 min, between stops at almost the same spot", () => {
+it("says less than a minute, not 0 min, between stops at almost the same spot", async () => {
   render(
     <ItineraryEditor
       {...base}
@@ -184,9 +189,9 @@ it("says less than a minute, not 0 min, between stops at almost the same spot", 
     />
   );
 
-  const [, second] = screen.getAllByRole("listitem");
-  expect(within(second).getByText("< 1 min walk")).toBeTruthy();
-  expect(within(second).getByText("Less than 1 min walk")).toBeTruthy();
+  await openStop("Place B");
+  expect(screen.getByText("< 1 min walk")).toBeTruthy();
+  expect(screen.getByText("Less than 1 min walk")).toBeTruthy();
   expect(screen.queryByText(/≈ 0 min/)).toBeNull();
 });
 
@@ -206,17 +211,18 @@ it("recalculates walking times after a reorder saves", async () => {
     );
   render(<ItineraryEditor {...base} initialStops={walkingStops} />);
 
+  await openStop("Place B");
   const moveUp = move("Move up", "Place B");
   await userEvent.click(moveUp);
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.getByText("≈ 35 min walk")).toBeTruthy();
+  expect(screen.getByText("≈ 17 min walk")).toBeTruthy();
 
+  // B is the first stop now: no walk before it, and C is 52 minutes from A
   await userEvent.click(moveUp);
+  await waitFor(() => expect(screen.queryByText(/min walk/)).toBeNull());
+  await openStop("Place C");
   expect(await screen.findByText("≈ 52 min walk")).toBeTruthy();
   expect(screen.queryByText("≈ 35 min walk")).toBeNull();
-  expect(
-    within(screen.getAllByRole("listitem")[0]).queryByText(/min walk/)
-  ).toBeNull();
 });
 
 // @covers US-E6-02 AC1 AC2 AC3 AC6
@@ -388,16 +394,15 @@ describe("ItineraryEditor: the strip of days", () => {
     expect(tab("Day 3, 0 places")).toBeTruthy();
   });
 
-  it("shows the stops of the chosen day only", async () => {
+  it("shows the stops of every day, each in the column of its day", () => {
     render(<ItineraryEditor {...base} />);
 
-    expect(screen.getByText("Place A")).toBeTruthy();
-    expect(screen.queryByText("Place D")).toBeNull();
-
-    await chooseDay(2);
-
-    expect(screen.getByText("Place D")).toBeTruthy();
-    expect(screen.queryByText("Place A")).toBeNull();
+    const day = (n: number) =>
+      within(screen.getByRole("group", { name: `Day ${n}` }));
+    expect(day(1).getByText("Place A")).toBeTruthy();
+    expect(day(1).queryByText("Place D")).toBeNull();
+    expect(day(2).getByText("Place D")).toBeTruthy();
+    expect(day(2).queryByText("Place A")).toBeNull();
   });
 
   it("moves between the days with the arrow keys, and the tab of the chosen day is the one in the tab order", async () => {
@@ -441,8 +446,9 @@ describe("ItineraryEditor: the strip of days", () => {
 });
 
 describe("ItineraryEditor: the move buttons keep the focus and say why they do not work", () => {
-  it("are aria-disabled, never disabled, when the move is not possible", () => {
+  it("are aria-disabled, never disabled, when the move is not possible", async () => {
     render(<ItineraryEditor {...base} />);
+    await openStop("Place A");
 
     const up = move("Move up", "Place A"); // A is the first stop of its day
 
@@ -452,6 +458,7 @@ describe("ItineraryEditor: the move buttons keep the focus and say why they do n
 
   it("can be focused when the move is not possible, and a click does nothing", async () => {
     render(<ItineraryEditor {...base} />);
+    await openStop("Place A");
     const up = move("Move up", "Place A");
 
     up.focus();
@@ -461,8 +468,9 @@ describe("ItineraryEditor: the move buttons keep the focus and say why they do n
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("describe the reason of a refused move by the order of the times", () => {
+  it("describe the reason of a refused move by the order of the times", async () => {
     render(<ItineraryEditor {...base} />);
+    await openStop("Place C");
 
     // C (11:00) cannot go above B (09:00): the stops with a time keep the order of their times
     const up = move("Move up", "Place C");
@@ -475,12 +483,14 @@ describe("ItineraryEditor: the move buttons keep the focus and say why they do n
     );
   });
 
-  it("have no reason when the move is possible or only at the end of the day", () => {
+  it("have no reason when the move is possible or only at the end of the day", async () => {
     render(<ItineraryEditor {...base} />);
 
+    await openStop("Place B");
     expect(move("Move up", "Place B").getAttribute("aria-disabled")).toBe(
       "false"
     );
+    await openStop("Place A");
     expect(
       move("Move up", "Place A").getAttribute("aria-describedby")
     ).toBeNull();
@@ -498,6 +508,7 @@ describe("ItineraryEditor: the move buttons keep the focus and say why they do n
       })
     );
     render(<ItineraryEditor {...base} />);
+    await openStop("Place B");
     const up = move("Move up", "Place B");
 
     up.focus();
@@ -603,6 +614,7 @@ describe("ItineraryEditor: the page is read again", () => {
   it("forgets the unsaved time of a stop that is gone", async () => {
     const view = render(<ItineraryEditor {...base} />);
     await chooseDay(2);
+    await openStop("Place D");
 
     await chooseOption("Visit time of Place D hour", "10");
     expect(screen.getByText(/1 visit time is not saved yet/)).toBeTruthy();
@@ -620,6 +632,7 @@ describe("ItineraryEditor: the page is read again", () => {
   it("does not save a time while the focus is still in its field, between the hour and the minute", async () => {
     render(<ItineraryEditor {...base} />);
     await chooseDay(2);
+    await openStop("Place D");
 
     await chooseOption("Visit time of Place D hour", "10");
     await userEvent.click(
@@ -633,6 +646,7 @@ describe("ItineraryEditor: the page is read again", () => {
     fetchMock.mockImplementation(async () => json({ stops }));
     render(<ItineraryEditor {...base} />);
     await chooseDay(2);
+    await openStop("Place D");
     await chooseOption("Visit time of Place D hour", "10");
     const hour = screen.getByRole("combobox", {
       name: "Visit time of Place D hour",
@@ -682,18 +696,30 @@ describe("ItineraryEditor: removing a stop and saving a time", () => {
     );
     render(<ItineraryEditor {...base} />);
     await chooseDay(2);
+    await openStop("Place D");
 
     await chooseOption("Visit time of Place D hour", "10");
     await leaveTimeField();
+    await openStop("Place D");
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const hour = screen.getByRole("combobox", {
-      name: "Visit time of Place D hour",
-    });
-    expect(hour.hasAttribute("disabled")).toBe(true);
+    expect(
+      screen
+        .getByRole("combobox", { name: "Visit time of Place D hour" })
+        .hasAttribute("disabled")
+    ).toBe(true);
 
     finish(json({ stops }));
-    await waitFor(() => expect(hour.hasAttribute("disabled")).toBe(false));
+    // The stop has a time now: its block moved out of Without a time, and a block that moves closes its popover
+    await waitFor(() => expect(screen.queryByText("Saving…")).toBeNull());
+    await openStop("Place D");
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("combobox", { name: "Visit time of Place D hour" })
+          .hasAttribute("disabled")
+      ).toBe(false)
+    );
   });
 });
 
@@ -727,16 +753,18 @@ describe("the map", () => {
 describe("a stop of a catalog place", () => {
   const withLouvre = [{ ...stop("L", "d1", 9), placeId: "louvre" }];
 
-  it("shows its rating and reviews, and a link to its page", () => {
+  it("shows its rating and reviews, and a link to its page", async () => {
     render(<ItineraryEditor {...base} initialStops={withLouvre} />);
+    await openStop("Place L");
 
     expect(screen.getByText(/3 reviews/)).toBeTruthy();
     const link = screen.getByRole("link", { name: /Details and reviews of/ });
     expect(link.getAttribute("href")).toBe("/places/louvre");
   });
 
-  it("has no link for a place that is not in the catalog", () => {
+  it("has no link for a place that is not in the catalog", async () => {
     render(<ItineraryEditor {...base} />);
+    await openStop("Place A");
 
     expect(screen.queryByRole("link", { name: /Details/ })).toBeNull();
   });
@@ -778,7 +806,7 @@ describe("the saved places panel", () => {
 });
 
 describe("ItineraryEditor: trip price summary", () => {
-  it("shows the average price, unknown prices and over-budget warning", () => {
+  it("shows the average price, unknown prices and over-budget warning", async () => {
     const pricedStops = stops.map((item, index) => ({
       ...item,
       place: {
@@ -804,7 +832,9 @@ describe("ItineraryEditor: trip price summary", () => {
       )
     ).toBeTruthy();
 
+    await openStop("Place A");
     expect(screen.getByText("Price: €€")).toBeTruthy();
+    await openStop("Place B");
     expect(screen.getByText("Price: €€€")).toBeTruthy();
   });
 
@@ -837,7 +867,7 @@ describe("ItineraryEditor: trip price summary", () => {
     ).toBeNull();
   });
 
-  it("shows an unknown average when no stops have known prices", () => {
+  it("shows an unknown average when no stops have known prices", async () => {
     render(<ItineraryEditor {...base} budgetLevel="€" />);
 
     expect(screen.getByText("Unknown")).toBeTruthy();
@@ -852,7 +882,10 @@ describe("ItineraryEditor: trip price summary", () => {
       screen.queryByText("Warning: the average trip price exceeds your budget.")
     ).toBeNull();
 
-    expect(screen.getAllByText("Price unknown")).toHaveLength(3);
+    for (const name of ["Place A", "Place B", "Place C"]) {
+      await openStop(name);
+      expect(screen.getAllByText("Price unknown")).toHaveLength(1);
+    }
     expect(screen.queryByText(/Price: Price unknown/)).toBeNull();
   });
 
@@ -1013,17 +1046,22 @@ describe("the nearby places of a stop (US-E5-01, #64)", () => {
   ];
   const props = { ...base, cityPlaces: [...cityPlaces, ...nearby] };
 
-  const openNearby = (name: string) =>
-    userEvent.click(
+  const openNearby = async (name: string) => {
+    await openStop(name);
+    await userEvent.click(
       screen.getByRole("button", { name: `Nearby places for ${name}` })
     );
+  };
 
-  it("has a Nearby button on each stop, and no Nearby tab before it is used", () => {
+  it("has a Nearby button on each stop, and no Nearby tab before it is used", async () => {
     render(<ItineraryEditor {...props} />);
 
-    expect(
-      screen.getAllByRole("button", { name: /^Nearby places for / })
-    ).toHaveLength(3);
+    for (const name of ["Place A", "Place B", "Place C"]) {
+      await openStop(name);
+      expect(
+        screen.getAllByRole("button", { name: /^Nearby places for / })
+      ).toHaveLength(1);
+    }
     expect(screen.queryByRole("tab", { name: "Nearby" })).toBeNull();
   });
 
@@ -1255,6 +1293,7 @@ describe("the button that leaves the editor", () => {
       () => new Promise<Response>((resolve) => (finish = resolve))
     );
     render(<ItineraryEditor {...base} />);
+    await openStop("Place A");
     await userEvent.click(move("Move down", "Place A"));
 
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
@@ -1270,6 +1309,7 @@ describe("the button that leaves the editor", () => {
       () => new Promise<Response>((resolve) => (finish = resolve))
     );
     render(<ItineraryEditor {...base} />);
+    await openStop("Place A");
     await userEvent.click(move("Move down", "Place A"));
 
     // Done is pressed while the save is still in flight, then the save fails.
@@ -1390,49 +1430,54 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
     };
   }
 
-  it("warns when a visit is outside the place's opening hours", () => {
+  it("warns when a visit is outside the place's opening hours", async () => {
     render(
       <ItineraryEditor {...base} initialStops={[scheduledStop("20:00")]} />
     );
+    await openStop("Place A");
 
     expect(screen.getByText(openingWarning)).toBeTruthy();
   });
 
-  it("does not warn when a visit is within opening hours", () => {
+  it("does not warn when a visit is within opening hours", async () => {
     render(
       <ItineraryEditor {...base} initialStops={[scheduledStop("10:00")]} />
     );
+    await openStop("Place A");
 
     expect(screen.queryByText(openingWarning)).toBeNull();
     expect(screen.queryByText("Opening hours unknown.")).toBeNull();
   });
 
-  it("shows unknown opening hours without claiming the place is closed", () => {
+  it("shows unknown opening hours without claiming the place is closed", async () => {
     render(
       <ItineraryEditor
         {...base}
         initialStops={[scheduledStop("20:00", null)]}
       />
     );
+    await openStop("Place A");
 
     expect(screen.getByText("Opening hours unknown.")).toBeTruthy();
     expect(screen.queryByText(openingWarning)).toBeNull();
   });
 
-  it("shows unknown opening hours when the hours cannot be interpreted", () => {
+  it("shows unknown opening hours when the hours cannot be interpreted", async () => {
     render(
       <ItineraryEditor
         {...base}
         initialStops={[scheduledStop("20:00", "not available")]}
       />
     );
+    await openStop("Place A");
 
     expect(screen.getByText("Opening hours unknown.")).toBeTruthy();
     expect(screen.queryByText(openingWarning)).toBeNull();
   });
 
-  it("does not show opening hours warnings without a visit time", () => {
+  it("does not show opening hours warnings without a visit time", async () => {
     render(<ItineraryEditor {...base} initialStops={[scheduledStop(null)]} />);
+    await openStop("Place A");
 
     expect(screen.queryByText(openingWarning)).toBeNull();
     expect(screen.queryByText("Opening hours unknown.")).toBeNull();
@@ -1477,6 +1522,8 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
       expect(screen.queryByText(personalWarning)).toBeNull();
 
       await saveLimits("09:00", "20:00");
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await openStop("Place A");
 
       expect(await screen.findByText(personalWarning)).toBeTruthy();
     });
@@ -1493,9 +1540,12 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
           initialStops={[scheduledStop("21:30", "09:00-23:30")]}
         />
       );
+      await openStop("Place A");
       expect(screen.getByText(personalWarning)).toBeTruthy();
 
       await saveLimits(null, null, true);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await openStop("Place A");
 
       await waitFor(() =>
         expect(screen.queryByText(personalWarning)).toBeNull()
@@ -1503,7 +1553,7 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
     });
   });
 
-  it("warns when a visit is outside the preferred daily hours", () => {
+  it("warns when a visit is outside the preferred daily hours", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -1512,11 +1562,12 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         dayEnd="20:00"
       />
     );
+    await openStop("Place A");
 
     expect(screen.getByText(personalWarning)).toBeTruthy();
   });
 
-  it("does not warn when a visit is within preferred daily hours", () => {
+  it("does not warn when a visit is within preferred daily hours", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -1525,12 +1576,13 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         dayEnd="20:00"
       />
     );
+    await openStop("Place A");
 
     expect(screen.queryByText(personalWarning)).toBeNull();
     expect(screen.queryByText(openingWarning)).toBeNull();
   });
 
-  it("does not warn when the visit is exactly at a personal time boundary", () => {
+  it("does not warn when the visit is exactly at a personal time boundary", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -1541,17 +1593,21 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
             id: "B",
             placeId: "p-B",
             position: 2,
+            place: { ...scheduledStop("20:00").place, name: "Place B" },
           },
         ]}
         dayStart="09:00"
         dayEnd="20:00"
       />
     );
+    await openStop("Place A");
 
+    expect(screen.queryByText(personalWarning)).toBeNull();
+    await openStop("Place B");
     expect(screen.queryByText(personalWarning)).toBeNull();
   });
 
-  it("does not apply personal hour restrictions when no limits are set", () => {
+  it("does not apply personal hour restrictions when no limits are set", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -1560,11 +1616,12 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         dayEnd={null}
       />
     );
+    await openStop("Place A");
 
     expect(screen.queryByText(personalWarning)).toBeNull();
   });
 
-  it("checks only the start time when there is no end limit", () => {
+  it("checks only the start time when there is no end limit", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -1573,11 +1630,12 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         dayEnd={null}
       />
     );
+    await openStop("Place A");
 
     expect(screen.getByText(personalWarning)).toBeTruthy();
   });
 
-  it("does not warn after the start time when there is no end limit", () => {
+  it("does not warn after the start time when there is no end limit", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -1586,11 +1644,12 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         dayEnd={null}
       />
     );
+    await openStop("Place A");
 
     expect(screen.queryByText(personalWarning)).toBeNull();
   });
 
-  it("checks only the end time when there is no start limit", () => {
+  it("checks only the end time when there is no start limit", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -1599,11 +1658,12 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         dayEnd="20:00"
       />
     );
+    await openStop("Place A");
 
     expect(screen.getByText(personalWarning)).toBeTruthy();
   });
 
-  it("does not warn before the end time when there is no start limit", () => {
+  it("does not warn before the end time when there is no start limit", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -1612,11 +1672,12 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         dayEnd="20:00"
       />
     );
+    await openStop("Place A");
 
     expect(screen.queryByText(personalWarning)).toBeNull();
   });
 
-  it("can show both warnings independently for the same visit", () => {
+  it("can show both warnings independently for the same visit", async () => {
     render(
       <ItineraryEditor
         {...base}
@@ -1625,6 +1686,7 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         dayEnd="20:00"
       />
     );
+    await openStop("Place A");
 
     expect(screen.getByText(openingWarning)).toBeTruthy();
     expect(screen.getByText(personalWarning)).toBeTruthy();
@@ -1644,6 +1706,7 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
         dayEnd="20:00"
       />
     );
+    await openStop("Place A");
 
     expect(screen.getByText(openingWarning)).toBeTruthy();
     expect(screen.getByText(personalWarning)).toBeTruthy();
@@ -1655,6 +1718,7 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
       expect(fetchMock).toHaveBeenCalled();
     });
 
+    await openStop("Place A");
     await waitFor(() => {
       expect(screen.queryByText(openingWarning)).toBeNull();
       expect(screen.queryByText(personalWarning)).toBeNull();
@@ -1796,6 +1860,7 @@ describe("ItineraryEditor: Generate itinerary (#76)", () => {
         screen.queryByRole("button", { name: "Remove Place X" })
       ).toBeNull()
     );
+    await openStop("Place Y");
     expect(screen.getByRole("button", { name: "Remove Place Y" })).toBeTruthy();
     expect(fetchMock.mock.calls[1][0]).toBe("/api/trips/t1/stops/X");
     expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
@@ -1813,19 +1878,23 @@ describe("ItineraryEditor: removing the time of a stop", () => {
   const removeTime = (name: string) =>
     screen.getByRole("button", { name: `Remove the time of ${name}` });
 
-  it("has the x only on the stops that have a time", () => {
+  it("has the x only on the stops that have a time", async () => {
     render(<ItineraryEditor {...base} />);
 
     // Day 1: A has no time, B is at 09:00, C at 11:00
+    await openStop("Place A");
     expect(
       screen.queryByRole("button", { name: "Remove the time of Place A" })
     ).toBeNull();
+    await openStop("Place B");
     expect(removeTime("Place B")).toBeTruthy();
+    await openStop("Place C");
     expect(removeTime("Place C")).toBeTruthy();
   });
 
-  it("does not take the focus from the time field, so a blur-save cannot swallow the click", () => {
+  it("does not take the focus from the time field, so a blur-save cannot swallow the click", async () => {
     render(<ItineraryEditor {...base} />);
+    await openStop("Place B");
 
     // fireEvent answers false when the handler called preventDefault
     expect(fireEvent.mouseDown(removeTime("Place B"))).toBe(false);
@@ -1837,9 +1906,13 @@ describe("ItineraryEditor: removing the time of a stop", () => {
       json({ stops: [a, { ...b, visitTime: null }, c, stops[3]] })
     );
     render(<ItineraryEditor {...base} />);
+    await openStop("Place B");
 
     await userEvent.click(removeTime("Place B"));
 
+    // The stop is in Without a time now, and a block that moves closes its popover
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await openStop("Place B");
     await waitFor(() => expect(timeText("Place B", "hour")).toBe("--"));
     expect(timeText("Place B", "minute")).toBe("");
     const [url, init] = fetchMock.mock.calls[0];
@@ -1855,16 +1928,19 @@ describe("ItineraryEditor: removing the time of a stop", () => {
   it("keeps the time and shows the error when the server refuses", async () => {
     fetchMock.mockResolvedValueOnce(json({ error: "x" }, 500));
     render(<ItineraryEditor {...base} />);
+    await openStop("Place B");
 
     await userEvent.click(removeTime("Place B"));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
+    await openStop("Place B");
     expect(timeText("Place B", "hour")).toBe("09");
     expect(timeText("Place B", "minute")).toBe("00");
   });
 
   it("drops a time that was typed and not saved, without a request", async () => {
     render(<ItineraryEditor {...base} />);
+    await openStop("Place A");
 
     await chooseOption("Visit time of Place A hour", "13");
     expect(timeText("Place A", "hour")).toBe("13");
@@ -2027,6 +2103,7 @@ describe("taking a removal back (Undo button, Ctrl+Z and the message)", () => {
   it("leaves Ctrl+Z to a time select", async () => {
     ok();
     await removeA();
+    await openStop("Place B");
     screen
       .getByRole("combobox", { name: "Visit time of Place B hour" })
       .focus();
@@ -2075,6 +2152,7 @@ describe("taking a removal back (Undo button, Ctrl+Z and the message)", () => {
       ok();
       await removeA();
       const action = await messageAction();
+      await openStop("Place B");
       await userEvent.click(move("Move to the next day", "Place B"));
       await waitFor(() => expect(sent("PATCH")).toBe(1));
 

@@ -65,8 +65,13 @@ import { calculateTripAverage } from "@/domain/itinerary/trip-average";
 import GeneratePanel from "@/components/GeneratePanel";
 import UndoButton from "@/components/UndoButton";
 import { Toaster } from "@/components/ui/sonner";
-import { openingStatus } from "@/domain/osm/opening-hours";
-import { isOutsideHourLimits } from "@/domain/itinerary/hour-limits";
+import StopCard from "@/components/StopCard";
+import Timetable from "@/components/Timetable";
+import { stopWarnings } from "@/domain/itinerary/stop-warnings";
+import {
+  DEFAULT_DAY_END,
+  DEFAULT_DAY_START,
+} from "@/domain/itinerary/generation-input";
 import {
   isBudgetLevel,
   type ItinerarySettings,
@@ -476,6 +481,8 @@ export default function ItineraryEditor({
   );
 
   const selectedDay = days.find((day) => day.id === activeDayId);
+  const dateOf = (dayId: string) =>
+    days.find((day) => day.id === dayId)?.date ?? "";
   const dayStops = (selectedDay && byDay.get(selectedDay.id)) ?? [];
   const longDate = selectedDay
     ? formatDayLabel(selectedDay.dayNumber, selectedDay.date).split(" — ")[1]
@@ -550,7 +557,7 @@ export default function ItineraryEditor({
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section
           aria-label="Trip price summary"
           className="rounded-2xl border border-slate-200 bg-white p-4"
@@ -601,7 +608,7 @@ export default function ItineraryEditor({
       </div>
 
       {/* The plan leads and the places to pick from support it. On a phone the panel goes under the plan. */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
         <section aria-label="Plan" className="min-w-0 space-y-3">
           <TabStrip
             label="Days of the trip"
@@ -662,7 +669,7 @@ export default function ItineraryEditor({
                 </Button>
               </div>
 
-              {dayStops.length === 0 ? (
+              {dayStops.length === 0 && (
                 <div className="px-4 py-8 text-center">
                   <p className="font-medium text-slate-800">
                     Nothing planned for {longDate} yet.
@@ -673,21 +680,36 @@ export default function ItineraryEditor({
                     search for one.
                   </p>
                 </div>
-              ) : (
-                <ol className="px-4">
-                  {dayStops.map((stop, index) => (
+              )}
+
+              <Timetable
+                days={days}
+                stops={stops}
+                limits={{
+                  start: limits.dayStart ?? DEFAULT_DAY_START,
+                  end: limits.dayEnd ?? DEFAULT_DAY_END,
+                }}
+                activeDayId={activeDayId}
+                warningsOf={(stop) =>
+                  stopWarnings(
+                    stop,
+                    dateOf(stop.dayId),
+                    limits.dayStart,
+                    limits.dayEnd
+                  )
+                }
+                renderStop={(stop, close) => {
+                  const sameDay = byDay.get(stop.dayId) ?? [];
+                  const index = sameDay.indexOf(stop);
+                  return (
                     <StopCard
-                      key={stop.id}
                       stop={stop}
                       walkingMinutes={
-                        index === 0
+                        index < 1
                           ? null
-                          : walkingMinutesBetweenStops(
-                              dayStops[index - 1],
-                              stop
-                            )
+                          : walkingMinutesBetweenStops(sameDay[index - 1], stop)
                       }
-                      visitDate={selectedDay.date}
+                      visitDate={dateOf(stop.dayId)}
                       dayStart={limits.dayStart}
                       dayEnd={limits.dayEnd}
                       catalogPlace={cityPlaces.find(
@@ -711,11 +733,14 @@ export default function ItineraryEditor({
                       }
                       onTimeClear={() => clearTime(stop)}
                       onRemove={() => remove(stop)}
-                      onNearby={() => openNearby(stop)}
+                      onNearby={() => {
+                        close();
+                        openNearby(stop);
+                      }}
                     />
-                  ))}
-                </ol>
-              )}
+                  );
+                }}
+              />
             </div>
           )}
         </section>
@@ -925,284 +950,6 @@ function TabStrip({
           </button>
         );
       })}
-    </div>
-  );
-}
-
-interface StopCardProps {
-  stop: EditorStop;
-  walkingMinutes: number | null;
-  visitDate: string;
-  dayStart: string | null;
-  dayEnd: string | null;
-  timeSaving: boolean;
-  moves: {
-    move: StopMove;
-    label: string;
-    Icon: typeof ChevronUp;
-    option: ReturnType<typeof moveOption>;
-  }[];
-  onMove: (body: MoveBody, label: string) => void;
-  timeValue: string;
-  onTimeChange: (value: string) => void;
-  onTimeSave: () => void;
-  onTimeClear: () => void;
-  onRemove: () => void;
-  onNearby: () => void;
-  // The catalog place of the stop; a place found on OpenStreetMap is not there, so it has no rating or page.
-  catalogPlace?: PlaceItem;
-}
-
-function StopCard({
-  stop,
-  walkingMinutes,
-  visitDate,
-  dayStart,
-  dayEnd,
-  timeSaving,
-  moves,
-  onMove,
-  timeValue,
-  onTimeChange,
-  onTimeSave,
-  onTimeClear,
-  onRemove,
-  onNearby,
-  catalogPlace,
-}: StopCardProps) {
-  const config = getCategoryConfig(stop.place.category);
-  const timeId = `stop-time-${stop.id}`;
-  const savedTime = stop.visitTime;
-
-  const opening = savedTime
-    ? openingStatus(
-        stop.place.openingHours,
-        new Date(`${visitDate}T00:00:00Z`),
-        savedTime
-      )
-    : null;
-
-  const outsidePersonalHours = isOutsideHourLimits(dayStart, dayEnd, savedTime);
-
-  return (
-    <li className="grid grid-cols-[9.5rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
-      {walkingMinutes !== null && (
-        <p className="col-start-2 mb-2 text-xs text-slate-600">
-          <span aria-hidden="true">
-            {walkingEstimateLabel(walkingMinutes).visible}
-          </span>
-          <span className="sr-only">
-            {walkingEstimateLabel(walkingMinutes).spoken}
-          </span>
-        </p>
-      )}
-      <div className="col-start-1 flex items-start gap-1 pt-0.5">
-        <label id={`${timeId}-label`} htmlFor={timeId} className="sr-only">
-          Visit time of {stop.place.name}
-        </label>
-        <div className="min-w-0 flex-1">
-          <TimeField
-            id={timeId}
-            value={timeValue}
-            changed={timeValue !== (stop.visitTime ?? "")}
-            disabled={timeSaving}
-            onChange={onTimeChange}
-            onSave={onTimeSave}
-          />
-        </div>
-        {/* The slot is always there, so the times line up whether a stop has one or not */}
-        <div className="flex h-8 w-5 shrink-0 items-center justify-center">
-          {timeValue !== "" && (
-            <button
-              type="button"
-              onClick={onTimeClear}
-              // Keeps the focus in the time field, so its blur-save does not swallow the click
-              onMouseDown={(event) => event.preventDefault()}
-              disabled={timeSaving}
-              title="Remove the time"
-              aria-label={`Remove the time of ${stop.place.name}`}
-              className="inline-flex h-5 w-5 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:pointer-events-none disabled:opacity-50"
-            >
-              <X aria-hidden className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="min-w-0">
-        <div className="flex items-start gap-2">
-          <span
-            aria-hidden
-            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600"
-          >
-            {stop.position}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium" title={stop.place.name}>
-              {stop.place.name}
-            </p>
-            <p className="truncate text-xs text-slate-600">
-              <span className={config.textColor}>{config.label}</span>
-              {stop.place.address && ` · ${stop.place.address}`}
-            </p>
-
-            <p className="mt-1 text-xs text-slate-600">
-              {isPriceLevel(stop.place.priceLevel)
-                ? `Price: ${formatPriceLevel(stop.place.priceLevel)}`
-                : "Price unknown"}
-            </p>
-
-            {opening === "outside" && (
-              <p role="status" className="mt-1 text-xs text-amber-700">
-                Warning: visit is outside the place&apos;s opening hours.
-              </p>
-            )}
-
-            {opening === "unknown" && (
-              <p className="mt-1 text-xs text-slate-500">
-                Opening hours unknown.
-              </p>
-            )}
-
-            {outsidePersonalHours && (
-              <p role="status" className="mt-1 text-xs text-amber-700">
-                Warning: visit is outside your preferred daily hours.
-              </p>
-            )}
-
-            {catalogPlace && (
-              <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-slate-600">
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                  <Star
-                    aria-hidden
-                    className="h-3 w-3 fill-amber-500 text-amber-500"
-                  />
-                  {formatAverageRating(catalogPlace.averageRating)} ·{" "}
-                  {formatReviewCount(catalogPlace.reviewCount)}
-                </span>
-                <a
-                  href={`/places/${catalogPlace.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Details and reviews of ${stop.place.name} (opens in a new tab)`}
-                  className="ml-auto inline-flex items-center gap-0.5 rounded text-indigo-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
-                >
-                  Details
-                  <ExternalLink aria-hidden className="h-3 w-3" />
-                </a>
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1">
-          <div className="flex gap-0.5">
-            {moves.map(({ move, label, Icon, option }) => {
-              const unavailable = !option.available;
-              const reason = option.available ? null : option.reason;
-              const reasonId = `move-reason-${stop.id}-${move}`;
-
-              return (
-                <Button
-                  key={move}
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 w-7 px-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
-                  aria-label={`${label}: ${stop.place.name}`}
-                  title={reason ?? label}
-                  // aria-disabled, not disabled: the button keeps the focus while the change is saved and
-                  // when the stop reaches the end of its day, and the reason can be read
-                  aria-disabled={unavailable}
-                  aria-describedby={reason ? reasonId : undefined}
-                  onClick={() => {
-                    if (!unavailable && option.available)
-                      onMove(option.body, label);
-                  }}
-                >
-                  <Icon />
-                  {reason && (
-                    <span id={reasonId} className="sr-only">
-                      {reason}
-                    </span>
-                  )}
-                </Button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 gap-1 px-2 text-xs [@media(pointer:coarse)]:h-11"
-              aria-label={`Nearby places for ${stop.place.name}`}
-              onClick={onNearby}
-            >
-              <MapPin />
-              Nearby
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 px-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
-              aria-label={`Remove ${stop.place.name}`}
-              title="Remove"
-              onClick={onRemove}
-            >
-              <Trash2 />
-            </Button>
-          </div>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-interface TimeFieldProps {
-  id: string;
-  value: string;
-  changed: boolean;
-  disabled: boolean;
-  onChange: (value: string) => void;
-  onSave: () => void;
-}
-
-/**
- * The time of a stop. A choice only changes the draft; the time is saved when the focus leaves the
- * field, so a half-finished time (the hour chosen, the minute not yet) is never sent. The list of a
- * select is drawn outside the field: moving into it does not count as leaving.
- */
-function TimeField({
-  id,
-  value,
-  changed,
-  disabled,
-  onChange,
-  onSave,
-}: TimeFieldProps) {
-  return (
-    <div
-      onBlur={(event) => {
-        const next = event.relatedTarget as HTMLElement | null;
-        if (event.currentTarget.contains(next)) return;
-        // Only the list of one of its own selects: the trigger names its list with aria-controls
-        const list = next?.closest('[role="listbox"]');
-        const ownLists = Array.from(
-          event.currentTarget.querySelectorAll("[aria-controls]")
-        ).map((trigger) => trigger.getAttribute("aria-controls"));
-        if (list && ownLists.includes(list.id)) return;
-        if (changed) onSave();
-      }}
-    >
-      <TimePicker
-        id={id}
-        labelId={`${id}-label`}
-        value={value}
-        onChange={onChange}
-        disabled={disabled}
-        size="sm"
-        className="w-full"
-      />
     </div>
   );
 }
