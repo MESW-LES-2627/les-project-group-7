@@ -16,14 +16,16 @@ skinparam package {
 }
 
 legend right
-  |<#DDF3DD> Built (3 December, Iteration 3) |
-  |<#F0F4C3> Partly built (3 December, Iteration 3), see the label |
+  |<#DDF3DD> Built (14 December, Iteration 4) |
+  |<#F0F4C3> Partly built (14 December, Iteration 4), see the label |
   |<#FFF8E1> MVP component, not built yet |
   |<#EEEEEE> Stretch (designed, not in the MVP) |
   |<#F8C9D8> External system |
   **How to read this diagram**
   Dashed arrow = depends on (calls) the component it points to.
   Solid arrow = connects to a person, the database or an external system.
+  Box "DeTourist" = the boundary of the system. Everything inside is built
+  by the team. People and the pink clouds are outside it.
   Lollipop (REST API) = interface that the backend offers to the Web App.
   Plain line from the REST API = this component is reachable through the API.
   Box "Backend" = the server side of the one Next.js app. Each component in it is a module.
@@ -33,17 +35,19 @@ endlegend
 actor "User" as user
 actor "Admin" as admin
 
+rectangle "DeTourist\n(the system: one Next.js app and its database)" as system #FFFFFF {
+
 component "Web App\n(browser UI, map,\nplace page)" as web <<built>> #D6ECFA
 
 package "Backend" as backend {
   interface "REST API" as api
 
   component "Identity\n(users, auth, roles)\nBetter Auth library" as identity <<built>>
-  component "Place Catalog\n(places, city and place search,\nfilters, opening hours, visited\nplaces, rating, top-rated,\nplaces near a point,\nplaces from the map: ADR-011)" as catalog <<built>>
+  component "Place Catalog\n(places, city and place search,\nfilters, opening hours, visited\nplaces, rating, top-rated,\nplaces near a point,\nticket price (charge tag),\nplaces from the map: ADR-011)" as catalog <<built>>
   component "Reviews\n(post, edit, delete;\nprice level)" as reviews <<built>>
   component "Saved Places\n(wishlist, bookmarks: API,\npage and planner panel built;\nlists: not yet)" as saved <<partial>>
-  component "Trip Planner\n(trips create, list, edit,\ndelete; days; itinerary editor;\nstops with visit times;\nsettings box: budget and\nhour limits; budget warning;\nopening-hours and hour-limit\nwarnings; walking time\nbetween stops; places nearby)" as planner <<built>>
-  component "Itinerary Generator\n(basic: rating, distance,\nbudget average, wishlist,\nhour limits given,\nopening hours).\nA first algorithm is in\nthe code, not connected)" as generator
+  component "Trip Planner\n(trips create, list, edit,\ndelete; days; itinerary editor;\nstops with visit times;\nsettings box: budget and\nhour limits; budget warning;\nopening-hours and hour-limit\nwarnings; walking time\nbetween stops; places nearby;\nGenerate itinerary button,\npanel and replace question)" as planner <<built>>
+  component "Itinerary Generator\n(built: wishlist first, budget\naverage, distance, one lunch\nand one dinner a day, bars\nfrom 17:00, hour limits given,\nvisit times, wishlist places left\nout are listed; opening hours:\nnot yet, issue 75)" as generator <<partial>>
   component "Publishing\n(published itineraries,\nsharing, bookmarks)" as publishing #EEEEEE
   component "Reminders\n(scheduler)" as reminders #EEEEEE
 }
@@ -51,6 +55,8 @@ package "Backend" as backend {
 component "Import and seed scripts\n(CLI: import-osm, seed)\nPlace Catalog: import,\ndemo data" as scripts <<built>>
 
 database "PostgreSQL\n(via Prisma)" as db #E8E8E8
+
+}
 
 cloud "Places data source\n(OpenStreetMap, Overpass)\nlive discovery: built,\noutside the committed MVP" as places #F8C9D8
 cloud "Map tiles\n(OpenStreetMap)" as tiles #F8C9D8
@@ -63,6 +69,7 @@ admin --> web
 admin --> scripts : runs
 web --> api : HTTPS / JSON
 web --> tiles : map tiles
+web --> db : server-rendered pages\nread places and trips\n(Prisma, not the API)
 api - identity
 api - catalog
 api - reviews
@@ -73,7 +80,7 @@ api - publishing
 reviews ..> catalog : mark place visited,\nrecalculate rating,\nsave a place from the map
 saved ..> catalog : places,\nsave a place from the map\n(later)
 planner ..> catalog : find places,\nopening hours,\nplaces nearby,\nsave a place from the map
-planner ..> generator : generate
+planner ..> generator : generate\n(POST /generate,\nthe generator is a\nstrategy it is given)
 generator ..> catalog : candidates\n(top-rated,\nopening hours)
 generator ..> saved : wishlist places
 publishing ..> planner : copy itinerary
@@ -82,9 +89,9 @@ reminders ..> planner : upcoming visits
 scripts --> geocoding : places of a city
 scripts --> db : places, demo users,\nsample reviews
 scripts ..> catalog : same rules\n(categories, ratings)
-catalog ..> places : live discovery
-catalog ..> geocoding : search outside\nthe catalog
-planner ..> routing : real travel times\n(Stretch)
+catalog --> places : live discovery
+catalog --> geocoding : search outside\nthe catalog
+planner --> routing : real travel times\n(Stretch)
 reminders --> notif : send reminder
 
 

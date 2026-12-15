@@ -22,15 +22,15 @@ endlegend
 component "POST /api/reviews\n(post a review)" as post
 component "POST /api/trips/[id]/stops\n(add a stop)" as stops
 component "POST /api/saved-places\n(wishlist, bookmark)" as saved <<planned>>
-component "src/domain/osm/city-rules.ts\ncityOfTrip(cityId)\nnearestCity(cities)\n(CityRule strategies)" as rules <<new>>
+component "src/domain/osm/city-rules.ts\ncityOfTrip(cityId)\ncityByArea\n(CityRule strategies)" as rules <<new>>
 component "src/domain/osm/discovered-place.ts\nparseDiscoveredPlace(id, raw, cityRule)" as parse
-component "src/lib/discovered-places.ts\nsaveDiscoveredPlace(db, discovered)" as save <<new>>
+component "src/lib/discovered-places.ts\nfindCatalogPlace(db, id)\nsaveDiscoveredPlace(db, discovered)" as save <<new>>
 component "src/domain/osm/osm.ts\n(OSM id format, price baseline)" as osm
 database "Place\nsource = LAZY_OSM,\nosmId, osmPriceLevel" as place #E8E8E8
 
-post ..> rules : picks nearestCity
+post ..> rules : picks cityByArea
 stops ..> rules : picks cityOfTrip
-saved ..> rules : picks nearestCity
+saved ..> rules : picks cityByArea
 post ..> parse : raw data, rule
 stops ..> parse : raw data, rule
 saved ..> parse : raw data, rule

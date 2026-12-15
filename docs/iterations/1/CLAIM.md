@@ -12,7 +12,7 @@ Iteration 0 is a readiness review.
 
 ## Required permalinks
 
-Use links that work on tag `iter-1`. If something does not exist yet, write `none yet` — do not paste a link that 404s.
+Use links that work on tag `iter-1`. If something does not exist yet, write `none yet`. Do not paste a link that 404s.
 
 | What | Link |
 | :---- | :---- |

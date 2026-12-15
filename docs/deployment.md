@@ -23,7 +23,7 @@ Docker (and the dev container, once it exists) are only for working locally. Dep
 
 ## One-time setup
 
-Status: the dev path was tested on 21 Oct 2026, first with a hello-world app (both sites opened with no login) and then with the real skeleton, including the Prisma migration step on the dev database. The `main` path (prod) ran on 22 Oct 2026: migrations applied, deploy succeeded, site answers (the prod database is still empty on purpose). Not tested yet: a deploy of a commit pushed by a teammate (see "Known problems" below).
+Status: the dev path was tested on 21 Oct 2026, first with a hello-world app (both sites opened with no login) and then with the real skeleton, including the Prisma migration step on the dev database. The `main` path (prod) ran on 22 Oct 2026: migrations applied, deploy succeeded, site answers (the prod database is still empty on purpose). A deploy of a commit pushed by a teammate has not been tested yet (see "Known problems" below).
 
 ### 1. Neon (two databases)
 
@@ -43,9 +43,9 @@ Status: the dev path was tested on 21 Oct 2026, first with a hello-world app (bo
    used one project and a preview address, but `vercel alias set` failed with
    "User not found" on a personal account.)
 3. In each project, **Settings, Environment Variables**, add `DATABASE_URL` (the
-   **pooled** string) for the Production environment: the prod string in `les-group7`,
+   pooled string) for the Production environment: the prod string in `les-group7`,
    the dev string in `les-group7-dev`. Authentication (ADR-009) also needs, in the same place,
-   `BETTER_AUTH_SECRET` (a random value of at least 32 characters, **different** in
+   `BETTER_AUTH_SECRET` (a random value of at least 32 characters, different in
    each project, for example from `openssl rand -base64 32`) and `BETTER_AUTH_URL` (the address
    of that site: `https://les-group7.vercel.app` and `https://les-group7-dev.vercel.app`). Both
    were created on 31 Oct 2026. Never commit or print these values.
@@ -75,7 +75,7 @@ Never paste these values in chat or commit them.
      server version (18), so use the Postgres 18 image, with the direct connection string
      in an environment variable (never typed into a command that is saved or shared):
      `docker run --rm -e URL="$PROD_DIRECT_URL" postgres:18 sh -c 'pg_dump "$URL"' > ~/backups/prod-YYYY-MM-DD.sql`
-     Never commit a dump: it holds user data.
+     Never commit a dump, because it holds user data.
 2. Merge, watch the Action, and run the demo scenario on prod.
 
 ## Test a migration on a copy of the dev database
@@ -102,7 +102,7 @@ Done on 31 Oct 2026 for the Better Auth migration (ADR-009).
 review. The index cannot be created while a database holds two reviews of one user on one place, and the
 old demo seed wrote such reviews (dev and prod were seeded with it). So the migration first deletes them,
 keeping the oldest review of each user and place, and recalculates the stored average rating and review
-count of the places it touched. It does not touch their price level: the next review or the seed does.
+count of the places it touched. It does not touch their price level. The next review or the seed does.
 On a database without repeated reviews it changes nothing.
 
 It runs on prod when `dev` is merged into `main`, before the seed of prod, so it deletes data there and
@@ -122,21 +122,21 @@ repeated reviews, so 15 were added to the branch (12 pairs, 9 places) to test th
 became 78, the oldest of each pair stayed, the 9 places have the right count and average, no other place
 or price level changed, the index is the one of the schema, and a second `migrate deploy` does nothing.
 The app on the pooled string of the branch then answered 409 to a second review of a user on a place, and
-two requests at once saved only one. On dev itself: 0 repeated reviews, so the migration deletes nothing
+two requests at once saved only one. On dev itself there are 0 repeated reviews, so the migration deletes nothing
 there.
 
 Tested the same day on a Neon branch of prod (a copy, prod itself was not touched), applying all the
 migrations that prod does not have yet (trip day hours, Better Auth, the drop of `passwordHash` and this one)
 with the direct string, as the deploy will do. Prod holds 535 places, 7 cities, 2 demo users and 95 reviews,
-with 20 repeated pairs: the migration deleted 49 reviews (95 became 46, all written by the two demo users),
+with 20 repeated pairs. The migration deleted 49 reviews (95 became 46, all written by the two demo users),
 left no repeated pair, every place has the right count and average, and users, places, cities and visits
-are unchanged. The 2 demo users got their `name` and `displayUsername` from Better Auth, but **have no
-`Account` (0 accounts), so nobody can log in on prod until the seed has been run**. A second
+are unchanged. The 2 demo users got their `name` and `displayUsername` from Better Auth, but have no
+`Account` (0 accounts), so nobody can log in on prod until the seed has been run. A second
 `migrate deploy` does nothing.
 
 ## One-off data cleanups
 
-The seed and the import only add and update: they never delete, and they leave the price level
+The seed and the import only add and update. They never delete, and they leave the price level
 of a place with reviews alone. When the rules change, the rows that are already in a database
 keep their old values until someone fixes them with a statement like the ones below. Run them by
 hand with the direct connection string, on dev first and on prod only with the team's agreement,
@@ -158,7 +158,7 @@ COMMIT;
 
 Check before and after: `SELECT coalesce("priceLevel", 'unknown'), count(*) FROM "Place" GROUP BY 1;`
 
-Status: run on dev on 5 Nov 2026, followed by the seed (625 places, 20 demo users). Not run on prod yet: it
+Status: run on dev on 5 Nov 2026, followed by the seed (625 places, 20 demo users). Not run on prod yet, because it
 waits for the merge of `dev` into `main`.
 
 **Hand-written places of the prototype seed (US-B2-01, #20).** The old seed created 18 places by
@@ -284,14 +284,14 @@ pull request on that computer, so read a pull request before letting its checks 
 ## Known problems and rules
 
 - **Migrations are incremental.** Never edit or squash a migration that was already applied
-  to dev or prod: `prisma migrate deploy` then fails on the other database (this broke the
+  to dev or prod. `prisma migrate deploy` then fails on the other database (this broke the
   prod deploy once, with "type Role already exists"). A schema change is always a new migration.
 - **Prisma binary target.** `prisma/schema.prisma` lists `native` and `rhel-openssl-3.0.x`.
   Vercel Functions run on a different system than the CI runner, and without the second
   target every page that reads the database fails with "could not locate the Query Engine".
 - **Hobby plan and commit authors.** Vercel Hobby only deploys commits authored by the
   account owner and blocks the others. The workflow hides `.git` while it uploads so that
-  the upload has no author. This is proven for the owner's commits only: when a teammate
+  the upload has no author. This is proven for the owner's commits only. When a teammate
   pushes to `dev` for the first time, check that the deploy succeeds. If it stays blocked,
   the options are to let the owner deploy or to move to a paid plan.
 - **Logs.** Vercel Hobby keeps runtime logs for 1 hour only. The failed GitHub Action runs
