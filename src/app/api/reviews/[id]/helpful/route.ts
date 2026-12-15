@@ -25,10 +25,7 @@ export async function POST(
     });
 
     if (!review) {
-      return NextResponse.json(
-        { error: "Review not found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Review not found" }, { status: 404 });
     }
 
     if (review.userId === userId) {
@@ -92,10 +89,7 @@ export async function DELETE(
     });
 
     if (!review) {
-      return NextResponse.json(
-        { error: "Review not found" },
-        { status: 404 }
-      );
+      return NextResponse.json({ error: "Review not found" }, { status: 404 });
     }
 
     if (review.userId === userId) {

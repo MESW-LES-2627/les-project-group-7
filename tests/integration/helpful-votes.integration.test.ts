@@ -9,8 +9,10 @@ describe("Helpful votes - PostgreSQL integration", () => {
       SELECT current_database() AS name
     `;
 
-    if (databases[0]?.name !== "les_test_db") {
-      throw new Error("Integration test requires les_test_db");
+    const databaseName = databases[0]?.name;
+
+    if (databaseName !== "les_test_db" && databaseName !== "les_test") {
+      throw new Error("Integration test requires a dedicated test database");
     }
 
     const suffix = randomUUID();

@@ -72,10 +72,7 @@ export async function GET(request: Request) {
       },
       orderBy:
         sort === "most_helpful"
-          ? [
-              { helpfulVotes: { _count: "desc" } },
-              { createdAt: "desc" },
-            ]
+          ? [{ helpfulVotes: { _count: "desc" } }, { createdAt: "desc" }]
           : { createdAt: "desc" },
     });
 
