@@ -64,6 +64,9 @@ import type { OsmSearchResult } from "@/types/search";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
 import GeneratePanel from "@/components/GeneratePanel";
 import UndoButton from "@/components/UndoButton";
+import { LayoutToggle } from "@/components/LayoutToggle";
+import { PlannerPanes } from "@/components/PlannerPanes";
+import { usePlannerLayout } from "@/hooks/usePlannerLayout";
 import { Toaster } from "@/components/ui/sonner";
 import StopCard from "@/components/StopCard";
 import Timetable from "@/components/Timetable";
@@ -135,6 +138,7 @@ export default function ItineraryEditor({
 }: ItineraryEditorProps) {
   const router = useRouter();
   const itinerary = useItineraryStops(tripId, initialStops);
+  const { layout, choose } = usePlannerLayout();
   const { stops } = itinerary;
   // A budget is only €, €€ or €€€ (US-E4-01); anything else counts as not set.
   const initialBudget = isBudgetLevel(budgetLevel) ? budgetLevel : null;
@@ -533,6 +537,7 @@ export default function ItineraryEditor({
 
         <div className="flex flex-wrap items-center gap-2">
           <UndoButton canUndo={itinerary.canUndo} onUndo={itinerary.undo} />
+          <LayoutToggle value={layout} onChange={choose} />
           <GeneratePanel
             tripId={tripId}
             stopCount={stops.length}
@@ -618,284 +623,296 @@ export default function ItineraryEditor({
       </div>
 
       {/* The plan leads and the places to pick from support it. On a phone the panel goes under the plan. */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-        <section aria-label="Plan" className="min-w-0 space-y-3">
-          <TabStrip
-            label="Days of the trip"
-            idPrefix="day"
-            value={activeDayId}
-            onChange={(id) => {
-              setError(null);
-              setTargetDayId(id);
-            }}
-            className="flex flex-wrap gap-1.5"
-            tabs={days.map((day) => {
-              const count = byDay.get(day.id)?.length ?? 0;
-              return {
-                id: day.id,
-                ariaLabel: `Day ${day.dayNumber}, ${count === 1 ? "1 place" : `${count} places`}`,
-                label: (
-                  <>
-                    Day {day.dayNumber}
-                    {count > 0 && (
-                      <span
-                        aria-hidden
-                        className="ml-1.5 text-xs font-normal opacity-70"
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </>
-                ),
-              };
-            })}
-          />
+      <PlannerPanes
+        layout={layout}
+        plan={
+          <section
+            aria-label="Plan"
+            className="min-w-0 space-y-3 lg:flex lg:h-full lg:flex-col lg:gap-3 lg:space-y-0"
+          >
+            <TabStrip
+              label="Days of the trip"
+              idPrefix="day"
+              value={activeDayId}
+              onChange={(id) => {
+                setError(null);
+                setTargetDayId(id);
+              }}
+              className="flex flex-wrap gap-1.5 lg:shrink-0"
+              tabs={days.map((day) => {
+                const count = byDay.get(day.id)?.length ?? 0;
+                return {
+                  id: day.id,
+                  ariaLabel: `Day ${day.dayNumber}, ${count === 1 ? "1 place" : `${count} places`}`,
+                  label: (
+                    <>
+                      Day {day.dayNumber}
+                      {count > 0 && (
+                        <span
+                          aria-hidden
+                          className="ml-1.5 text-xs font-normal opacity-70"
+                        >
+                          {count}
+                        </span>
+                      )}
+                    </>
+                  ),
+                };
+              })}
+            />
 
-          {error?.area === "plan" && <ErrorBanner message={error.message} />}
+            {error?.area === "plan" && <ErrorBanner message={error.message} />}
 
-          {selectedDay && (
+            {selectedDay && (
+              <div
+                role="tabpanel"
+                id="day-panel"
+                aria-labelledby={`day-tab-${selectedDay.id}`}
+                className="rounded-2xl border border-slate-200 bg-white lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
+              >
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 lg:shrink-0">
+                  <div className="min-w-0">
+                    <h2 className="font-semibold leading-tight">{longDate}</h2>
+                    <p className="text-xs text-slate-500">
+                      Day {selectedDay.dayNumber} of {days.length} · {cityName}
+                    </p>
+                  </div>
+                  <Button
+                    id={addButtonId(selectedDay.id)}
+                    variant="outline"
+                    size="sm"
+                    onClick={openSearch}
+                    aria-label={`Add a place to Day ${selectedDay.dayNumber}`}
+                  >
+                    <Plus />
+                    Add a place
+                  </Button>
+                </div>
+
+                {dayStops.length === 0 && (
+                  <div className="px-4 py-8 text-center">
+                    <p className="font-medium text-slate-800">
+                      Nothing planned for {longDate} yet.
+                    </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Pick a place on the map
+                      {hasSavedPlaces ? ", from your saved places," : ""} or
+                      search for one.
+                    </p>
+                  </div>
+                )}
+
+                <Timetable
+                  days={days}
+                  stops={stops}
+                  limits={{
+                    start: limits.dayStart ?? DEFAULT_DAY_START,
+                    end: limits.dayEnd ?? DEFAULT_DAY_END,
+                  }}
+                  activeDayId={activeDayId}
+                  onMove={(id, to) =>
+                    reschedule(
+                      id,
+                      to,
+                      `moved to ${to.visitTime} on ${dayLabel(to.dayId)}`
+                    )
+                  }
+                  onResize={(id, durationMinutes) =>
+                    reschedule(
+                      id,
+                      { durationMinutes },
+                      `length set to ${durationMinutes} minutes`
+                    )
+                  }
+                  onClearTime={(id) =>
+                    reschedule(id, { visitTime: null }, "no time now")
+                  }
+                  warningsOf={(stop) =>
+                    stopWarnings(
+                      stop,
+                      dateOf(stop.dayId),
+                      limits.dayStart,
+                      limits.dayEnd
+                    )
+                  }
+                  renderStop={(stop, close) => {
+                    const sameDay = byDay.get(stop.dayId) ?? [];
+                    const index = sameDay.indexOf(stop);
+                    return (
+                      <StopCard
+                        stop={stop}
+                        walkingMinutes={
+                          index < 1
+                            ? null
+                            : walkingMinutesBetweenStops(
+                                sameDay[index - 1],
+                                stop
+                              )
+                        }
+                        visitDate={dateOf(stop.dayId)}
+                        dayStart={limits.dayStart}
+                        dayEnd={limits.dayEnd}
+                        catalogPlace={cityPlaces.find(
+                          (place) => place.id === stop.placeId
+                        )}
+                        timeSaving={timesSaving.includes(stop.id)}
+                        moves={MOVES.map((item) => ({
+                          ...item,
+                          option: moveOption(days, stops, stop.id, item.move),
+                        }))}
+                        onMove={(body, label) =>
+                          track(
+                            () => itinerary.move(stop.id, body),
+                            `${stop.place.name}: ${label.toLowerCase()}.`
+                          )
+                        }
+                        timeValue={timeDrafts[stop.id] ?? stop.visitTime ?? ""}
+                        onTimeChange={(value) => typeTime(stop, value)}
+                        onTimeSave={() =>
+                          void saveTime(stop, timeDrafts[stop.id] ?? "")
+                        }
+                        onTimeClear={() => clearTime(stop)}
+                        onRemove={() => remove(stop)}
+                        onNearby={() => {
+                          close();
+                          openNearby(stop);
+                        }}
+                      />
+                    );
+                  }}
+                />
+              </div>
+            )}
+          </section>
+        }
+        side={
+          <section aria-label="Find places" className="min-w-0 space-y-3">
+            {error?.area === "find" && <ErrorBanner message={error.message} />}
+
+            <TabStrip
+              label="Where to find places"
+              idPrefix="finder"
+              value={shownFinder}
+              onChange={(id) => {
+                setError(null);
+                setMapFocus(null);
+                setFinder(id as FinderTab);
+              }}
+              className="flex gap-1.5"
+              tabs={finderTabs}
+            />
+
             <div
               role="tabpanel"
-              id="day-panel"
-              aria-labelledby={`day-tab-${selectedDay.id}`}
-              className="rounded-2xl border border-slate-200 bg-white"
+              id="finder-panel"
+              aria-labelledby={`finder-tab-${shownFinder}`}
             >
-              <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-                <div className="min-w-0">
-                  <h2 className="font-semibold leading-tight">{longDate}</h2>
-                  <p className="text-xs text-slate-500">
-                    Day {selectedDay.dayNumber} of {days.length} · {cityName}
-                  </p>
-                </div>
-                <Button
-                  id={addButtonId(selectedDay.id)}
-                  variant="outline"
-                  size="sm"
-                  onClick={openSearch}
-                  aria-label={`Add a place to Day ${selectedDay.dayNumber}`}
-                >
-                  <Plus />
-                  Add a place
-                </Button>
-              </div>
-
-              {dayStops.length === 0 && (
-                <div className="px-4 py-8 text-center">
-                  <p className="font-medium text-slate-800">
-                    Nothing planned for {longDate} yet.
-                  </p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Pick a place on the map
-                    {hasSavedPlaces ? ", from your saved places," : ""} or
-                    search for one.
-                  </p>
-                </div>
+              {shownFinder === "saved" && (
+                <PlannerSavedPlaces
+                  cityName={cityName}
+                  cityPlaceIds={new Set(cityPlaces.map((place) => place.id))}
+                  plannedIds={new Set(stops.map((stop) => stop.placeId))}
+                  dayLabel={dayLabel(activeDayId)}
+                  disabled={adding || !activeDayId}
+                  onAdd={addSavedPlace}
+                  onShowOnMap={showOnMap}
+                />
               )}
 
-              <Timetable
-                days={days}
-                stops={stops}
-                limits={{
-                  start: limits.dayStart ?? DEFAULT_DAY_START,
-                  end: limits.dayEnd ?? DEFAULT_DAY_END,
-                }}
-                activeDayId={activeDayId}
-                onMove={(id, to) =>
-                  reschedule(
-                    id,
-                    to,
-                    `moved to ${to.visitTime} on ${dayLabel(to.dayId)}`
-                  )
-                }
-                onResize={(id, durationMinutes) =>
-                  reschedule(
-                    id,
-                    { durationMinutes },
-                    `length set to ${durationMinutes} minutes`
-                  )
-                }
-                onClearTime={(id) =>
-                  reschedule(id, { visitTime: null }, "no time now")
-                }
-                warningsOf={(stop) =>
-                  stopWarnings(
-                    stop,
-                    dateOf(stop.dayId),
-                    limits.dayStart,
-                    limits.dayEnd
-                  )
-                }
-                renderStop={(stop, close) => {
-                  const sameDay = byDay.get(stop.dayId) ?? [];
-                  const index = sameDay.indexOf(stop);
-                  return (
-                    <StopCard
-                      stop={stop}
-                      walkingMinutes={
-                        index < 1
-                          ? null
-                          : walkingMinutesBetweenStops(sameDay[index - 1], stop)
-                      }
-                      visitDate={dateOf(stop.dayId)}
-                      dayStart={limits.dayStart}
-                      dayEnd={limits.dayEnd}
-                      catalogPlace={cityPlaces.find(
-                        (place) => place.id === stop.placeId
-                      )}
-                      timeSaving={timesSaving.includes(stop.id)}
-                      moves={MOVES.map((item) => ({
-                        ...item,
-                        option: moveOption(days, stops, stop.id, item.move),
-                      }))}
-                      onMove={(body, label) =>
-                        track(
-                          () => itinerary.move(stop.id, body),
-                          `${stop.place.name}: ${label.toLowerCase()}.`
-                        )
-                      }
-                      timeValue={timeDrafts[stop.id] ?? stop.visitTime ?? ""}
-                      onTimeChange={(value) => typeTime(stop, value)}
-                      onTimeSave={() =>
-                        void saveTime(stop, timeDrafts[stop.id] ?? "")
-                      }
-                      onTimeClear={() => clearTime(stop)}
-                      onRemove={() => remove(stop)}
-                      onNearby={() => {
-                        close();
-                        openNearby(stop);
-                      }}
-                    />
-                  );
-                }}
-              />
-            </div>
-          )}
-        </section>
+              {shownFinder === "nearby" && nearbyStop && (
+                // One type filter per stop: the panel of another stop starts with All types.
+                <NearbySuggestions
+                  key={nearbyStop.id}
+                  originName={nearbyStop.place.name}
+                  origin={nearbyStop.place}
+                  places={cityPlaces}
+                  plannedIds={new Set(stops.map((stop) => stop.placeId))}
+                  dayLabel={dayLabel(nearbyStop.dayId)}
+                  disabled={adding}
+                  onAdd={addNearby}
+                />
+              )}
 
-        <section
-          aria-label="Find places"
-          className="min-w-0 space-y-3 lg:sticky lg:top-4"
-        >
-          {error?.area === "find" && <ErrorBanner message={error.message} />}
-
-          <TabStrip
-            label="Where to find places"
-            idPrefix="finder"
-            value={shownFinder}
-            onChange={(id) => {
-              setError(null);
-              setMapFocus(null);
-              setFinder(id as FinderTab);
-            }}
-            className="flex gap-1.5"
-            tabs={finderTabs}
-          />
-
-          <div
-            role="tabpanel"
-            id="finder-panel"
-            aria-labelledby={`finder-tab-${shownFinder}`}
-          >
-            {shownFinder === "saved" && (
-              <PlannerSavedPlaces
-                cityName={cityName}
-                cityPlaceIds={new Set(cityPlaces.map((place) => place.id))}
-                plannedIds={new Set(stops.map((stop) => stop.placeId))}
-                dayLabel={dayLabel(activeDayId)}
-                disabled={adding || !activeDayId}
-                onAdd={addSavedPlace}
-                onShowOnMap={showOnMap}
-              />
-            )}
-
-            {shownFinder === "nearby" && nearbyStop && (
-              // One type filter per stop: the panel of another stop starts with All types.
-              <NearbySuggestions
-                key={nearbyStop.id}
-                originName={nearbyStop.place.name}
-                origin={nearbyStop.place}
-                places={cityPlaces}
-                plannedIds={new Set(stops.map((stop) => stop.placeId))}
-                dayLabel={dayLabel(nearbyStop.dayId)}
-                disabled={adding}
-                onAdd={addNearby}
-              />
-            )}
-
-            {shownFinder === "map" && (
-              <div className="space-y-3">
-                {/* The search is above the map: a result is added to the day, like a pin of the map */}
-                <div className="relative z-10 space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
-                  <p className="text-sm text-slate-600">
-                    Adding to{" "}
-                    <span className="font-medium text-slate-900">
-                      {selectedDay ? `Day ${selectedDay.dayNumber}` : "the day"}
-                    </span>
-                    , {longDate}. Without a time, the place goes at the end of
-                    the day.
-                  </p>
-                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                    <div className="space-y-1">
-                      <Label htmlFor={SEARCH_INPUT_ID}>Place</Label>
-                      <PlaceSearchAutocomplete
-                        inputId={SEARCH_INPUT_ID}
-                        searchQuery={searchQuery}
-                        onSearchChange={setSearchQuery}
-                        localPlaces={cityPlaces}
-                        cityName={cityName}
-                        onSelectLocalPlace={addLocalPlace}
-                        onSelectOsmPlace={addOsmPlace}
-                        disabled={adding}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label id="add-place-time-label" htmlFor="add-place-time">
-                        Visit time (optional)
-                      </Label>
-                      <TimePicker
-                        id="add-place-time"
-                        labelId="add-place-time-label"
-                        value={addTime}
-                        onChange={setAddTime}
-                        disabled={adding}
-                        className="sm:w-40"
-                      />
+              {shownFinder === "map" && (
+                <div className="space-y-3">
+                  {/* The search is above the map: a result is added to the day, like a pin of the map */}
+                  <div className="relative z-10 space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
+                    <p className="text-sm text-slate-600">
+                      Adding to{" "}
+                      <span className="font-medium text-slate-900">
+                        {selectedDay
+                          ? `Day ${selectedDay.dayNumber}`
+                          : "the day"}
+                      </span>
+                      , {longDate}. Without a time, the place goes at the end of
+                      the day.
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                      <div className="space-y-1">
+                        <Label htmlFor={SEARCH_INPUT_ID}>Place</Label>
+                        <PlaceSearchAutocomplete
+                          inputId={SEARCH_INPUT_ID}
+                          searchQuery={searchQuery}
+                          onSearchChange={setSearchQuery}
+                          localPlaces={cityPlaces}
+                          cityName={cityName}
+                          onSelectLocalPlace={addLocalPlace}
+                          onSelectOsmPlace={addOsmPlace}
+                          disabled={adding}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label
+                          id="add-place-time-label"
+                          htmlFor="add-place-time"
+                        >
+                          Visit time (optional)
+                        </Label>
+                        <TimePicker
+                          id="add-place-time"
+                          labelId="add-place-time-label"
+                          value={addTime}
+                          onChange={setAddTime}
+                          disabled={adding}
+                          className="sm:w-40"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="relative z-0 space-y-2">
-                  {/* Beside the days (from 1024 px) the map reaches the bottom of the screen, never below 360 px (#187) */}
-                  <MapWrapper
-                    heightClassName="h-[440px] lg:h-[calc(100dvh-27rem)] lg:min-h-[360px]"
-                    places={pins}
-                    center={center}
-                    zoom={13}
-                    selectedCenter={mapFocus?.center ?? null}
-                    openPin={mapFocus?.request ?? null}
-                    keepOpenedPin
-                    addAction={
-                      activeDayId
-                        ? {
-                            label: `Add to ${dayLabel(activeDayId)}`,
-                            disabled: adding,
-                            onAdd: addFromMap,
-                          }
-                        : undefined
-                    }
-                  />
-                  <p className="text-sm text-slate-500">
-                    Click a pin to add the place to {dayLabel(activeDayId)}.{" "}
-                    {plannedCount === 1
-                      ? "1 place is planned."
-                      : `${plannedCount} places are planned.`}
-                  </p>
+                  <div className="relative z-0 space-y-2">
+                    {/* Beside the days (from 1024 px) the map reaches the bottom of the screen, never below 360 px (#187) */}
+                    <MapWrapper
+                      heightClassName="h-[440px] lg:h-[calc(100dvh-27rem)] lg:min-h-[360px]"
+                      places={pins}
+                      center={center}
+                      zoom={13}
+                      selectedCenter={mapFocus?.center ?? null}
+                      openPin={mapFocus?.request ?? null}
+                      keepOpenedPin
+                      addAction={
+                        activeDayId
+                          ? {
+                              label: `Add to ${dayLabel(activeDayId)}`,
+                              disabled: adding,
+                              onAdd: addFromMap,
+                            }
+                          : undefined
+                      }
+                    />
+                    <p className="text-sm text-slate-500">
+                      Click a pin to add the place to {dayLabel(activeDayId)}.{" "}
+                      {plannedCount === 1
+                        ? "1 place is planned."
+                        : `${plannedCount} places are planned.`}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
+              )}
+            </div>
+          </section>
+        }
+      />
     </div>
   );
 }

@@ -347,7 +347,7 @@ export default function Timetable({
     >
       <div
         ref={scroller}
-        className="relative max-h-[75vh] overflow-auto rounded-b-2xl"
+        className="relative max-h-[75vh] overflow-auto rounded-b-2xl lg:max-h-none lg:min-h-0 lg:flex-1"
         // a scrolling box has to be reachable from the keyboard
         tabIndex={0}
         role="region"
