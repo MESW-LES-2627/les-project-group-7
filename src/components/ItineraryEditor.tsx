@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   ChevronDown,
   ChevronLeft,
@@ -50,11 +57,14 @@ import {
 import { discoveredPlaceId } from "@/domain/osm/osm";
 import { formatDayLabel } from "@/domain/trips/trip-labels";
 import { useItineraryStops } from "@/hooks/useItineraryStops";
+import type { UndoEntry } from "@/domain/itinerary/undo-stack";
 import type { OpenPinRequest } from "@/lib/open-pin";
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
 import GeneratePanel from "@/components/GeneratePanel";
+import UndoButton from "@/components/UndoButton";
+import { Toaster } from "@/components/ui/sonner";
 import { openingStatus } from "@/domain/osm/opening-hours";
 import { isOutsideHourLimits } from "@/domain/itinerary/hour-limits";
 import {
@@ -397,12 +407,41 @@ export default function ItineraryEditor({
     router.refresh();
   }
 
+  const removalMessage = useRef<{
+    id: string | number;
+    entry: UndoEntry;
+  } | null>(null);
+  const { top } = itinerary;
+  useEffect(() => {
+    const shown = removalMessage.current;
+    if (shown && shown.entry !== top) {
+      toast.dismiss(shown.id);
+      removalMessage.current = null;
+    }
+  }, [top]);
+
   function remove(stop: EditorStop) {
     forgetDraft(stop.id);
     setFocusTarget(addButtonId(stop.dayId));
     track(
       () => itinerary.remove(stop.id),
-      `${stop.place.name} was removed from ${dayLabel(stop.dayId)}.`
+      `${stop.place.name} was removed from ${dayLabel(stop.dayId)}.`,
+      () => {
+        // The message can only take back its own removal, and goes when anything else is on top.
+        const entry = itinerary.topEntry();
+        if (entry?.kind !== "remove" || entry.stop.id !== stop.id) return;
+        const id = toast(`${stop.place.name} removed.`, {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              if (itinerary.topEntry() === entry) itinerary.undo();
+            },
+          },
+        });
+        // The effect below may not have seen the new top yet: drop the older message here.
+        if (removalMessage.current) toast.dismiss(removalMessage.current.id);
+        removalMessage.current = { id, entry };
+      }
     );
   }
 
@@ -476,6 +515,7 @@ export default function ItineraryEditor({
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
+          <UndoButton canUndo={itinerary.canUndo} onUndo={itinerary.undo} />
           <GeneratePanel
             tripId={tripId}
             stopCount={stops.length}
@@ -491,6 +531,8 @@ export default function ItineraryEditor({
           </Button>
         </div>
       </div>
+
+      <Toaster />
 
       <p role="status" aria-live="polite" className="sr-only">
         {busy ? "Saving…" : status}

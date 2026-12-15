@@ -92,6 +92,8 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
   const [error, setError] = useState<StopsError | null>(null);
   const [pending, setPending] = useState(0);
   const [canUndo, setCanUndo] = useState(false);
+  // The entry that Undo would take back now: a message can tell if its own entry is still the top one.
+  const [top, setTop] = useState<UndoEntry | null>(null);
 
   // What is on screen (predicted), and what the server last confirmed. Refs, so a request that
   // answers late reads the latest values.
@@ -117,6 +119,7 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
   const setStack = (next: UndoEntry[]) => {
     stack.current = next;
     setCanUndo(next.length > 0);
+    setTop(next.at(-1) ?? null);
   };
 
   const realId = (id: string) => realIds.current.get(id) ?? id;
@@ -438,6 +441,8 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
     error,
     pending,
     canUndo,
+    top,
+    topEntry: () => stack.current.at(-1) ?? null,
     add,
     move,
     setTime,

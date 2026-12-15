@@ -12,6 +12,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { PlaceCategory } from "@prisma/client";
 import "@/test-support/dom";
 import { chooseOption } from "@/test-support/select";
@@ -143,6 +144,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  toast.dismiss(); // sonner keeps its messages outside the React tree
   savedPlaces.value = null;
   cleanup();
   vi.unstubAllGlobals();
@@ -1937,5 +1939,206 @@ describe("ItineraryEditor: search and map in one view, and Open in map", () => {
     const map = screen.getByTestId("map");
     expect(map.getAttribute("data-center")).toBe("");
     expect(map.getAttribute("data-open-pin")).toBe("");
+  });
+});
+
+describe("taking a removal back (Undo button, Ctrl+Z and the message)", () => {
+  // The server answers with the stops it has: without Place A after the DELETE, with it after the POST.
+  const ok = () => {
+    let removed = false;
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        removed = true;
+        return new Response(null, { status: 204 });
+      }
+      if (init?.method === "POST") removed = false;
+      return json({ stops: removed ? stops.slice(1) : stops });
+    });
+  };
+  // The toolbar button comes first in the page; the message has its own Undo action after it.
+  const undoButton = () => screen.getAllByRole("button", { name: "Undo" })[0];
+
+  async function removeA() {
+    render(<ItineraryEditor {...base} />);
+    await removeStop("Place A");
+    await waitFor(() =>
+      expect((undoButton() as HTMLButtonElement).disabled).toBe(false)
+    );
+  }
+
+  it("has an Undo button that is disabled until something can be taken back", () => {
+    render(<ItineraryEditor {...base} />);
+
+    expect((undoButton() as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("brings a removed stop back when Undo is clicked", async () => {
+    ok();
+    await removeA();
+    expect(screen.queryByText("Place A")).toBeNull();
+
+    await userEvent.click(undoButton());
+
+    expect(await screen.findByText("Place A")).toBeTruthy();
+  });
+
+  it("shows a message with an Undo action after a removal, and the action brings the stop back", async () => {
+    ok();
+    await removeA();
+
+    const toast = (await screen.findAllByText("Place A removed."))[0];
+    await userEvent.click(
+      within(toast.closest("li") as HTMLElement).getByRole("button", {
+        name: "Undo",
+      })
+    );
+
+    expect(await screen.findByText("Place A")).toBeTruthy();
+  });
+
+  it("takes the removal back with Ctrl+Z", async () => {
+    ok();
+    await removeA();
+
+    await userEvent.keyboard("{Control>}z{/Control}");
+
+    expect(await screen.findByText("Place A")).toBeTruthy();
+  });
+
+  it("takes the removal back with Cmd+Z", async () => {
+    ok();
+    await removeA();
+
+    await userEvent.keyboard("{Meta>}z{/Meta}");
+
+    expect(await screen.findByText("Place A")).toBeTruthy();
+  });
+
+  it("leaves Ctrl+Z to a text field", async () => {
+    ok();
+    await removeA();
+    await userEvent.click(screen.getByLabelText("Place"));
+
+    await userEvent.keyboard("{Control>}z{/Control}");
+
+    expect(screen.queryByText("Place A")).toBeNull();
+  });
+
+  it("leaves Ctrl+Z to a time select", async () => {
+    ok();
+    await removeA();
+    screen
+      .getByRole("combobox", { name: "Visit time of Place B hour" })
+      .focus();
+
+    await userEvent.keyboard("{Control>}z{/Control}");
+
+    expect(screen.queryByText("Place A")).toBeNull();
+  });
+
+  it("does nothing on Ctrl+Z when there is nothing to take back", async () => {
+    render(<ItineraryEditor {...base} />);
+
+    await userEvent.keyboard("{Control>}z{/Control}");
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.getByText("Place A")).toBeTruthy();
+  });
+
+  describe("the Undo action of the message only takes back its own removal", () => {
+    const sent = (method: string) =>
+      fetchMock.mock.calls.filter(([, init]) => init?.method === method).length;
+    const messageAction = async () => {
+      const message = (await screen.findAllByText("Place A removed."))[0];
+      return within(message.closest("li") as HTMLElement).getByRole("button", {
+        name: "Undo",
+      });
+    };
+
+    it("is gone, and does nothing, once the toolbar Undo took the removal back", async () => {
+      ok();
+      await removeA();
+      const action = await messageAction();
+
+      await userEvent.click(undoButton());
+      await screen.findByText("Place A");
+      fireEvent.click(action);
+
+      await waitFor(() =>
+        expect(screen.queryByText("Place A removed.")).toBeNull()
+      );
+      expect(sent("POST")).toBe(1);
+      expect(sent("DELETE")).toBe(1);
+    });
+
+    it("does not take back a move made after the removal", async () => {
+      ok();
+      await removeA();
+      const action = await messageAction();
+      await userEvent.click(move("Move to the next day", "Place B"));
+      await waitFor(() => expect(sent("PATCH")).toBe(1));
+
+      fireEvent.click(action);
+
+      await waitFor(() =>
+        expect(screen.queryByText("Place A removed.")).toBeNull()
+      );
+      expect(sent("PATCH")).toBe(1);
+      expect(sent("POST")).toBe(0);
+      expect(screen.queryByText("Place A")).toBeNull();
+    });
+
+    it("is not shown when the removal is not saved", async () => {
+      fetchMock.mockImplementation(async () => json({ error: "x" }, 500));
+      render(<ItineraryEditor {...base} />);
+
+      await removeStop("Place A");
+
+      await screen.findByRole("alert");
+      expect(screen.queryByText("Place A removed.")).toBeNull();
+    });
+
+    it("takes the removal back once when it is clicked twice", async () => {
+      ok();
+      await removeA();
+      const action = await messageAction();
+
+      fireEvent.click(action);
+      fireEvent.click(action);
+
+      await screen.findByText("Place A");
+      expect(sent("POST")).toBe(1);
+    });
+
+    it("keeps one message when a second stop is removed, and it takes back the second stop only", async () => {
+      // A server that remembers which stops are gone (the shared mock knows only Place A).
+      const gone = new Set<string>();
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === "DELETE") {
+          gone.add(String(url).split("/").pop() as string);
+          return new Response(null, { status: 204 });
+        }
+        if (init?.method === "POST")
+          gone.delete(JSON.parse(String(init.body)).placeId.slice(2));
+        return json({ stops: stops.filter((item) => !gone.has(item.id)) });
+      });
+      await removeA();
+      await screen.findAllByText("Place A removed.");
+
+      await removeStop("Place B");
+      await screen.findAllByText("Place B removed.");
+
+      await waitFor(() =>
+        expect(screen.queryByText("Place A removed.")).toBeNull()
+      );
+      const actions = screen
+        .getAllByRole("button", { name: "Undo" })
+        .filter((button) => button.closest("li"));
+      expect(actions).toHaveLength(1);
+      fireEvent.click(actions[0]);
+
+      await screen.findByText("Place B");
+      expect(screen.queryByText("Place A")).toBeNull();
+    });
   });
 });
