@@ -40,6 +40,15 @@ describe("runGenerator", () => {
     ]);
   });
 
+  // @covers US-E8-01 AC6
+  it("gives a place that opens after the start of the day the time it opens, from its opening hours", () => {
+    const days = runGenerator(request, [
+      place("opens-later", { openingHours: "Mo-Su 09:30-18:00" }),
+    ]);
+
+    expect(days[0].stops.map((stop) => stop.visitTime)).toEqual(["09:30"]);
+  });
+
   it("starts with the wishlist, then the best weighted rating", () => {
     const days = runGenerator(request, [
       place("one-review", { averageRating: 5, reviewCount: 1 }),

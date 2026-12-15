@@ -9,8 +9,8 @@ import {
  * The generator of the itinerary as the generation uses it (US-E8-01, #76).
  *
  * This is the only place that knows the shape of the generator of `domain/itinerary/itinerary.ts`
- * (rules of #74). It does not read opening hours yet: that comes with #75, and only this function
- * changes then.
+ * (rules of #74). It passes the opening hours of each place, so a stop is never given a time at which
+ * its place is closed (#75, AC6).
  */
 
 function toTime(minutes: number): string {
@@ -44,6 +44,7 @@ export const runGenerator: PlanGenerator = (request, candidates) => {
       averageRating: place.averageRating,
       reviewCount: place.reviewCount,
       isWishlist: place.isWishlist,
+      openingHours: place.openingHours,
     }))
   );
 
