@@ -11,7 +11,7 @@ describe("Helpful votes - PostgreSQL integration", () => {
 
     const databaseName = databases[0]?.name;
 
-    if (databaseName !== "les_test_db" && databaseName !== "les_test") {
+    if (databaseName !== "les_test_db" && databaseName !== "tripbook_test") {
       throw new Error("Integration test requires a dedicated test database");
     }
 
