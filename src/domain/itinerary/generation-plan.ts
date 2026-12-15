@@ -30,7 +30,8 @@ export interface GenerationCandidate {
 
 /** What the generator is asked for. The hours are "HH:mm", the budget level is €, €€ or €€€. */
 export interface PlanRequest {
-  numberOfDays: number;
+  /** The date of each day of the trip, in order: day N is `dayDates[N - 1]`. The opening hours need it (AC6). */
+  dayDates: Date[];
   budgetLevel: string;
   dayStart: string;
   dayEnd: string;

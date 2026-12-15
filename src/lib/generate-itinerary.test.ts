@@ -44,8 +44,8 @@ function makeTx(
       : {
           cityId: "porto",
           days: [
-            { id: "d1", dayNumber: 1 },
-            { id: "d2", dayNumber: 2 },
+            { id: "d1", dayNumber: 1, date: new Date("2026-12-14T00:00:00Z") },
+            { id: "d2", dayNumber: 2, date: new Date("2026-12-15T00:00:00Z") },
           ],
           itinerary: { id: "i1" },
         };
@@ -261,7 +261,10 @@ describe("generateAndSaveItinerary", () => {
 
     const [request, candidates] = generate.mock.calls[0];
     expect(request).toEqual({
-      numberOfDays: 2,
+      dayDates: [
+        new Date("2026-12-14T00:00:00Z"),
+        new Date("2026-12-15T00:00:00Z"),
+      ],
       budgetLevel: "€€",
       dayStart: "09:00",
       dayEnd: "20:00",

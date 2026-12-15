@@ -5,7 +5,7 @@ lines of the test files. Do not edit it by hand. `npm run lint:docs` (it runs in
 is out of date, or when an MVP criterion has no test and is not marked as manual in
 `scripts/acceptance-table.ts`.
 
-**122 of 143** MVP criteria have an automated test, 12 are checked by hand and 9 are not built yet.
+**123 of 143** MVP criteria have an automated test, 12 are checked by hand and 8 are not built yet.
 
 ## US-A1-01 Register
 
@@ -251,7 +251,7 @@ is out of date, or when an MVP criterion has no test and is not marked as manual
 | AC3 | Given the trip has wishlist places in the city, when I generate, then all of them are included. | [components/ItineraryEditor.test.tsx](../src/components/ItineraryEditor.test.tsx), [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts), [lib/generate-itinerary.test.ts](../src/lib/generate-itinerary.test.ts), [lib/request-generation.test.ts](../src/lib/request-generation.test.ts) |
 | AC4 | Given the budget level I gave, when I generate, then the average price of the stops is at or near the level, and the plan shows the average (a warning if above). | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
 | AC5 | Given the city has too few cheap places, when I generate, then the days are still filled with the closest fit. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
-| AC6 | Given a place with known opening hours, when I generate, then it is never given a visit time at which it is closed, and its visit starts at least 1 hour before it closes. A place with unknown hours, or with hours the check cannot read, can be given any time. | Not built yet |
+| AC6 | Given a place with known opening hours, when I generate, then it is never given a visit time at which it is closed, and its visit starts at least 1 hour before it closes. A place with unknown hours, or with hours the check cannot read, can be given any time. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts), [lib/run-generator.test.ts](../src/lib/run-generator.test.ts) |
 | AC7 | Given the hour limits I gave, when I generate, then every stop, with its visit and the walk to it, falls inside them. | [domain/itinerary/itinerary.test.ts](../src/domain/itinerary/itinerary.test.ts) |
 | AC8 | Given a generated itinerary, when I edit it, then it behaves like a manual one. | [components/ItineraryEditor.test.tsx](../src/components/ItineraryEditor.test.tsx) |
 | AC9 | Given a trip already has stops, when I generate again, then I am asked before they are replaced. | [app/api/trips/[id]/generate/route.test.ts](../src/app/api/trips/[id]/generate/route.test.ts), [components/GeneratePanel.test.tsx](../src/components/GeneratePanel.test.tsx), [components/ItineraryEditor.test.tsx](../src/components/ItineraryEditor.test.tsx), [lib/generate-itinerary.test.ts](../src/lib/generate-itinerary.test.ts), [lib/request-generation.test.ts](../src/lib/request-generation.test.ts) |

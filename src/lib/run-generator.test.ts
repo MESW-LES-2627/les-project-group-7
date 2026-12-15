@@ -22,7 +22,7 @@ function place(
 }
 
 const request = {
-  numberOfDays: 1,
+  dayDates: [new Date("2026-12-14T00:00:00Z")],
   budgetLevel: "€€",
   dayStart: "09:00",
   dayEnd: "20:00",
@@ -38,6 +38,15 @@ describe("runGenerator", () => {
       "09:00",
       expect.stringMatching(/^1\d:\d\d$/),
     ]);
+  });
+
+  // @covers US-E8-01 AC6
+  it("gives a place that opens after the start of the day the time it opens, from its opening hours", () => {
+    const days = runGenerator(request, [
+      place("opens-later", { openingHours: "Mo-Su 09:30-18:00" }),
+    ]);
+
+    expect(days[0].stops.map((stop) => stop.visitTime)).toEqual(["09:30"]);
   });
 
   it("starts with the wishlist, then the best weighted rating", () => {
@@ -77,7 +86,13 @@ describe("runGenerator", () => {
   });
 
   it("gives one planned day for each day of the trip", () => {
-    const days = runGenerator({ ...request, numberOfDays: 3 }, [place("a")]);
+    const days = runGenerator(
+      {
+        ...request,
+        dayDates: [14, 15, 16].map((d) => new Date(`2026-12-${d}T00:00:00Z`)),
+      },
+      [place("a")]
+    );
 
     expect(days.map((day) => day.dayNumber)).toEqual([1, 2, 3]);
   });

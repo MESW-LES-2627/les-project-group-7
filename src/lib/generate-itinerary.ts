@@ -105,7 +105,10 @@ export async function generateAndSaveItinerary(
     where: { id: tripId, userId },
     select: {
       cityId: true,
-      days: { select: { id: true, dayNumber: true } },
+      days: {
+        select: { id: true, dayNumber: true, date: true },
+        orderBy: { dayNumber: "asc" },
+      },
       itinerary: { select: { id: true } },
     },
   });
@@ -126,7 +129,7 @@ export async function generateAndSaveItinerary(
 
   const plan = options.generate(
     {
-      numberOfDays: trip.days.length,
+      dayDates: trip.days.map((day) => day.date),
       budgetLevel: input.budgetLevel,
       dayStart: input.dayStart,
       dayEnd: input.dayEnd,
