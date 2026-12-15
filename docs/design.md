@@ -244,7 +244,7 @@ Design notes:
 - **Source:** [component-diagram.puml](design/component-diagram.puml) (PlantUML)
 
 The component diagram is the solution: how the system is built to solve the problem
-described by the [domain model](#22-domain-model). Green components are built (14 December,
+described by the [domain model](#22-domain-model). Green components are built (15 December,
 Iteration 4), light green ones are partly built (the label says what), yellow ones are
 MVP and not built yet, grey ones are Stretch (designed, not in the MVP).
 The system is the box "DeTourist": the Web App, the Backend, the scripts and the database. The people and the pink clouds
@@ -272,7 +272,7 @@ The system is the box "DeTourist": the Web App, the Backend, the scripts and the
 | Reviews (built) | Post, edit and delete reviews, including the price level. Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011) | Place Catalog |
 | Saved Places (partly built) | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks, the My places page and the saved places panel of the trip planner. Not yet: the lists. Saving a place found on the map would go through Place Catalog (ADR-011) | Place Catalog |
 | Trip Planner (built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the settings box for the optional budget level and hour limits (form and API), the warning when the average price of the trip is above its budget, the warnings when a visit is outside the opening hours of the place or outside the hour limits (and a note when the hours of the place are not known), the walking time estimated between two stops of a day, the places near a stop, and the Generate itinerary button with its panel (budget level, hours, types) and the question before the stops are replaced. Not in the MVP: real travel times from a routing service (Stretch). A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
-| Itinerary Generator (partly built) | Builds an itinerary from the places of the city. Built: the wishlist first, then the best rated, the budget average, the distance, the hour limits given for the generation, one lunch and one dinner a day, bars from 17:00 and a visit time for each kind of place (`src/domain/itinerary/itinerary.ts`), connected to the Generate button through `POST /api/trips/[id]/generate`, which also answers the wishlist places that fit no day, so the person is told which ones were left out. The generator is passed to that endpoint as a function, so it can be replaced (section 5.3). Not yet: the opening hours of the places (#75) | Place Catalog, Saved Places |
+| Itinerary Generator (built) | Builds an itinerary from the places of the city. Built: the wishlist first, then the best rated, the budget average, the distance, the hour limits given for the generation, one lunch and one dinner a day, bars from 17:00, a visit time for each stop and the opening hours of the places: a visit starts only when the place is open and stays open for the next hour, and a place with unknown hours can be given any time (`src/domain/itinerary/itinerary.ts`, #75), connected to the Generate button through `POST /api/trips/[id]/generate`, which also answers the wishlist places that fit no day, so the person is told which ones were left out. The generator is passed to that endpoint as a function, so it can be replaced (section 5.3) | Place Catalog, Saved Places |
 | Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, and loads the demo users, places and sample reviews. They are run by hand and reuse the rules of `src/domain` | Database, Geocoding service (external), Place Catalog rules |
 | Publishing (Stretch) | Published itineraries, sharing, bookmarks                                                                                                                                    | Trip Planner                                                            |
 | Reminders (Stretch)  | Scheduler that sends visit reminders                                                                                                                                         | Trip Planner, Notification service (external)                           |
@@ -942,7 +942,7 @@ generator may use (the wishlist and the best rated places of the chosen types), 
 already has stops, plan the days, replace the stops and save the settings, all in one database transaction. Only
 the planning of the days is likely to change. The generator of #74 was written by another person and
 changed its signature while the button was being built (it takes constraints and places, and answers with stops
-that have a start minute). The backlog already has the next changes, the opening hours of the places (#75) and,
+that have a start minute). The backlog had the next changes, the opening hours of the places (#75, built on 15 Dec) and,
 later, real travel times from a routing service (Stretch). If the button called the generator directly, every one
 of those changes would reach the endpoint, the choice of places and their tests.
 
@@ -956,7 +956,7 @@ calls `options.generate(request, candidates)`. It does not know how the days are
 
 | Pattern role | Concrete implementation | Explanation |
 | --- | --- | --- |
-| Strategy (interface) | `PlanGenerator` in [`src/domain/itinerary/generation-plan.ts`](../src/domain/itinerary/generation-plan.ts) | A function type: a `PlanRequest` (days, budget level, hour limits) and the candidate places in, the planned days with `"HH:mm"` times out. Written in the language of the trip, so it holds no type of the generator. |
+| Strategy (interface) | `PlanGenerator` in [`src/domain/itinerary/generation-plan.ts`](../src/domain/itinerary/generation-plan.ts) | A function type: a `PlanRequest` (the date of each day, budget level, hour limits) and the candidate places in, the planned days with `"HH:mm"` times out. Written in the language of the trip, so it holds no type of the generator. |
 | Concrete strategy | [`runGenerator`](../src/lib/run-generator.ts) in `src/lib/run-generator.ts` | Translates the request into the constraints of [`generateItinerary`](../src/domain/itinerary/itinerary.ts) (the five phases of a day: sights, lunch, sights, dinner, bars) and reads the plan back as days and times. The only file that knows the shape of the algorithm. |
 | Context | [`generateAndSaveItinerary`](../src/lib/generate-itinerary.ts) in `src/lib/generate-itinerary.ts` | Picks the candidates, asks the question, saves the result. Holds the strategy in `options.generate`. |
 | Client | [`POST /api/trips/[id]/generate`](../src/app/api/trips/[id]/generate/route.ts) | Chooses the strategy: it passes `generate: runGenerator`. |
@@ -970,10 +970,15 @@ calls `options.generate(request, candidates)`. It does not know how the days are
 
 - _Benefits:_ when #211 changed the generator, only `run-generator.ts` and its test
   changed (commit 8537a66): the endpoint, the choice of candidates and the transaction stayed as they were. The context is
-  tested with a fake in a few lines, and the opening hours of #75 can be added inside the strategy, or as a second
-  one, without touching the endpoint.
+  tested with a fake in a few lines. The opening hours of #75 were added inside the strategy the same way: the endpoint, the
+  choice of candidates and the transaction did not change. The request did change, because the hours depend on the
+  weekday: `PlanRequest` has `dayDates` instead of the number of days, so the context passes the date of each day
+  (a few lines of `generate-itinerary.ts`) and the strategy passes the hours of each place to the algorithm.
 - _Costs and limits:_ there is one strategy in production, so for now the flexibility is paid for and used only by the
-  tests. The type is synchronous, so real travel times from a routing service would need `Promise<PlannedDay[]>` and the
+  tests. The strategy is also the only place that copies each field of a candidate into the algorithm's own type. In #75
+  the first version forgot to copy `openingHours` there: the field is optional in the algorithm, so the compiler did not
+  complain, and the tests of the algorithm passed. The review found it by running a generation on the data of Porto, and
+  a test of `runGenerator` now covers it. The type is synchronous, so real travel times from a routing service would need `Promise<PlannedDay[]>` and the
   context would have to wait for it inside the transaction. The route chooses the strategy, and the person has no way
   to ask for another algorithm. The strategy answers only the days, so the wishlist places that fit no day are worked out
   by the context, which compares the candidates with the stops (`leftOut` in `generate-itinerary.ts`, shown to the person after
@@ -1208,10 +1213,10 @@ backlog (see the status of each).
 
 ### 6.1. Large Class (and Long Function): the itinerary editor
 
-**Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 1113 lines on `dev` on 13 Dec (933 on 1 Dec), and 1228 lines on 14 Dec, after the Generate button of #76 and its review fixes (#216), which
-added about 115 lines to the same file. The component `ItineraryEditor` alone ran from line 120 to line 727 before #216 (about 608 lines)
+**Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 1113 lines on `dev` on 13 Dec (933 on 1 Dec), 1228 lines on 14 Dec, after the Generate button of #76 and its review fixes (#216), which
+added about 115 lines to the same file, and 1237 lines on 15 Dec, after the time picker of #232 (the rule that saves the time of a stop when the focus leaves its two selects, about 20 lines, is in `TimeField` in the same file). The component `ItineraryEditor` alone ran from line 120 to line 727 before #216 (about 608 lines)
 and runs from line 123 to line 818 now (about 696 lines). It makes 13 React hook calls, the same number as before.
-It owns, at the same time: the stops of every day and their order, the visit times being typed (`timeDrafts`),
+It owns, at the same time: the stops of every day and their order, the visit times chosen and not yet saved (`timeDrafts`),
 the add-a-place search, the tabs of the side panel (Search, Saved, Map, Nearby), the HTTP calls for adding, moving,
 timing and removing a stop with their error messages, the leave-the-page guard, the trip price summary (#70), the limits of the day and their dialog (#145) and, in `StopCard`, the removal question (#186), the warnings of a stop (#67) and, in #216, the Generate button with its panel and its question.
 `StopCard`, `TabStrip` and `TimeField` are in the same file.
@@ -1347,16 +1352,18 @@ opening hours that pass midnight), and the code treats it as a bare string or nu
   files compare them with `<` and `>` on strings (a comment says that `HH:mm` with two digits compares as text in the
   order of the day).
 - [`src/domain/itinerary/itinerary.ts`](../src/domain/itinerary/itinerary.ts): the generator counts in minutes since midnight
-  (`LUNCH_START`, `DINNER_START`, `VISIT_MINUTES`...).
+  (`LUNCH_START`, `DINNER_START`, `VISIT_MINUTES`...) and, since #75, has its own `hhmm` (minutes to `HH:mm`) to ask the
+  opening hours and to give each stop its `visitTime`.
 - [`src/lib/run-generator.ts`](../src/lib/run-generator.ts) (lines 16 to 23): `toTime` and `minutesOf`, the two
-  conversions between those minutes and `HH:mm`, written for the generator.
+  conversions between those minutes and `HH:mm`, written for the generator. `toTime` converts `startMinute` again, although
+  each stop of the plan already has its `visitTime` since #75.
 - [`src/domain/osm/opening-hours.ts`](../src/domain/osm/opening-hours.ts) (`toMinutes`) and
   [`opening-hours-rows.ts`](../src/domain/osm/opening-hours-rows.ts) (`afterMidnight`): a third and a fourth way of
   reading and shifting a time, for the opening hours.
 
 **Design consequences.** Every change of the rules of the time of day has to be found in six places, and the
-next stories need exactly that: the opening hours in the generator (#75) have to compare the minutes of the generator with
-the text of the opening hours. The conversions do not agree on the edges. `toTime` takes the hours modulo 24, so a
+last story needed exactly that: the opening hours in the generator (#75, built on 15 Dec) compare the minutes of the generator with
+the text of the opening hours, and it added a conversion of its own (`hhmm`), because `toTime` is in `src/lib`, outside the domain. The conversions do not agree on the edges. `toTime` takes the hours modulo 24, so a
 time after midnight would be shown as an early morning time (today the end of the day cannot pass 23:59, so it does not
 happen), and the comparison of text works only because every other part writes two digits. A small defect in one of
 them is not caught by the tests of the others.
