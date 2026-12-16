@@ -5,6 +5,8 @@
  * none, and the default of the place category is used instead.
  */
 
+import { VISIT_MINUTES } from "./itinerary";
+
 export const MIN_DURATION_MINUTES = 15;
 export const MAX_DURATION_MINUTES = 720;
 export const DURATION_STEP_MINUTES = 15;
@@ -14,17 +16,6 @@ export const DURATION_ERROR =
 
 export type DurationResult =
   { ok: true; value: number | null } | { ok: false; error: string };
-
-// Keys are the PlaceCategory values of the catalog.
-const DEFAULT_DURATION_MINUTES: Record<string, number> = {
-  MUSEUM: 120,
-  MONUMENT: 60,
-  PARK: 60,
-  RESTAURANT: 90,
-  BAR: 60,
-  CAFE: 45,
-  OTHER: 60,
-};
 
 const FALLBACK_DURATION_MINUTES = 60;
 
@@ -52,7 +43,13 @@ export function parseDurationMinutes(value: unknown): DurationResult {
   return { ok: true, value };
 }
 
-/** The duration a stop gets when the person set none, by the category of its place. */
+/**
+ * The duration a stop gets when the person set none, by the category of its place. It is the visit
+ * length the generator plans with (`VISIT_MINUTES`), so a generated plan has no blocks that overlap.
+ */
 export function defaultDurationMinutes(category: string): number {
-  return DEFAULT_DURATION_MINUTES[category] ?? FALLBACK_DURATION_MINUTES;
+  return (
+    (VISIT_MINUTES as Record<string, number>)[category] ??
+    FALLBACK_DURATION_MINUTES
+  );
 }

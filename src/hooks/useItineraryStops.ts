@@ -102,7 +102,6 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
   const confirmed = useRef(initialStops);
   const queue = useRef<Job[]>([]);
   const running = useRef(false);
-  const undoing = useRef(false);
   const stack = useRef<UndoEntry[]>([]);
   // A stop added before the server answers has a temporary id; this maps it to the real one.
   const realIds = useRef(new Map<string, string>());
@@ -216,6 +215,7 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
     predicted: EditorStop[]
   ): Promise<boolean> {
     const old = shown.current.find((stop) => stop.id === stopId);
+    const startedIn = epoch.current;
     show(predicted);
 
     return enqueue("edit", async () => {
@@ -223,7 +223,13 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
       const result = await updateStop(tripId, id, body);
       const saved = result.ok && result.stops.find((stop) => stop.id === id);
 
-      if (old && saved && !unchanged(old, saved)) {
+      // After a reset the stops are others: this change has nothing to be undone from
+      if (
+        startedIn === epoch.current &&
+        old &&
+        saved &&
+        !unchanged(old, saved)
+      ) {
         setStack([
           ...stack.current,
           { kind: "edit", stopId: id, before: before(old) },
@@ -240,6 +246,7 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
   ): Promise<boolean> {
     const body = addStopBody(dayId, place, visitTime);
     const tempId = `adding-${tempCount.current++}`;
+    const startedIn = epoch.current;
 
     // A place found on OpenStreetMap gets its id from the server: wait for it instead of guessing.
     if (!place.id.startsWith("osm-")) {
@@ -281,7 +288,8 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
       const created = result.stops.find(
         (stop) => !known.has(stop.id) && stop.dayId === dayId
       );
-      if (created) {
+      // After a reset the stops are others: the new stop is not in them, and Undo must not know it
+      if (created && startedIn === epoch.current) {
         realIds.current.set(tempId, created.id);
         show(
           shown.current.map((stop) =>
@@ -355,7 +363,11 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
     }
   ): Promise<boolean> {
     const stop = shown.current.find((item) => item.id === stopId);
-    const { dayId, ...fields } = to;
+    const { dayId, ...given } = to;
+    // A field that is present but undefined is not a change: it would be an empty body for the server.
+    const fields = Object.fromEntries(
+      Object.entries(given).filter(([, value]) => value !== undefined)
+    ) as typeof given;
     const body = {
       ...(dayId !== undefined && dayId !== stop?.dayId && { dayId }),
       ...fields,
@@ -377,6 +389,7 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
 
   function remove(stopId: string): Promise<boolean> {
     const old = shown.current.find((stop) => stop.id === stopId);
+    const startedIn = epoch.current;
     show(without(shown.current, stopId));
 
     return enqueue("remove", async () => {
@@ -384,7 +397,7 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
       const result = await removeStop(tripId, id);
       if (!result.ok) return result;
 
-      if (old)
+      if (old && startedIn === epoch.current)
         setStack([...stack.current, { kind: "remove", stop: { ...old, id } }]);
       return { ok: true, stops: without(confirmed.current, id) };
     });
@@ -441,21 +454,26 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
     return created;
   }
 
+  /**
+   * Takes back the last change. The entry is read when the queued job runs, not when Undo is pressed:
+   * a change that is still being saved pushes its entry only after its answer, and Undo has to take
+   * that one back, not an older one. With nothing to take back, the job does nothing.
+   */
   function undo() {
-    const index = stack.current.length - 1;
-    const entry = stack.current[index];
-    if (!entry || undoing.current) return;
-    undoing.current = true;
-
+    const startedIn = epoch.current;
     void enqueue("undo", async () => {
+      if (startedIn !== epoch.current)
+        return { ok: true, stops: confirmed.current };
+      const index = stack.current.length - 1;
+      const entry = stack.current[index];
+      if (!entry) return { ok: true, stops: confirmed.current };
+
       const result = await sendInverse(entry);
       if (result.ok) {
-        // Entries are only ever pushed on top, so the one that was undone is still at its index.
+        // Jobs run one at a time, so the entry that was undone is still at its index.
         setStack(stack.current.filter((_, at) => at !== index));
       }
       return result;
-    }).then(() => {
-      undoing.current = false;
     });
   }
 
@@ -475,7 +493,8 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
     stops,
     error,
     pending,
-    canUndo,
+    // A change that is still being saved counts: Undo waits for it and takes it back.
+    canUndo: canUndo || pending > 0,
     top,
     topEntry: () => stack.current.at(-1) ?? null,
     add,

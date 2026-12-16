@@ -28,6 +28,8 @@ import type { PlaceItem } from "@/types/place";
 
 interface StopCardProps {
   stop: EditorStop;
+  /** The number of the stop in its day, as its pin on the map shows it (the order of the timetable). */
+  number: number;
   walkingMinutes: number | null;
   visitDate: string;
   dayStart: string | null;
@@ -52,6 +54,7 @@ interface StopCardProps {
 
 export default function StopCard({
   stop,
+  number,
   walkingMinutes,
   visitDate,
   dayStart,
@@ -127,7 +130,7 @@ export default function StopCard({
             aria-hidden
             className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600"
           >
-            {stop.position}
+            {number}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium" title={stop.place.name}>

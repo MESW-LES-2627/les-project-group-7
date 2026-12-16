@@ -8,6 +8,7 @@ import {
   MAX_DURATION_MINUTES,
   DURATION_STEP_MINUTES,
 } from "./duration";
+import { VISIT_MINUTES } from "./itinerary";
 
 // @covers US-E4-01 AC20
 describe("parseDurationMinutes", () => {
@@ -48,6 +49,13 @@ describe("defaultDurationMinutes", () => {
       expect(minutes % DURATION_STEP_MINUTES).toBe(0);
       expect(minutes).toBeGreaterThanOrEqual(MIN_DURATION_MINUTES);
       expect(minutes).toBeLessThanOrEqual(MAX_DURATION_MINUTES);
+    }
+  });
+
+  // A generated plan is laid out with VISIT_MINUTES; a block of another length would overlap the next stop
+  it("is the visit length the generator plans with, for every category", () => {
+    for (const category of Object.values(PlaceCategory)) {
+      expect(defaultDurationMinutes(category)).toBe(VISIT_MINUTES[category]);
     }
   });
 

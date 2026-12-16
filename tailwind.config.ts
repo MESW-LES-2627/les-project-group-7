@@ -13,6 +13,8 @@ const config: Config = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    // The colour classes of the place categories (purple, orange...) are written here, as strings
+    "./src/domain/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {
@@ -25,6 +27,8 @@ const config: Config = {
         amber: themed("amber", [50, 100, 200, 700, 800]),
         indigo: themed("indigo", [50, 200]),
         rose: themed("rose", [50, 200, 700]),
+        purple: themed("purple", [50, 200, 700]),
+        orange: themed("orange", [50, 200, 700]),
       },
       backgroundColor: { white: "rgb(var(--surface) / <alpha-value>)" },
     },

@@ -630,46 +630,10 @@ export default function ItineraryEditor({
         layout={layout}
         plan={
           <section aria-label="Plan" className="min-w-0 space-y-3">
-            <TabStrip
-              label="Days of the trip"
-              idPrefix="day"
-              value={activeDayId}
-              onChange={(id) => {
-                setError(null);
-                setTargetDayId(id);
-              }}
-              className="flex flex-wrap gap-1.5"
-              tabs={days.map((day) => {
-                const count = byDay.get(day.id)?.length ?? 0;
-                return {
-                  id: day.id,
-                  ariaLabel: `Day ${day.dayNumber}, ${count === 1 ? "1 place" : `${count} places`}`,
-                  label: (
-                    <>
-                      Day {day.dayNumber}
-                      {count > 0 && (
-                        <span
-                          aria-hidden
-                          className="ml-1.5 text-xs font-normal opacity-70"
-                        >
-                          {count}
-                        </span>
-                      )}
-                    </>
-                  ),
-                };
-              })}
-            />
-
             {error?.area === "plan" && <ErrorBanner message={error.message} />}
 
             {selectedDay && (
-              <div
-                role="tabpanel"
-                id="day-panel"
-                aria-labelledby={`day-tab-${selectedDay.id}`}
-                className="rounded-2xl border border-slate-200 bg-white"
-              >
+              <div className="rounded-2xl border border-slate-200 bg-white">
                 <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
                   <div className="min-w-0">
                     <h2 className="font-semibold leading-tight">{longDate}</h2>
@@ -710,6 +674,10 @@ export default function ItineraryEditor({
                     end: limits.dayEnd ?? DEFAULT_DAY_END,
                   }}
                   activeDayId={activeDayId}
+                  onSelectDay={(id) => {
+                    setError(null);
+                    setTargetDayId(id);
+                  }}
                   onMove={(id, to) =>
                     reschedule(
                       id,
@@ -741,6 +709,9 @@ export default function ItineraryEditor({
                     return (
                       <StopCard
                         stop={stop}
+                        number={
+                          stopNumbers(sameDay).get(stop.placeId) ?? index + 1
+                        }
                         walkingMinutes={
                           index < 1
                             ? null
@@ -889,10 +860,13 @@ export default function ItineraryEditor({
                     {/* The map takes what is left of its pane; the pane has a height of its own in every layout */}
                     <MapWrapper
                       heightClassName="h-[440px] lg:h-auto lg:min-h-[24rem] lg:flex-1"
-                      places={pins.map((pin) => ({
-                        ...pin,
-                        number: numbers.get(pin.id),
-                      }))}
+                      // Only the pins of the day get a copy: the others keep their object, so the memo of
+                      // a pin holds and the map does not redraw every marker on each render of the editor
+                      places={pins.map((pin) =>
+                        numbers.has(pin.id)
+                          ? { ...pin, number: numbers.get(pin.id) }
+                          : pin
+                      )}
                       center={center}
                       zoom={13}
                       selectedCenter={mapFocus?.center ?? null}

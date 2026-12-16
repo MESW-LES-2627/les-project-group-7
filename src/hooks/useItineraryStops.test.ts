@@ -266,6 +266,72 @@ describe("useItineraryStops: undo", () => {
     expect(result.current.canUndo).toBe(false);
   });
 
+  it("undoes the last change, also when Undo is pressed before that change is saved", async () => {
+    const savedB = [A, { ...B, visitTime: "09:00" }, C];
+    replies.push(ok(savedB));
+    const { result } = setup();
+    await act(async () => void (await result.current.setTime("B", "09:00")));
+
+    const slow = later();
+    replies.push(slow.reply, ok(savedB));
+    act(() => {
+      void result.current.setTime("C", "10:00");
+    });
+    // The second change is still on its way: its entry is not in the stack yet
+    act(() => result.current.undo());
+    await act(async () =>
+      slow.answer(
+        ok([A, { ...B, visitTime: "09:00" }, { ...C, visitTime: "10:00" }])
+      )
+    );
+    await waitFor(() => expect(result.current.pending).toBe(0));
+
+    expect(calls[2]).toMatchObject({
+      url: "/api/trips/t1/stops/C",
+      method: "PATCH",
+    });
+    expect(timeOf(result, "B")).toBe("09:00");
+    expect(result.current.canUndo).toBe(true);
+  });
+
+  it("lets Undo be pressed while the first change is still saving", async () => {
+    const slow = later();
+    replies.push(slow.reply);
+    const { result } = setup();
+    act(() => {
+      void result.current.setTime("B", "09:00");
+    });
+
+    expect(result.current.canUndo).toBe(true);
+    await act(async () =>
+      slow.answer(ok([A, { ...B, visitTime: "09:00" }, C]))
+    );
+  });
+
+  it("keeps a second undo and takes back the next change", async () => {
+    replies.push(
+      ok([A, { ...B, visitTime: "09:00" }, C]),
+      ok([A, { ...B, visitTime: "09:00" }, { ...C, visitTime: "10:00" }]),
+      ok([A, { ...B, visitTime: "09:00" }, C]),
+      ok([A, B, C])
+    );
+    const { result } = setup();
+    await act(async () => void (await result.current.setTime("B", "09:00")));
+    await act(async () => void (await result.current.setTime("C", "10:00")));
+
+    act(() => {
+      result.current.undo();
+      result.current.undo();
+    });
+    await waitFor(() => expect(result.current.pending).toBe(0));
+
+    expect(calls.map((call) => call.url).slice(2)).toEqual([
+      "/api/trips/t1/stops/C",
+      "/api/trips/t1/stops/B",
+    ]);
+    expect(result.current.canUndo).toBe(false);
+  });
+
   it("does nothing on a second undo while one runs", async () => {
     replies.push({ status: 204 }, ok([A, B, C]));
     const { result } = setup();
@@ -360,6 +426,26 @@ describe("useItineraryStops: review fixes", () => {
     replies.push(ok([A, B, C]));
     await act(async () => void (await result.current.setDuration("B", 30)));
     expect(calls.at(-1)).toMatchObject({ url: "/api/trips/t1/stops/B" });
+  });
+
+  it("ignores the answer of a request that was running when the stops were reset", async () => {
+    const created = { ...stop("N", 4), placeId: "cafe" };
+    const slow = later();
+    replies.push(slow.reply);
+    const { result } = setup();
+    act(() => {
+      void result.current.add(
+        { id: "cafe", name: "Cafe", latitude: 41, longitude: -8 },
+        "d1"
+      );
+    });
+    act(() => result.current.reset([A]));
+    await act(async () => slow.answer(ok([A, B, C, created])));
+    await waitFor(() => expect(result.current.pending).toBe(0));
+
+    // the new stops stay, and there is nothing to undo: the add belongs to stops that are gone
+    expect(result.current.stops.map((item) => item.id)).toEqual(["A"]);
+    expect(result.current.canUndo).toBe(false);
   });
 
   it("drops the queued actions when the stops are reset, and shows the new stops", async () => {
@@ -467,6 +553,14 @@ describe("useItineraryStops: reschedule", () => {
       ).toBe(false);
       expect(await result.current.reschedule("D", {})).toBe(false);
       expect(await result.current.reschedule("D", { dayId: "d2" })).toBe(false);
+      // a field that is present but undefined is not a change either
+      expect(
+        await result.current.reschedule("D", {
+          dayId: "d2",
+          visitTime: undefined,
+          durationMinutes: undefined,
+        })
+      ).toBe(false);
     });
 
     expect(calls).toHaveLength(0);

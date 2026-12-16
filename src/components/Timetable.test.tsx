@@ -486,6 +486,19 @@ describe("Timetable: moving and resizing", () => {
     expect(onResize).toHaveBeenLastCalledWith("A", 45);
   });
 
+  it("changes the length from the length that is drawn, when the block is cut at midnight", async () => {
+    const onResize = vi.fn();
+    // 120 minutes from 23:00 are drawn as 60: one step down is 75, not 135
+    renderTimetable([stop("A", "d1", 1, "23:00", 120)], { onResize });
+
+    screen
+      .getByRole("button", { name: "Change the length of Place A" })
+      .focus();
+    await userEvent.keyboard("{ArrowDown}");
+
+    expect(onResize).toHaveBeenLastCalledWith("A", 75);
+  });
+
   it("changes the length with a drag of the handle, and shows it while it moves", () => {
     const onResize = vi.fn();
     renderTimetable([stop("A", "d1", 1, "10:00", 60)], { onResize });
@@ -548,5 +561,107 @@ describe("Timetable: moving and resizing", () => {
     expect(
       screen.queryByRole("button", { name: /Change the length/ })
     ).toBeNull();
+  });
+});
+
+// @covers US-E4-01 AC24
+describe("Timetable: day headers and Without a time stay in view", () => {
+  // The timetable is in a box that scrolls sideways, so `position: sticky` cannot stick to the window:
+  // the box measures how far the page has scrolled and moves the two edges by that much.
+  const scrollerRect = (top: number, height: number) =>
+    vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute("aria-label") === "Timetable of the trip"
+          ? ({ top, height, bottom: top + height } as DOMRect)
+          : ({ top: 0, height: 0, bottom: 0 } as DOMRect);
+      });
+  const stuck = () => {
+    // the two values are on the box that holds the scrollbar and the region, so both read them
+    const style = screen.getByRole("region", {
+      name: "Timetable of the trip",
+    }).parentElement!.style;
+    return [
+      style.getPropertyValue("--stick-top"),
+      style.getPropertyValue("--stick-bottom"),
+    ];
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("moves the day headers down by what the page has scrolled past the top of the timetable", () => {
+    scrollerRect(-300, 1200);
+    renderTimetable([stop("A", "d1", 1, "10:00", 60)]);
+    act(() => void window.dispatchEvent(new Event("scroll")));
+
+    return vi.waitFor(() => expect(stuck()[0]).toBe("300px"));
+  });
+
+  it("keeps the headers where they are while the top of the timetable is in view", () => {
+    scrollerRect(80, 1200);
+    renderTimetable([stop("A", "d1", 1, "10:00", 60)]);
+    act(() => void window.dispatchEvent(new Event("scroll")));
+
+    return vi.waitFor(() => expect(stuck()[0]).toBe("0px"));
+  });
+
+  it("shows a scrollbar above the timetable when the days do not fit, and the two move together", () => {
+    renderTimetable([stop("A", "d1", 1, "10:00", 60)]);
+    const region = screen.getByRole("region", {
+      name: "Timetable of the trip",
+    });
+    const bar = region.parentElement!.querySelector<HTMLElement>(
+      "[data-scrollbar-top]"
+    )!;
+    // jsdom has no layout: the sizes and the scroll position are given by hand
+    const give = (el: HTMLElement, width: number, shown: number) => {
+      let left = 0;
+      Object.defineProperty(el, "scrollWidth", {
+        value: width,
+        configurable: true,
+      });
+      Object.defineProperty(el, "clientWidth", {
+        value: shown,
+        configurable: true,
+      });
+      Object.defineProperty(el, "scrollLeft", {
+        get: () => left,
+        set: (value: number) => (left = value),
+        configurable: true,
+      });
+    };
+    give(region, 2000, 800);
+    give(bar, 800, 800);
+
+    act(() => void window.dispatchEvent(new Event("resize")));
+    return vi.waitFor(() => {
+      expect(bar.style.display).not.toBe("none");
+      expect((bar.firstElementChild as HTMLElement).style.width).toBe("2000px");
+
+      bar.scrollLeft = 300;
+      fireEvent.scroll(bar);
+      expect(region.scrollLeft).toBe(300);
+
+      region.scrollLeft = 500;
+      fireEvent.scroll(region);
+      expect(bar.scrollLeft).toBe(500);
+    });
+  });
+
+  it("has no scrollbar above the timetable when every day fits", () => {
+    renderTimetable([stop("A", "d1", 1, "10:00", 60)]);
+    const bar = screen
+      .getByRole("region", { name: "Timetable of the trip" })
+      .parentElement!.querySelector<HTMLElement>("[data-scrollbar-top]")!;
+
+    expect(bar.style.display).toBe("none");
+  });
+
+  it("never moves the headers past the end of the timetable", () => {
+    scrollerRect(-5000, 1200);
+    renderTimetable([stop("A", "d1", 1, "10:00", 60)]);
+    act(() => void window.dispatchEvent(new Event("scroll")));
+
+    return vi.waitFor(() => expect(parseFloat(stuck()[0])).toBeLessThan(1200));
   });
 });

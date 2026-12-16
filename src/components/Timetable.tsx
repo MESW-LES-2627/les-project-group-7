@@ -54,6 +54,8 @@ export const PX_PER_MINUTE = 1.5;
 const TALL_BLOCK_PX = 72;
 
 const AXIS_WIDTH = "3.5rem";
+/** The height of a day header (h-12), in px at the base size of 16px. */
+const HEADER_PX = 48;
 const STEP_PX = SNAP_MINUTES * PX_PER_MINUTE;
 
 /** The grid of a day, and the area under it for the stops without a time, are what a block is dropped on. */
@@ -115,6 +117,9 @@ const snapToRows: Modifier = ({ transform, draggingNodeRect, over }) => {
   };
 };
 
+/** Moved by the box of the timetable to stay at the top of the window: see the effect in Timetable. */
+const STICK_TOP = { transform: "translateY(var(--stick-top, 0px))" };
+
 const NO_WARNINGS: StopWarnings = {
   opening: null,
   outsidePersonalHours: false,
@@ -131,6 +136,8 @@ interface TimetableProps {
   warningsOf?: (stop: EditorStop) => StopWarnings;
   /** The day that new places go to; its column is scrolled into view when it changes. */
   activeDayId?: string;
+  /** The header of a day was pressed: it is the day that new places go to now. */
+  onSelectDay?: (dayId: string) => void;
   /** A block was dropped on a time of a day: one request for the day and the time. */
   onMove: (stopId: string, to: { dayId: string; visitTime: string }) => void;
   /** The bottom edge of a block was dragged, or its handle used with the keyboard. */
@@ -160,11 +167,18 @@ export default function Timetable({
   renderStop,
   warningsOf = () => NO_WARNINGS,
   activeDayId,
+  onSelectDay,
   onMove,
   onResize,
   onClearTime,
 }: TimetableProps) {
   const scroller = useRef<HTMLDivElement>(null);
+  // The box that holds the scrollbar above and the timetable: the two values of the effect below are set on it
+  const box = useRef<HTMLDivElement>(null);
+  // A second scrollbar, above the headers. The one of the timetable is at its bottom, and the page has
+  // to scroll to the end of a day to reach it. Both move together; the bottom one is hidden.
+  const topBar = useRef<HTMLDivElement>(null);
+  const topBarWidth = useRef<HTMLDivElement>(null);
   const { startHour, endHour } = hourRange(stops, limits);
   const sensors = useSensors(
     // a plain click stays a click: the block opens its popover, it is not a drag of 0 px
@@ -313,6 +327,58 @@ export default function Timetable({
     slots.current = new Map(stops.map((stop) => [stop.id, slotOf(stop)]));
   }, [stops]);
 
+  // The box scrolls sideways, so a `sticky` header would stick to the box and never to the window,
+  // where the page scrolls. Instead, the box says how far the page has scrolled past its top and its
+  // bottom, and the headers and the Without a time areas move by that much (the page stays the only
+  // vertical scroll, AC24).
+  useEffect(() => {
+    const scrolling = scroller.current;
+    const holder = box.current;
+    const bar = topBar.current;
+    const barWidth = topBarWidth.current;
+    if (!scrolling || !holder || !bar || !barWidth) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      // The bar shows only when the days do not fit; it is as wide as the timetable, so it scrolls as far
+      const overflowing = scrolling.scrollWidth > scrolling.clientWidth;
+      bar.style.display = overflowing ? "" : "none";
+      barWidth.style.width = `${scrolling.scrollWidth}px`;
+
+      // The bar and the headers stick to the top of the window: the bar first, the headers under it
+      const rect = scrolling.getBoundingClientRect();
+      const room = Math.max(0, rect.height - HEADER_PX);
+      const past = (px: number) => Math.min(Math.max(0, px), room);
+      holder.style.setProperty(
+        "--stick-top",
+        `${past(bar.offsetHeight - rect.top)}px`
+      );
+      holder.style.setProperty(
+        "--stick-bottom",
+        `${-past(rect.bottom - document.documentElement.clientHeight)}px`
+      );
+    };
+    const schedule = () => {
+      frame ||= requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const resized =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(schedule);
+    resized?.observe(scrolling);
+    if (scrolling.firstElementChild)
+      resized?.observe(scrolling.firstElementChild);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      resized?.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
   useEffect(() => {
     const column = scroller.current?.querySelector<HTMLElement>(
       `[data-day="${activeDayId}"]`
@@ -349,55 +415,85 @@ export default function Timetable({
       onDragEnd={drop}
       onDragCancel={() => setDrag(null)}
     >
-      <div
-        ref={scroller}
-        className="relative overflow-x-auto rounded-b-2xl"
-        // a box that scrolls sideways (many days) has to be reachable from the keyboard
-        tabIndex={0}
-        role="region"
-        aria-label="Timetable of the trip"
-        onFocus={(event) => {
-          focusIn.current =
-            (event.target as HTMLElement)
-              .closest("[data-stop-id]")
-              ?.getAttribute("data-stop-id") ?? null;
-        }}
-      >
-        <div className="flex min-w-max">
-          <div
-            aria-hidden
-            data-axis
-            className="sticky left-0 z-20 shrink-0 border-r border-slate-100 bg-white"
-            style={{ width: AXIS_WIDTH }}
-          >
-            <div className="sticky top-0 z-10 h-12 border-b border-slate-100 bg-white" />
-            <div className="relative" style={{ height: gridHeight }}>
-              {hours.map((hour) => (
-                <span
-                  key={hour}
-                  className="absolute right-2 -translate-y-1/2 text-xs text-slate-500 first:translate-y-0"
-                  style={{ top: (hour - startHour) * 60 * PX_PER_MINUTE }}
-                >
-                  {clock(hour * 60)}
-                </span>
-              ))}
+      <div ref={box}>
+        <div
+          ref={topBar}
+          data-scrollbar-top
+          aria-hidden
+          // the bar is for the mouse: the keyboard scrolls the timetable itself (it is focusable)
+          onScroll={(event) => {
+            const own = event.currentTarget;
+            if (
+              scroller.current &&
+              scroller.current.scrollLeft !== own.scrollLeft
+            )
+              scroller.current.scrollLeft = own.scrollLeft;
+          }}
+          className="relative z-20 overflow-x-auto overflow-y-hidden bg-white"
+          style={{ ...STICK_TOP, display: "none" }}
+        >
+          <div ref={topBarWidth} className="h-px" />
+        </div>
+        <div
+          ref={scroller}
+          className="relative overflow-x-auto rounded-b-2xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          onScroll={(event) => {
+            const own = event.currentTarget;
+            if (topBar.current && topBar.current.scrollLeft !== own.scrollLeft)
+              topBar.current.scrollLeft = own.scrollLeft;
+          }}
+          // a box that scrolls sideways (many days) has to be reachable from the keyboard
+          tabIndex={0}
+          role="region"
+          aria-label="Timetable of the trip"
+          onFocus={(event) => {
+            focusIn.current =
+              (event.target as HTMLElement)
+                .closest("[data-stop-id]")
+                ?.getAttribute("data-stop-id") ?? null;
+          }}
+        >
+          <div className="flex min-w-max">
+            <div
+              aria-hidden
+              data-axis
+              className="sticky left-0 z-20 shrink-0 border-r border-slate-100 bg-white"
+              style={{ width: AXIS_WIDTH }}
+            >
+              <div
+                className="relative z-10 h-12 border-b border-slate-100 bg-white"
+                style={STICK_TOP}
+              />
+              <div className="relative" style={{ height: gridHeight }}>
+                {hours.map((hour) => (
+                  <span
+                    key={hour}
+                    className="absolute right-2 -translate-y-1/2 text-xs text-slate-500 first:translate-y-0"
+                    style={{ top: (hour - startHour) * 60 * PX_PER_MINUTE }}
+                  >
+                    {clock(hour * 60)}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
 
-          {days.map((day) => (
-            <DayColumn
-              key={day.id}
-              day={day}
-              stops={stops.filter((stop) => stop.dayId === day.id)}
-              startHour={startHour}
-              gridHeight={gridHeight}
-              hours={hours}
-              active={day.id === activeDayId}
-              renderStop={renderStop}
-              warningsOf={warningsOf}
-              onResize={onResize}
-            />
-          ))}
+            {days.map((day) => (
+              <DayColumn
+                key={day.id}
+                day={day}
+                stops={stops.filter((stop) => stop.dayId === day.id)}
+                startHour={startHour}
+                gridHeight={gridHeight}
+                hours={hours}
+                active={day.id === activeDayId}
+                count={stops.filter((stop) => stop.dayId === day.id).length}
+                onSelect={onSelectDay}
+                renderStop={renderStop}
+                warningsOf={warningsOf}
+                onResize={onResize}
+              />
+            ))}
+          </div>
         </div>
       </div>
       <DragOverlay dropAnimation={null}>
@@ -427,6 +523,8 @@ function DayColumn({
   gridHeight,
   hours,
   active,
+  count,
+  onSelect,
   renderStop,
   warningsOf,
   onResize,
@@ -437,6 +535,8 @@ function DayColumn({
   gridHeight: number;
   hours: number[];
   active: boolean;
+  count: number;
+  onSelect: TimetableProps["onSelectDay"];
   renderStop: TimetableProps["renderStop"];
   warningsOf: (stop: EditorStop) => StopWarnings;
   onResize: TimetableProps["onResize"];
@@ -467,17 +567,23 @@ function DayColumn({
       data-day={day.id}
       className="min-w-56 flex-1 border-r border-slate-100 last:border-r-0"
     >
-      <div
+      {/* The header is the only way to choose the day: there is no second row of buttons above the timetable */}
+      <button
+        type="button"
+        aria-pressed={active}
+        aria-label={`Day ${day.dayNumber}, ${count === 1 ? "1 place" : `${count} places`}`}
+        onClick={() => onSelect?.(day.id)}
         className={cn(
-          "sticky top-0 z-10 flex h-12 flex-col justify-center border-b border-slate-100 bg-white px-3",
+          "relative z-10 flex h-12 w-full flex-col justify-center border-b border-slate-100 bg-white px-3 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600",
           active && "border-b-2 border-b-indigo-600"
         )}
+        style={STICK_TOP}
       >
-        <p className="text-sm font-semibold leading-tight">
+        <span className="text-sm font-semibold leading-tight">
           Day {day.dayNumber}
-        </p>
-        <p className="text-xs text-slate-500">{date}</p>
-      </div>
+        </span>
+        <span className="text-xs text-slate-500">{date}</span>
+      </button>
 
       <div
         ref={grid.setNodeRef}
@@ -517,9 +623,10 @@ function DayColumn({
           data-without={day.id}
           aria-label={`Without a time, Day ${day.dayNumber}`}
           className={cn(
-            "sticky bottom-0 z-10 space-y-1 border-t border-slate-200 bg-white p-2",
+            "relative z-10 space-y-1 border-t border-slate-200 bg-white p-2",
             tray.isOver && "bg-indigo-50 ring-2 ring-inset ring-indigo-600"
           )}
+          style={{ transform: "translateY(var(--stick-bottom, 0px))" }}
         >
           <p className="text-xs font-medium text-slate-600">Without a time</p>
           <ul className="space-y-1">
@@ -579,7 +686,8 @@ function PlacedBlock({
       />
       <ResizeHandle
         stop={stop}
-        minutes={block.durationMinutes}
+        // the length that is drawn, not the stored one: a block cut at midnight must not jump by the cut part
+        minutes={blockMinutes(block)}
         // a short block keeps its body free: the hit area reaches above the 8 px strip only on a tall one
         tall={blockMinutes(shown) * PX_PER_MINUTE >= TALL_BLOCK_PX}
         onPreview={setLive}
@@ -665,7 +773,9 @@ const blockClass = (stop: EditorStop, timed: boolean) => {
     !timed && "h-auto items-center py-1.5",
     config.bgColor,
     config.borderColor,
-    config.textColor
+    config.textColor,
+    // A solid edge in the colour of the text: the category is read at a glance, also in a short block
+    "border-l-[3px] border-l-current"
   );
 };
 

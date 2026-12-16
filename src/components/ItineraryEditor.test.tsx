@@ -169,7 +169,11 @@ async function removeStop(name: string) {
 }
 
 const tab = (name: string | RegExp) => screen.getByRole("tab", { name });
-const chooseDay = (n: number) => userEvent.click(tab(new RegExp(`^Day ${n}`)));
+// The header of a day in the timetable is what chooses the day
+const dayHeader = (name: string | RegExp) =>
+  screen.getByRole("button", { name });
+const chooseDay = (n: number) =>
+  userEvent.click(dayHeader(new RegExp(`^Day ${n}, `)));
 const openSearch = () => userEvent.click(tab("Search and map"));
 
 it("shows approximate walking times only between consecutive stops of the selected day", async () => {
@@ -403,14 +407,24 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
   });
 });
 
-describe("ItineraryEditor: the strip of days", () => {
-  it("has one tab for each day, with the number of places, and Day 1 is chosen", () => {
+describe("ItineraryEditor: the days", () => {
+  it("has one header for each day, with the number of places, and Day 1 is chosen", () => {
     render(<ItineraryEditor {...base} />);
 
-    expect(screen.getAllByRole("tab", { name: /^Day \d/ })).toHaveLength(3);
-    expect(tab("Day 1, 3 places").getAttribute("aria-selected")).toBe("true");
-    expect(tab("Day 2, 1 place").getAttribute("aria-selected")).toBe("false");
-    expect(tab("Day 3, 0 places")).toBeTruthy();
+    // no second row of buttons above the timetable: its headers are the only way to choose a day
+    expect(
+      screen.queryByRole("tablist", { name: "Days of the trip" })
+    ).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Day \d, / })).toHaveLength(
+      3
+    );
+    expect(dayHeader("Day 1, 3 places").getAttribute("aria-pressed")).toBe(
+      "true"
+    );
+    expect(dayHeader("Day 2, 1 place").getAttribute("aria-pressed")).toBe(
+      "false"
+    );
+    expect(dayHeader("Day 3, 0 places")).toBeTruthy();
   });
 
   it("shows the stops of every day, each in the column of its day", () => {
@@ -424,18 +438,16 @@ describe("ItineraryEditor: the strip of days", () => {
     expect(day(2).queryByText("Place A")).toBeNull();
   });
 
-  it("moves between the days with the arrow keys, and the tab of the chosen day is the one in the tab order", async () => {
+  it("chooses a day with a click or the Enter key on its header", async () => {
     render(<ItineraryEditor {...base} />);
 
-    tab(/^Day 1/).focus();
-    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.click(dayHeader(/^Day 2, /));
+    expect(dayHeader(/^Day 2, /).getAttribute("aria-pressed")).toBe("true");
+    expect(dayHeader(/^Day 1, /).getAttribute("aria-pressed")).toBe("false");
 
-    expect(tab(/^Day 2/).getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(tab(/^Day 2/));
-    expect(tab(/^Day 1/).getAttribute("tabindex")).toBe("-1");
-
-    await userEvent.keyboard("{End}");
-    expect(tab(/^Day 3/).getAttribute("aria-selected")).toBe("true");
+    dayHeader(/^Day 3, /).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(dayHeader(/^Day 3, /).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("says what to do in a day with nothing planned, with the date of the day", async () => {
@@ -581,7 +593,7 @@ describe("ItineraryEditor: the day to add to", () => {
       />
     );
 
-    expect(tab(/^Day 1/).getAttribute("aria-selected")).toBe("true");
+    expect(dayHeader(/^Day 1, /).getAttribute("aria-pressed")).toBe("true");
 
     await addLouvre();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -598,7 +610,7 @@ describe("ItineraryEditor: the day to add to", () => {
 
     view.rerender(<ItineraryEditor {...base} initialStops={[...stops]} />);
 
-    expect(tab(/^Day 2/).getAttribute("aria-selected")).toBe("true");
+    expect(dayHeader(/^Day 2, /).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("puts the focus back in the search box after a place was added", async () => {
