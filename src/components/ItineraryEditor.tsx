@@ -454,7 +454,7 @@ export default function ItineraryEditor({
           action: {
             label: "Undo",
             onClick: () => {
-              if (itinerary.topEntry() === entry) itinerary.undo();
+              if (itinerary.topEntry() === entry) itinerary.undo(entry);
             },
           },
         });

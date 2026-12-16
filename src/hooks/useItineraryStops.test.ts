@@ -294,6 +294,30 @@ describe("useItineraryStops: undo", () => {
     expect(result.current.canUndo).toBe(true);
   });
 
+  it("takes back the given removal, not a later change that is saved first", async () => {
+    replies.push({ status: 204 });
+    const { result } = setup();
+    await act(async () => void (await result.current.remove("C")));
+    const removal = result.current.topEntry()!;
+
+    const slow = later();
+    replies.push(slow.reply, ok([A, B, stop("C2", 3)]));
+    act(() => {
+      void result.current.setTime("B", "09:00");
+    });
+    act(() => result.current.undo(removal));
+    await act(async () => slow.answer(ok([A, { ...B, visitTime: "09:00" }])));
+    await waitFor(() => expect(result.current.pending).toBe(0));
+
+    // the removed stop is added again; the move is not sent back
+    expect(calls.map((call) => call.method)).toEqual([
+      "DELETE",
+      "PATCH",
+      "POST",
+    ]);
+    expect(result.current.topEntry()?.kind).toBe("edit");
+  });
+
   it("lets Undo be pressed while the first change is still saving", async () => {
     const slow = later();
     replies.push(slow.reply);

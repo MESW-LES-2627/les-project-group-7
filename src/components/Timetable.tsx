@@ -95,7 +95,24 @@ const coordinateGetter: KeyboardCoordinateGetter = (
 };
 
 // A drop on Without a time wins where it covers a grid (it sticks to the bottom of the view).
-const collisions: CollisionDetection = (args) => {
+export const collisions: CollisionDetection = (args) => {
+  // dnd-kit measures a drop target without its transform, and the Without a time areas are moved by
+  // one to stay in view (see the effect in Timetable): read where they are on the screen now
+  const at = args.pointerCoordinates;
+  const shown =
+    at &&
+    args.droppableContainers.find((container) => {
+      if (!String(container.id).startsWith("without:")) return false;
+      const rect = container.node.current?.getBoundingClientRect();
+      return (
+        rect !== undefined &&
+        at.x >= rect.left &&
+        at.x <= rect.right &&
+        at.y >= rect.top &&
+        at.y <= rect.bottom
+      );
+    });
+  if (shown) return [{ id: shown.id }];
   const under = pointerWithin(args);
   return under.length > 0
     ? [...under].sort(

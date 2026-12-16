@@ -15,7 +15,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import "@/test-support/dom";
 import { fakeTimetableLayout } from "@/test-support/timetable";
-import Timetable, { PX_PER_MINUTE } from "./Timetable";
+import Timetable, { collisions, PX_PER_MINUTE } from "./Timetable";
 import type {
   EditorDay,
   EditorStop,
@@ -663,5 +663,38 @@ describe("Timetable: day headers and Without a time stay in view", () => {
     act(() => void window.dispatchEvent(new Event("scroll")));
 
     return vi.waitFor(() => expect(parseFloat(stuck()[0])).toBeLessThan(1200));
+  });
+});
+
+describe("Timetable: a drop on the Without a time area where it is shown", () => {
+  const rect = (top: number, bottom: number) =>
+    ({
+      top,
+      bottom,
+      left: 0,
+      right: 200,
+      width: 200,
+      height: bottom - top,
+    }) as DOMRect;
+  const container = (id: string, shownAt: DOMRect) => ({
+    id,
+    node: { current: { getBoundingClientRect: () => shownAt } },
+  });
+
+  it("takes the drop for the area moved up over the grid, although dnd-kit measured it below", () => {
+    const [first] = collisions({
+      pointerCoordinates: { x: 100, y: 720 },
+      droppableContainers: [
+        container("grid:d1", rect(100, 1300)),
+        container("without:d1", rect(700, 750)),
+      ],
+      // the rects of dnd-kit ignore the transform: the area is still under the grid
+      droppableRects: new Map([
+        ["grid:d1", rect(100, 1300)],
+        ["without:d1", rect(1300, 1350)],
+      ]),
+    } as unknown as Parameters<typeof collisions>[0]);
+
+    expect(first.id).toBe("without:d1");
   });
 });

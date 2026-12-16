@@ -458,13 +458,17 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
    * Takes back the last change. The entry is read when the queued job runs, not when Undo is pressed:
    * a change that is still being saved pushes its entry only after its answer, and Undo has to take
    * that one back, not an older one. With nothing to take back, the job does nothing.
+   * `only` takes back that entry and no other: the Undo of a removal message is about its removal,
+   * also when a later change is saved before the job runs.
    */
-  function undo() {
+  function undo(only?: UndoEntry) {
     const startedIn = epoch.current;
     void enqueue("undo", async () => {
       if (startedIn !== epoch.current)
         return { ok: true, stops: confirmed.current };
-      const index = stack.current.length - 1;
+      const index = only
+        ? stack.current.indexOf(only)
+        : stack.current.length - 1;
       const entry = stack.current[index];
       if (!entry) return { ok: true, stops: confirmed.current };
 

@@ -2209,6 +2209,27 @@ describe("taking a removal back (Undo button, Ctrl+Z and the message)", () => {
       expect(screen.queryByText("Place A")).toBeNull();
     });
 
+    it("brings its stop back when clicked while a later move is still saving", async () => {
+      ok();
+      await removeA();
+      const action = await messageAction();
+      const answered = fetchMock.getMockImplementation()!;
+      let finish = () => {};
+      const slow = new Promise<void>((resolve) => (finish = resolve));
+      fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PATCH") await slow;
+        return answered(url, init);
+      });
+      await openStop("Place B");
+      await userEvent.click(move("Move to the next day", "Place B"));
+
+      fireEvent.click(action);
+      finish();
+
+      await waitFor(() => expect(sent("POST")).toBe(1));
+      expect(sent("PATCH")).toBe(1);
+    });
+
     it("is not shown when the removal is not saved", async () => {
       fetchMock.mockImplementation(async () => json({ error: "x" }, 500));
       render(<ItineraryEditor {...base} />);

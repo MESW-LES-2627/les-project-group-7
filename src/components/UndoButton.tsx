@@ -41,7 +41,7 @@ export default function UndoButton({ canUndo, onUndo }: UndoButtonProps) {
       variant="outline"
       size="sm"
       disabled={!canUndo}
-      onClick={onUndo}
+      onClick={() => onUndo()}
       aria-keyshortcuts="Control+Z Meta+Z"
     >
       <Undo2 aria-hidden />
