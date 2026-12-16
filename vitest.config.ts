@@ -16,9 +16,10 @@ export default defineConfig({
       reportOnFailure: true,
       reporter: ["text", "json", "json-summary", "html"],
       reportsDirectory: "./coverage",
-      // CI fails when a change lowers coverage below the level of 2026-12-11 (#215).
+      // CI fails when a change lowers coverage below these numbers, about 1 point under the level of
+      // 16 Dec 2026 (#223, after #215): 98.1 statements and lines, 96.1 branches, 95.2 functions.
       // Raise these when coverage goes up.
-      thresholds: { statements: 92, branches: 94, functions: 90, lines: 92 },
+      thresholds: { statements: 97, branches: 95, functions: 94, lines: 97 },
       // Only the app code counts: scripts/ and prisma/ are one-off tools, and a local .gemini/ or .next/ must not move the number.
       include: ["src/**"],
       exclude: [
@@ -27,6 +28,8 @@ export default defineConfig({
         "**/*.test.ts",
         "**/*.test.tsx",
         "**/*.config.*",
+        // Only hands the auth library (Better Auth) to Next.js: nothing of ours to test, the integration tests call it.
+        "src/app/api/auth/**",
       ],
     },
   },
