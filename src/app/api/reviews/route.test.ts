@@ -5,6 +5,7 @@ const {
   placeCreateMany,
   placeFindFirstOrThrow,
   reviewFindUnique,
+  reviewFindMany,
   reviewCreate,
   transaction,
   requireUser,
@@ -15,6 +16,7 @@ const {
   placeCreateMany: vi.fn(),
   placeFindFirstOrThrow: vi.fn(),
   reviewFindUnique: vi.fn(),
+  reviewFindMany: vi.fn(),
   reviewCreate: vi.fn(),
   transaction: vi.fn(),
   requireUser: vi.fn(),
@@ -25,14 +27,14 @@ const {
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     place: { findUnique: placeFindUnique },
-    review: { findUnique: reviewFindUnique },
+    review: { findUnique: reviewFindUnique, findMany: reviewFindMany },
     $transaction: transaction,
   },
 }));
 vi.mock("@/lib/guard", () => ({ requireUser }));
 vi.mock("@/lib/place-stats", () => ({ refreshPlaceStats, markPlaceVisited }));
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 const tx = {
   review: { create: reviewCreate },
@@ -351,5 +353,44 @@ describe("POST /api/reviews", () => {
 
     expect(response.status).toBe(500);
     expect(transaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("GET /api/reviews", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  const get = (query: string) =>
+    GET(new Request(`http://x/api/reviews${query}`));
+
+  it("answers 400 when the place is not named, and reads nothing", async () => {
+    const response = await get("");
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toMatch(/placeId/);
+    expect(reviewFindMany).not.toHaveBeenCalled();
+  });
+
+  it("lists the reviews of the place, newest first, with the name of the author", async () => {
+    const reviews = [{ id: "r2", user: { id: "u2", username: "rui" } }];
+    reviewFindMany.mockResolvedValue(reviews);
+
+    const response = await get("?placeId=p1");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(reviews);
+    expect(reviewFindMany).toHaveBeenCalledWith({
+      where: { placeId: "p1" },
+      include: { user: { select: { id: true, username: true } } },
+      orderBy: { createdAt: "desc" },
+    });
+  });
+
+  it("answers 500 when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    reviewFindMany.mockRejectedValue(new Error("down"));
+
+    const response = await get("?placeId=p1");
+
+    expect(response.status).toBe(500);
   });
 });
