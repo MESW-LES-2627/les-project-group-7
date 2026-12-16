@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { Star, MapPin, Clock } from "lucide-react";
+import { Star, MapPin, Clock, Ticket } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { getCategoryConfig } from "@/domain/catalog/categories";
@@ -33,6 +33,7 @@ import StarBreakdown from "@/components/StarBreakdown";
 import FilterLinks from "@/components/FilterLinks";
 import PlaceMap from "@/components/PlaceMap";
 import PriceText from "@/components/PriceText";
+import { parseCharge } from "@/domain/osm/osm";
 import { formatDay } from "@/lib/format-date";
 
 export const dynamic = "force-dynamic";
@@ -149,6 +150,8 @@ export default async function PlacePage({
     const search = params.toString();
     return `/places/${place.id}${search ? `?${search}` : ""}#reviews`;
   };
+  // The ticket price of OpenStreetMap, when the place has one that can be read (US-S11-01)
+  const ticketPrices = parseCharge(place.osmCharge);
   // One review per person and place: who wrote one changes it with Edit, there is nothing to write (#187)
   const hasOwnReview =
     session !== null &&
@@ -214,6 +217,13 @@ export default async function PlacePage({
                 <PriceText level={place.priceLevel} />
               </span>
             </div>
+
+            {ticketPrices && (
+              <div className="flex items-start gap-1.5 text-sm text-slate-600">
+                <Ticket className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+                <span>Ticket price: {ticketPrices.join(" · ")}</span>
+              </div>
+            )}
 
             <SavedPlacesProvider loggedIn={session !== null}>
               <SavePlaceButtons

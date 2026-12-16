@@ -48,6 +48,7 @@ interface MockPlaceOverrides {
   city?: { name: string; country: string };
   reviews?: Array<Record<string, unknown>>;
   openingHours?: string | null;
+  osmCharge?: string | null;
   latitude?: number;
   longitude?: number;
 }
@@ -145,6 +146,27 @@ describe("Place page details (AC1)", () => {
       expect.objectContaining({ where: { id: "abc" } })
     );
   });
+});
+
+describe("Ticket price from OpenStreetMap (US-S11-01)", () => {
+  it("shows the price of a place with a charge tag (AC1)", async () => {
+    findUnique.mockResolvedValue(
+      mockPlace({ osmCharge: "8 EUR;4 EUR @ students" })
+    );
+
+    const html = (await renderPage()).replaceAll("<!-- -->", "");
+
+    expect(html).toContain("Ticket price: 8 EUR · 4 EUR (students)");
+  });
+
+  it.each([null, "", "yes"])(
+    "shows no price for a place whose charge tag is %j (AC2)",
+    async (osmCharge) => {
+      findUnique.mockResolvedValue(mockPlace({ osmCharge }));
+
+      expect(await renderPage()).not.toContain("Ticket price");
+    }
+  );
 });
 
 describe("Unknown place (AC5)", () => {
