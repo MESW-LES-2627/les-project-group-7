@@ -83,6 +83,7 @@ const timeOf = (
 ): string | null | undefined =>
   result.current.stops.find((item) => item.id === id)?.visitTime;
 
+// @covers US-E4-01 AC15 AC21 AC28 AC29
 describe("useItineraryStops: fast", () => {
   it("shows the new time before the request answers, then the stops of the server", async () => {
     const slow = later();

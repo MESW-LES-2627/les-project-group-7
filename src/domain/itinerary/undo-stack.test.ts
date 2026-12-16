@@ -12,6 +12,7 @@ const stop = {
   place: { id: "p1", name: "Sé" },
 } as unknown as EditorStop;
 
+// @covers US-E4-01 AC21
 describe("inverseOf", () => {
   it("undoes an add with a DELETE", () => {
     expect(inverseOf({ kind: "add", stopId: "s1" })).toEqual({

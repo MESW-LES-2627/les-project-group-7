@@ -50,6 +50,7 @@ const place = (id: string, number?: number): MapPlace => ({
 
 afterEach(cleanup);
 
+// @covers US-E4-01 AC27
 it("shows the number of a stop of the selected day on its pin, and the plain pin on the others", async () => {
   render(<MapComponent places={[place("A", 2), place("B")]} zoom={15} />);
 

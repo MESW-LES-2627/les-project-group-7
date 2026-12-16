@@ -75,6 +75,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
+// @covers US-E4-01 AC24 AC25
 describe("PlannerPanes: the sizes of the panes", () => {
   it("applies the saved sizes after the first measure, and does not save the default over them", async () => {
     localStorage.setItem(KEY, '{"horizontal":[30,70]}');

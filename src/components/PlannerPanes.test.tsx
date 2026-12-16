@@ -31,6 +31,7 @@ function Field({ name }: { name: "plan" | "side" }) {
   return <input aria-label={name} />;
 }
 
+// @covers US-E4-01 AC24 AC25
 describe("PlannerPanes", () => {
   it.each(["side-by-side", "map-below"] as const)(
     "shows the plan and the map with a divider in %s",

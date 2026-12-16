@@ -2023,6 +2023,7 @@ describe("ItineraryEditor: search and map in one view, and Open in map", () => {
   });
 });
 
+// @covers US-E4-01 AC21 AC22 AC23
 describe("taking a removal back (Undo button, Ctrl+Z and the message)", () => {
   // The server answers with the stops it has: without Place A after the DELETE, with it after the POST.
   const ok = () => {
@@ -2226,6 +2227,7 @@ describe("taking a removal back (Undo button, Ctrl+Z and the message)", () => {
   });
 });
 
+// @covers US-E4-01 AC15 AC21
 describe("moving a block of the timetable with the keyboard", () => {
   let restoreLayout: () => void;
   beforeEach(() => {
@@ -2293,6 +2295,7 @@ describe("moving a block of the timetable with the keyboard", () => {
   });
 });
 
+// @covers US-E4-01 AC24
 describe("ItineraryEditor: the layout buttons", () => {
   const hidden = (el: HTMLElement | null) => !!el?.closest("[inert]");
   const side = () => screen.getByRole("region", { name: "Find places" });
@@ -2342,6 +2345,7 @@ describe("ItineraryEditor: the layout buttons", () => {
   });
 });
 
+// @covers US-E4-01 AC27
 it("numbers the pins of the selected day only, in the order of the timetable", async () => {
   render(<ItineraryEditor {...base} />);
   await openSearch();

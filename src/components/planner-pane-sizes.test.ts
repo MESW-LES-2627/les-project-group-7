@@ -20,6 +20,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
+// @covers US-E4-01 AC25
 describe("isSplit", () => {
   it.each([
     [[30, 70], true],

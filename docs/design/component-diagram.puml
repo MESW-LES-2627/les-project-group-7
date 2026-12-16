@@ -54,6 +54,14 @@ package "Backend" as backend {
 
 component "Import and seed scripts\n(CLI: import-osm, seed)\nPlace Catalog: import,\ndemo data" as scripts <<built>>
 
+package "Planner screen (inside the Web App)" as plannerui {
+  component "ItineraryEditor\n(the page: limits, search,\nside panel, Generate)" as editor <<partial>>
+  component "useItineraryStops\n(hook: optimistic update,\nserial queue, undo, reschedule)" as hook <<built>>
+  component "Timetable, StopCard\n(blocks, drag and resize\nwith @dnd-kit/core,\ncard in a popover)" as timetable <<built>>
+  component "PlannerPanes, LayoutToggle,\nUndoButton, usePlannerLayout\n(resizable panes, 4 layouts)" as panes <<built>>
+  component "Pure rules (src/domain/itinerary)\ntimetable.ts, undo-stack.ts,\nduration.ts, stop-warnings.ts,\nstop-order.ts;\nplanner-pane-sizes.ts" as rules <<built>>
+}
+
 database "PostgreSQL\n(via Prisma)" as db #E8E8E8
 
 }
@@ -68,6 +76,13 @@ user --> web
 admin --> web
 admin --> scripts : runs
 web --> api : HTTPS / JSON
+web ..> editor : contains
+editor ..> hook : stops and actions
+editor ..> timetable : renders
+editor ..> panes : renders
+hook ..> rules : same rules as the server
+timetable ..> rules : layout, drop target
+hook --> api : one PATCH per drag;\nundo = inverse requests
 web --> tiles : map tiles
 web --> db : server-rendered pages\nread places and trips\n(Prisma, not the API)
 api - identity

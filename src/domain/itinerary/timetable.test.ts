@@ -39,6 +39,7 @@ function stop(
   };
 }
 
+// @covers US-E4-01 AC14 AC15 AC16 AC18 AC19 AC20 AC27
 describe("time helpers", () => {
   it("converts between HH:mm and minutes", () => {
     expect(timeToMinutes("10:30")).toBe(630);

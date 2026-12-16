@@ -14,6 +14,11 @@ class "getCategoryIcon(category)" as Factory <<FlyweightFactory>> {
   +getCategoryIcon(category) : DivIcon
 }
 
+class "getNumberedIcon(category, order)" as Factory2 <<FlyweightFactory>> {
+  -NUMBERED_ICON_CACHE : Map<category:order, DivIcon>
+  +getNumberedIcon(category, order) : DivIcon
+}
+
 class "L.DivIcon" as Fly <<Flyweight>> {
   intrinsic state:
   colour and SVG of the type
@@ -26,6 +31,8 @@ class "Marker of a place" as Marker <<client>> {
 
 Marker ..> Factory : icon={getCategoryIcon(place.category)}
 Factory --> Fly : one per type (7),\nshared by all the pins of it
+Marker ..> Factory2 : the stops of the selected day\n(number from stopNumbers)
+Factory2 --> Fly : one per category and number
 Marker --> Fly : draws with it
 note bottom of Factory
   MapClusterMarker does the same for the

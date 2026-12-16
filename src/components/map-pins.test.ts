@@ -5,6 +5,7 @@ import { screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { getCategoryIcon, getNumberedIcon } from "./map-pins";
 
+// @covers US-E4-01 AC27
 describe("getNumberedIcon", () => {
   afterEach(() => document.body.replaceChildren());
 

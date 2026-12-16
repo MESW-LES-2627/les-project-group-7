@@ -25,9 +25,15 @@ class "MapComponent" as Real <<RealSubject>> {
   467 lines, imports Leaflet
 }
 
+class "MapResizeController" as Resize {
+  +MapResizeController()
+  ResizeObserver, invalidateSize
+}
+
 Client ..> Proxy : same props as the map
 Proxy ..> Placeholder : shows it while loading
 Proxy ..> Real : loads it in the browser only,\nthen passes the props on
+Real *-- Resize : child of the map,\nmeasures it again when\nits pane changes size
 note bottom of Real
   Leaflet reads `window` when it is imported,
   so it cannot run during server rendering.

@@ -78,6 +78,7 @@ const block = (name: RegExp | string) => screen.getByRole("button", { name });
 
 afterEach(cleanup);
 
+// @covers US-E4-01 AC14 AC15 AC16 AC17 AC18 AC19
 describe("Timetable", () => {
   it("draws a stop with a time as a block at its minute, as long as its duration", () => {
     renderTimetable([stop("A", "d1", 1, "10:00", 60)]);

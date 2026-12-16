@@ -9,6 +9,7 @@ import {
   DURATION_STEP_MINUTES,
 } from "./duration";
 
+// @covers US-E4-01 AC20
 describe("parseDurationMinutes", () => {
   it("means no duration for null and undefined", () => {
     expect(parseDurationMinutes(null)).toEqual({ ok: true, value: null });

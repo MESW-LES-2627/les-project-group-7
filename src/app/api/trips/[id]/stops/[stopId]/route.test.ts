@@ -63,7 +63,7 @@ beforeEach(() => {
   requireUser.mockResolvedValue({ ok: true, user: { id: "u1" } });
 });
 
-// @covers US-E4-01 AC2 AC3 AC4 AC7 AC8
+// @covers US-E4-01 AC2 AC3 AC4 AC7 AC8 AC16 AC20
 describe("PATCH /api/trips/[id]/stops/[stopId]: move (AC2)", () => {
   it("moves a stop within its day and keeps the positions 1, 2, 3", async () => {
     const response = await patch({ position: 3 }, "s1");

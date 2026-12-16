@@ -17,6 +17,7 @@ const NAMES = [
   "Map only",
 ];
 
+// @covers US-E4-01 AC24
 describe("LayoutToggle", () => {
   it("shows four buttons and presses the chosen one", () => {
     render(<LayoutToggle value="map-below" onChange={() => {}} />);
