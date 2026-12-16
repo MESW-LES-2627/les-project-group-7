@@ -103,4 +103,40 @@ describe("HelpfulVoteButton (US-S9-01)", () => {
     });
     expect(link.getAttribute("href")).toBe("/login");
   });
+  it("keeps the confirmed vote when stale server props arrive", async () => {
+    const view = render(<HelpfulVoteButton {...props} />);
+
+    await userEvent.click(button());
+
+    expect(button().textContent).toContain("Helpful (3)");
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+
+    view.rerender(
+      <HelpfulVoteButton {...props} initialCount={1} initiallyVoted={false} />
+    );
+
+    expect(button().textContent).toContain("Helpful (3)");
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("accepts later server vote changes after the confirmed vote is reflected", async () => {
+    const view = render(<HelpfulVoteButton {...props} />);
+
+    await userEvent.click(button());
+
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+
+    view.rerender(
+      <HelpfulVoteButton {...props} initialCount={3} initiallyVoted={true} />
+    );
+
+    expect(button().getAttribute("aria-pressed")).toBe("true");
+
+    view.rerender(
+      <HelpfulVoteButton {...props} initialCount={2} initiallyVoted={false} />
+    );
+
+    expect(button().textContent).toContain("Helpful (2)");
+    expect(button().getAttribute("aria-pressed")).toBe("false");
+  });
 });

@@ -29,20 +29,25 @@ export default function HelpfulVoteButton({
 }: HelpfulVoteButtonProps) {
   const router = useRouter();
 
-  const [vote, setVote] = useState({
-    helpfulCount: initialCount,
-    hasVoted: initiallyVoted,
-  });
-  // The page reads the votes again after one (router.refresh): what it gives now replaces what is
-  // shown. The button is not remounted for that, so the keyboard focus stays on it.
-  const [given, setGiven] = useState({ initialCount, initiallyVoted });
-  if (
-    given.initialCount !== initialCount ||
-    given.initiallyVoted !== initiallyVoted
-  ) {
-    setGiven({ initialCount, initiallyVoted });
-    setVote({ helpfulCount: initialCount, hasVoted: initiallyVoted });
+  const [confirmedVote, setConfirmedVote] = useState<{
+    helpfulCount: number;
+    hasVoted: boolean;
+  } | null>(null);
+
+  // Clear the confirmed vote once the server reflects it.
+  if (confirmedVote !== null && initiallyVoted === confirmedVote.hasVoted) {
+    setConfirmedVote(null);
   }
+
+  // Keep the confirmed API response until the server reflects the vote.
+  // The button is not remounted, so keyboard focus is preserved.
+  const vote =
+    confirmedVote !== null && initiallyVoted !== confirmedVote.hasVoted
+      ? confirmedVote
+      : {
+          helpfulCount: initialCount,
+          hasVoted: initiallyVoted,
+        };
   const [isVoting, setIsVoting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,7 +58,7 @@ export default function HelpfulVoteButton({
     setError(null);
 
     try {
-      setVote(await toggleHelpfulVote(reviewId, vote.hasVoted));
+      setConfirmedVote(await toggleHelpfulVote(reviewId, vote.hasVoted));
       // Refresh server-rendered reviews, including their ordering.
       router.refresh();
     } catch {
