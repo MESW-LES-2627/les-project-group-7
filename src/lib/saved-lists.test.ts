@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  createList,
-  deleteList,
-  fetchLists,
-  listsApiMocked,
-  renameList,
-} from "./saved-lists";
+import { createList, deleteList, fetchLists, renameList } from "./saved-lists";
 
 const LIST = {
   id: "l1",
@@ -21,19 +15,13 @@ function answer(status: number, body?: unknown) {
   );
 }
 
-describe("the Lists API calls, against the real routes", () => {
+describe("the Lists API calls", () => {
   beforeEach(() => {
-    vi.stubEnv("NEXT_PUBLIC_LISTS_API_MOCK", "false");
     vi.stubGlobal("fetch", fetchMock);
   });
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     fetchMock.mockReset();
-  });
-
-  it("is not mocked when the flag is false", () => {
-    expect(listsApiMocked()).toBe(false);
   });
 
   describe("fetchLists", () => {
@@ -151,27 +139,5 @@ describe("the Lists API calls, against the real routes", () => {
       fetchMock.mockRejectedValueOnce(new Error());
       expect((await deleteList("l1")).ok).toBe(false);
     });
-  });
-});
-
-describe("the Lists API calls, against the mock", () => {
-  beforeEach(() => {
-    vi.stubGlobal("fetch", fetchMock);
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    fetchMock.mockReset();
-  });
-
-  it("uses the mock by default and never calls the network", async () => {
-    expect(listsApiMocked()).toBe(true);
-
-    const created = await createList("Mocked cafés");
-    expect(created.ok).toBe(true);
-    const lists = await fetchLists();
-    expect(lists.ok && lists.lists.map((l) => l.name)).toContain(
-      "Mocked cafés"
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

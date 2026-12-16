@@ -3,7 +3,6 @@ import {
   parseSavedLists,
   type SavedList,
 } from "@/domain/saved-places/saved-lists";
-import { createListsMock } from "./saved-lists.mock";
 
 export const LISTS_API = "/api/lists";
 
@@ -17,22 +16,6 @@ export type ListDeleteResult = { ok: true } | { ok: false; message: string };
 
 const SESSION_EXPIRED = "Your session expired. Log in again.";
 const LIST_GONE = "This list does not exist any more.";
-
-type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
-
-let mock: Fetcher | null = null;
-
-export function listsApiMocked(): boolean {
-  return process.env.NEXT_PUBLIC_LISTS_API_MOCK !== "false";
-}
-
-function listsFetch(path: string, init?: RequestInit): Promise<Response> {
-  if (listsApiMocked()) {
-    mock ??= createListsMock();
-    return mock(path, init);
-  }
-  return fetch(path, init);
-}
 
 async function errorMessage(
   response: Response,
@@ -58,7 +41,7 @@ export async function fetchLists(): Promise<ListsResult> {
   } as const;
 
   try {
-    const response = await listsFetch(LISTS_API, { cache: "no-store" });
+    const response = await fetch(LISTS_API, { cache: "no-store" });
 
     if (response.status === 401) return { ok: false, message: SESSION_EXPIRED };
     if (!response.ok) return failed;
@@ -90,7 +73,7 @@ export async function createList(name: string): Promise<ListResult> {
   const fallback = "Could not create the list. Please try again.";
 
   try {
-    const response = await listsFetch(LISTS_API, {
+    const response = await fetch(LISTS_API, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
@@ -108,14 +91,11 @@ export async function renameList(
   const fallback = "Could not rename the list. Please try again.";
 
   try {
-    const response = await listsFetch(
-      `${LISTS_API}/${encodeURIComponent(id)}`,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
-      }
-    );
+    const response = await fetch(`${LISTS_API}/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
     return await listAnswer(response, fallback);
   } catch {
     return { ok: false, message: fallback };
@@ -129,10 +109,9 @@ export async function deleteList(id: string): Promise<ListDeleteResult> {
   } as const;
 
   try {
-    const response = await listsFetch(
-      `${LISTS_API}/${encodeURIComponent(id)}`,
-      { method: "DELETE" }
-    );
+    const response = await fetch(`${LISTS_API}/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
 
     if ([200, 204, 404].includes(response.status)) return { ok: true };
     if (response.status === 401) return { ok: false, message: SESSION_EXPIRED };
