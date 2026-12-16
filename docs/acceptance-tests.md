@@ -67,7 +67,7 @@ is out of date, or when an MVP criterion has no test and is not marked as manual
 
 | AC | Criterion | Tests |
 | --- | --- | --- |
-| AC1 | Given a place in the catalog, when I open its page, then I see name, type, address, description, average rating, number of reviews and price level. | [app/places/[id]/page.test.tsx](../src/app/places/[id]/page.test.tsx), [domain/catalog/place-details.test.ts](../src/domain/catalog/place-details.test.ts) |
+| AC1 | Given a place in the catalog, when I open its page, then I see name, type, address, description, average rating, number of reviews and price level (a place with a ticket price in OpenStreetMap shows that price instead of the level). | [app/places/[id]/page.test.tsx](../src/app/places/[id]/page.test.tsx), [domain/catalog/place-details.test.ts](../src/domain/catalog/place-details.test.ts) |
 | AC2 | Given the place has opening hours, when I open its page, then I see them in a readable form; otherwise I see "unknown". | [domain/osm/opening-hours-rows.test.ts](../src/domain/osm/opening-hours-rows.test.ts) |
 | AC3 | Given the place has reviews, when I open its page, then I see them newest first, with author, rating, price level and text. | [app/places/[id]/page.test.tsx](../src/app/places/[id]/page.test.tsx), [domain/catalog/place-details.test.ts](../src/domain/catalog/place-details.test.ts) |
 | AC4 | Given the place has no reviews, when I open its page, then I see "no reviews yet" and a way to write the first one. | [app/places/[id]/page.test.tsx](../src/app/places/[id]/page.test.tsx), [domain/catalog/place-details.test.ts](../src/domain/catalog/place-details.test.ts) |

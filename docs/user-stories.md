@@ -328,7 +328,7 @@ the issue is the source of truth and this file is only the overview.
 
 **Acceptance criteria**
 
-1. **Given** a place in the catalog, **when** I open its page, **then** I see name, type, address, description, average rating, number of reviews and price level.
+1. **Given** a place in the catalog, **when** I open its page, **then** I see name, type, address, description, average rating, number of reviews and price level (a place with a ticket price in OpenStreetMap shows that price instead of the level).
 2. **Given** the place has opening hours, **when** I open its page, **then** I see them in a readable form; **otherwise** I see "unknown".
 3. **Given** the place has reviews, **when** I open its page, **then** I see them newest first, with author, rating, price level and text.
 4. **Given** the place has no reviews, **when** I open its page, **then** I see "no reviews yet" and a way to write the first one.
@@ -337,6 +337,7 @@ the issue is the source of truth and this file is only the overview.
 **Business rules**
 
 - The price level shown is the most common price level in the reviews (mode), except that a `fee=no` place stays `FREE` until at least 2 reviews give a paid price.
+- A place with a ticket price in OpenStreetMap shows that price and not the price level, so the page never says "Free" or "Price unknown" next to an amount (US-S11-01). Each review keeps its own price level.
 
 **Out of scope**
 
@@ -1313,6 +1314,8 @@ at sprint planning, with the same template.
 **Business rules**
 
 - Parsing of the tag is unit tested; amounts are shown as given.
+- A tag is shown only when every price in it can be read as an amount with its currency (`5 EUR`, `3 EUR;1.5 EUR @ students`). Otherwise no price is shown, so a discount never appears as the only price.
+- On the place page the ticket price takes the place of the price level (US-B4-01).
 
 ## S12 Budget in euros per day
 
