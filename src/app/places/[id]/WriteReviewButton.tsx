@@ -40,10 +40,13 @@ export default function WriteReviewButton({
     handleSubmitReview,
     handleHelpfulVote,
     votingReviewId,
-    voteError,reviewSort,
+    voteError,
+    reviewSort,
     handleReviewSortChange,
   } = usePlaceReviews({
     currentUsername,
+    // The reviews of the page behind show the same votes
+    onVoted: () => router.refresh(),
     onPlaceUpdated: () => {
       refreshOnClose.current = true;
     },

@@ -68,7 +68,6 @@ export default async function PlacePage({
     where: { id },
     include: {
       city: { select: { id: true, name: true, country: true } },
-
       reviews: {
         include: {
           user: {
@@ -133,22 +132,16 @@ export default async function PlacePage({
 
   // shortcut: all reviews of a place are loaded and sorted in memory, then cut into pages of 10 (#187); ask the
   // database for one page when a place passes ~100 reviews.
-  // The review of the logged-in user comes first, then the others, newest first
-
+  // The review of the logged-in user comes first, then the others: newest first, or the most helpful first
+  // and the newest first among equals (US-S9-01)
   const reviewSort = query.sort === "most_helpful" ? "most_helpful" : "newest";
-
-  const orderedReviews =
+  const byDate = newestFirst(place.reviews);
+  const orderedReviews = ownReviewsFirst(
     reviewSort === "most_helpful"
-      ? [...place.reviews].sort(
-          (a, b) =>
-            b._count.helpfulVotes - a._count.helpfulVotes ||
-            b.createdAt.getTime() - a.createdAt.getTime()
-        )
-      : ownReviewsFirst(
-          newestFirst(place.reviews),
-          (rev) => session !== null && rev.userId === session.user.id
-        );
-
+      ? byDate.sort((a, b) => b._count.helpfulVotes - a._count.helpfulVotes)
+      : byDate,
+    (rev) => session !== null && rev.userId === session.user.id
+  );
   // All reviews, or only the ones of the rating chosen in the address (#187)
   const stars = starCounts(orderedReviews);
   const chosen = chosenStars(query.stars, stars);

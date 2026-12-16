@@ -429,18 +429,18 @@ describe("ReviewModal: helpful votes (#209)", () => {
     expect(onHelpfulVote).not.toHaveBeenCalled();
   });
 
-  it("disables helpful voting for anonymous visitors", () => {
+  it("sends an anonymous visitor to the login instead of voting", () => {
     renderModal({
       username: null,
       reviews: [review("1", "rui", "Public review")],
       onHelpfulVote: vi.fn(),
     });
 
-    const button = screen.getByRole("button", {
-      name: /mark review by rui as helpful/i,
+    const link = screen.getByRole("link", {
+      name: /log in to mark review by rui as helpful/i,
     });
 
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(link.getAttribute("href")).toBe("/login");
   });
 
   it("disables voting while a vote is being processed", () => {
@@ -493,7 +493,7 @@ describe("ReviewModal: helpful votes (#209)", () => {
     expect(onReviewSortChange).toHaveBeenCalledWith("most_helpful");
   });
 
-  it("preserves backend order when Most helpful is selected", () => {
+  it("keeps the own review first and the order of the server for the others", () => {
     renderModal({
       username: "ana",
       reviewSort: "most_helpful",
@@ -514,8 +514,8 @@ describe("ReviewModal: helpful votes (#209)", () => {
     });
 
     expect(reviewTexts()).toEqual([
-      "newer review",
       "mine review",
+      "newer review",
       "older review",
     ]);
   });

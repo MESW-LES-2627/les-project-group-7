@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useRef, useState } from "react";
@@ -6,6 +5,10 @@ import type { PlaceItem } from "@/components/PlaceExplorer";
 import type { ReviewItem } from "@/components/ReviewModal";
 import type { PriceLevel } from "@/domain/reviews/rating";
 import { failureMessage } from "@/domain/reviews/review-form";
+import {
+  HELPFUL_VOTE_FAILED,
+  toggleHelpfulVote,
+} from "@/lib/toggle-helpful-vote";
 
 const POST_FAILED = "Could not post the review, try again";
 
@@ -14,11 +17,14 @@ type ReviewSort = "newest" | "most_helpful";
 interface UsePlaceReviewsOptions {
   currentUsername: string | null;
   onPlaceUpdated: (updatedPlace: PlaceItem, createdReview?: ReviewItem) => void;
+  /** A helpful vote was saved: the page behind the dialog may show the same review. */
+  onVoted?: () => void;
 }
 
 export function usePlaceReviews({
   currentUsername,
   onPlaceUpdated,
+  onVoted,
 }: UsePlaceReviewsOptions) {
   const [activeReviewPlace, setActiveReviewPlace] = useState<PlaceItem | null>(
     null
@@ -37,16 +43,25 @@ export function usePlaceReviews({
   // memoized map pins, and a new function on every render would re-render them.
   // Number of the last load started: a slow answer of an earlier one is dropped, so the place shown keeps its own reviews
   const latestLoad = useRef(0);
+  // While the list is read in another order a vote waits: the answer could undo what the vote shows
+  const sorting = useRef(false);
 
   const fetchReviewsForPlace = useCallback(
-    async (placeId: string, sort: ReviewSort = "newest") => {
+    async (
+      placeId: string,
+      sort: ReviewSort = "newest",
+      // the same reviews in another order: they stay on screen until the answer
+      keepList = false
+    ) => {
       const load = ++latestLoad.current;
       const isLatest = () => load === latestLoad.current;
 
       // The reviews of the place opened before must not show while these load (#187)
-      setReviewsList([]);
+      if (!keepList) {
+        setReviewsList([]);
+        setIsLoadingReviews(true);
+      }
       setReviewsFailed(false);
-      setIsLoadingReviews(true);
 
       try {
         const res = await fetch(
@@ -92,7 +107,10 @@ export function usePlaceReviews({
   const handleReviewSortChange = (sort: ReviewSort) => {
     setReviewSort(sort);
     if (activeReviewPlace) {
-      void fetchReviewsForPlace(activeReviewPlace.id, sort);
+      sorting.current = true;
+      void fetchReviewsForPlace(activeReviewPlace.id, sort, true).finally(
+        () => (sorting.current = false)
+      );
     }
   };
 
@@ -167,13 +185,14 @@ export function usePlaceReviews({
 
   const handleHelpfulVote = async (reviewId: string) => {
     if (!currentUsername || votingReviewId || isLoadingReviews) return;
+    if (sorting.current) return;
 
     const review = reviewsList.find((item) => item.id === reviewId);
     if (!review) return;
 
     // Users cannot vote on their own reviews.
     if (
-      review.user.username.toLowerCase() === currentUsername.toLowerCase()
+      review.user?.username?.toLowerCase() === currentUsername.toLowerCase()
     ) {
       return;
     }
@@ -182,21 +201,7 @@ export function usePlaceReviews({
     setVoteError(null);
 
     try {
-      const res = await fetch(
-        `/api/reviews/${encodeURIComponent(reviewId)}/helpful`,
-        {
-          method: review.hasVoted ? "DELETE" : "POST",
-        }
-      );
-
-      if (!res.ok) {
-        throw new Error("Could not update helpful vote");
-      }
-
-      const data: {
-        helpfulCount: number;
-        hasVoted: boolean;
-      } = await res.json();
+      const data = await toggleHelpfulVote(reviewId, Boolean(review.hasVoted));
 
       setReviewsList((prev) =>
         prev.map((item) =>
@@ -209,8 +214,9 @@ export function usePlaceReviews({
             : item
         )
       );
+      onVoted?.();
     } catch {
-      setVoteError("Could not update helpful vote. Please try again.");
+      setVoteError(HELPFUL_VOTE_FAILED);
     } finally {
       setVotingReviewId(null);
     }

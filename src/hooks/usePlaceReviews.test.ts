@@ -208,6 +208,54 @@ describe("usePlaceReviews: posting a review (#187, AC3)", () => {
 // Task #209 - Helpful Votes Frontend
 
 describe("usePlaceReviews: helpful votes (#209)", () => {
+  it("tells the page behind after a saved vote, and not after a failed one", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json([{ ...review("r1"), helpfulCount: 0, hasVoted: false }])
+      )
+      .mockResolvedValueOnce(json({ helpfulCount: 1, hasVoted: true }))
+      .mockResolvedValueOnce(new Response(null, { status: 500 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const onVoted = vi.fn();
+    const { result } = renderHook(() =>
+      usePlaceReviews({
+        currentUsername: "ana",
+        onPlaceUpdated: vi.fn(),
+        onVoted,
+      })
+    );
+    act(() => result.current.openReviewModal(place("A")));
+    await waitFor(() => expect(result.current.reviewsList).toHaveLength(1));
+
+    await act(async () => result.current.handleHelpfulVote("r1"));
+    await act(async () => result.current.handleHelpfulVote("r1"));
+
+    expect(onVoted).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the reviews on screen while they are read in another order, and waits to vote", async () => {
+    let answer: (response: unknown) => void = () => {};
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        json([{ ...review("r1"), helpfulCount: 0, hasVoted: false }])
+      )
+      .mockReturnValueOnce(new Promise((r) => (answer = r)));
+    vi.stubGlobal("fetch", fetchMock);
+    const { result } = setup();
+    act(() => result.current.openReviewModal(place("A")));
+    await waitFor(() => expect(result.current.reviewsList).toHaveLength(1));
+
+    act(() => result.current.handleReviewSortChange("most_helpful"));
+    await act(async () => result.current.handleHelpfulVote("r1"));
+
+    expect(result.current.isLoadingReviews).toBe(false);
+    expect(result.current.reviewsList).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await act(async () => answer(json([])));
+  });
+
   it("adds a helpful vote with POST and updates the review", async () => {
     const fetchMock = vi
       .fn()

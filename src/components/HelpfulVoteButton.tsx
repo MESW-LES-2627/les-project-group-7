@@ -1,10 +1,14 @@
-
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ThumbsUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  HELPFUL_VOTE_FAILED,
+  toggleHelpfulVote,
+} from "@/lib/toggle-helpful-vote";
 
 interface HelpfulVoteButtonProps {
   reviewId: string;
@@ -25,8 +29,20 @@ export default function HelpfulVoteButton({
 }: HelpfulVoteButtonProps) {
   const router = useRouter();
 
-  const [helpfulCount, setHelpfulCount] = useState(initialCount);
-  const [hasVoted, setHasVoted] = useState(initiallyVoted);
+  const [vote, setVote] = useState({
+    helpfulCount: initialCount,
+    hasVoted: initiallyVoted,
+  });
+  // The page reads the votes again after one (router.refresh): what it gives now replaces what is
+  // shown. The button is not remounted for that, so the keyboard focus stays on it.
+  const [given, setGiven] = useState({ initialCount, initiallyVoted });
+  if (
+    given.initialCount !== initialCount ||
+    given.initiallyVoted !== initiallyVoted
+  ) {
+    setGiven({ initialCount, initiallyVoted });
+    setVote({ helpfulCount: initialCount, hasVoted: initiallyVoted });
+  }
   const [isVoting, setIsVoting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,58 +53,62 @@ export default function HelpfulVoteButton({
     setError(null);
 
     try {
-      const response = await fetch(
-        `/api/reviews/${encodeURIComponent(reviewId)}/helpful`,
-        {
-          method: hasVoted ? "DELETE" : "POST",
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error("Could not update helpful vote");
-      }
-
-      const data: {
-        helpfulCount: number;
-        hasVoted: boolean;
-      } = await response.json();
-
-      setHelpfulCount(data.helpfulCount);
-      setHasVoted(data.hasVoted);
-
+      setVote(await toggleHelpfulVote(reviewId, vote.hasVoted));
       // Refresh server-rendered reviews, including their ordering.
       router.refresh();
     } catch {
-      setError("Could not update helpful vote. Please try again.");
+      setError(HELPFUL_VOTE_FAILED);
     } finally {
       setIsVoting(false);
     }
   };
 
+  const content = (
+    <>
+      <ThumbsUp className="h-3.5 w-3.5" />
+      Helpful ({vote.helpfulCount})
+    </>
+  );
+
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      <Button
-        type="button"
-        variant={hasVoted ? "secondary" : "outline"}
-        size="sm"
-        className="h-8 gap-1.5 px-2.5 text-xs"
-        onClick={handleVote}
-        disabled={!canVote || isOwnReview || isVoting}
-        aria-pressed={hasVoted}
-        aria-label={
-          hasVoted
-            ? `Remove helpful vote from review by ${author}`
-            : `Mark review by ${author} as helpful`
-        }
-      >
-        <ThumbsUp className="h-3.5 w-3.5" />
-        Helpful ({helpfulCount})
-      </Button>
+      {canVote ? (
+        <Button
+          type="button"
+          variant={vote.hasVoted ? "secondary" : "outline"}
+          size="sm"
+          className="h-8 gap-1.5 px-2.5 text-xs"
+          onClick={handleVote}
+          disabled={isOwnReview || isVoting}
+          aria-pressed={vote.hasVoted}
+          aria-label={
+            vote.hasVoted
+              ? `Remove helpful vote from review by ${author}`
+              : `Mark review by ${author} as helpful`
+          }
+        >
+          {content}
+        </Button>
+      ) : (
+        // A visitor cannot vote: the same button leads to the login, and says so
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="h-8 gap-1.5 px-2.5 text-xs"
+        >
+          <Link
+            href="/login"
+            title="Log in to vote"
+            aria-label={`Log in to mark review by ${author} as helpful (${vote.helpfulCount})`}
+          >
+            {content}
+          </Link>
+        </Button>
+      )}
 
       {isOwnReview && (
-        <span className="text-xs text-slate-500">
-          Your review
-        </span>
+        <span className="text-xs text-slate-500">Your review</span>
       )}
 
       {error && (

@@ -69,13 +69,14 @@ interface ReviewModalProps {
   currentUsername: string | null;
 
   /**
-   * Show the button that opens the page of the place.
-   * It is hidden on that page itself.
+   * Show the button that opens the page of the place. It is hidden on that page itself, where the
+   * button would lead to the page the person is already on.
    */
   showPlaceLink?: boolean;
 
   reviews: ReviewItem[];
   isLoadingReviews: boolean;
+  /** The reviews could not be loaded: the list says so, with a button to try again. */
   reviewsFailed?: boolean;
   onRetryReviews?: () => void;
 
@@ -113,10 +114,11 @@ export default function ReviewModal({
   reviewSort = "newest",
   onReviewSortChange,
 }: ReviewModalProps) {
-  // No defaults: the reviewer chooses the rating and price level.
+  // No defaults: the reviewer chooses the rating and the price level, the form does not guess them
   const [rating, setRating] = useState<number | null>(null);
   const [priceLevel, setPriceLevel] = useState<PriceLevel | null>(null);
   const [comment, setComment] = useState("");
+  // The messages of the missing fields appear after the first try to post, not while typing (#187)
   const [showErrors, setShowErrors] = useState(false);
 
   useEffect(() => {
@@ -149,7 +151,7 @@ export default function ReviewModal({
 
     if (!rating || !priceLevel || Object.keys(missing).length > 0) {
       setShowErrors(true);
-
+      // The focus goes to the first field that is missing, where its message is read
       const first = missing.rating
         ? "#review-rating button"
         : missing.priceLevel
@@ -165,12 +167,15 @@ export default function ReviewModal({
 
   const categoryConfig = getCategoryConfig(place.category);
 
+  // The review of the logged-in user comes first (the usernames are compared without case, as for the
+  // "already reviewed" notice)
   const isOwnReview = (review: ReviewItem) =>
     Boolean(currentUsername) &&
     review.user?.username?.toLowerCase() === currentUsername?.toLowerCase();
 
   return (
     <Dialog open={Boolean(place)} onOpenChange={(open) => !open && onClose()}>
+      {/* Wider on bigger screens, up to 768 px (#187) */}
       <DialogContent
         onClose={onClose}
         className="p-5 [overflow-wrap:anywhere] sm:max-w-xl sm:p-6 lg:max-w-2xl 2xl:max-w-3xl"
@@ -206,6 +211,7 @@ export default function ReviewModal({
               </DialogDescription>
             </div>
 
+            {/* A place that was only found on the map is not in the catalog yet, so it has no page */}
             {showPlaceLink && !place.isDiscovered && (
               <Button
                 asChild
@@ -246,7 +252,9 @@ export default function ReviewModal({
           </div>
         )}
 
-        {/* Review Form */}
+        {/* Review Form: one review per user and place, so a user who reviewed it sees a notice. While the
+            reviews load it is not known yet, so a grey block holds the place of the form: the form does not jump in
+            (the list below says it is loading). */}
         {currentUsername && isLoadingReviews ? (
           <div
             data-testid="review-form-skeleton"
@@ -306,6 +314,7 @@ export default function ReviewModal({
               )}
             </div>
 
+            {/* Next to the buttons, where the person is looking when the post fails (AC3) */}
             {errorMessage && (
               <div
                 role="alert"
@@ -367,6 +376,7 @@ export default function ReviewModal({
             <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
               <MessageSquare className="h-3.5 w-3.5 text-slate-500" />
               Recent reviews
+              {/* No count while loading or after a failure: "(0)" would say there are none */}
               {!isLoadingReviews && !reviewsFailed && ` (${reviews.length})`}
             </h4>
 
@@ -419,11 +429,12 @@ export default function ReviewModal({
               place.
             </p>
           ) : (
-            <div className="max-h-48 space-y-2.5 overflow-y-auto overscroll-contain pr-1 md:max-h-[40dvh]">
-              {(reviewSort === "most_helpful"
-                ? reviews
-                : ownReviewsFirst(reviews, isOwnReview)
-              ).map((review) => (
+            <div
+              // 192 px on a phone, 40% of the window from a tablet up; at its end it does not scroll the page (#187)
+              className="max-h-48 space-y-2.5 overflow-y-auto overscroll-contain pr-1 md:max-h-[40dvh]"
+            >
+              {/* The server gives the order chosen; the own review goes first in both */}
+              {ownReviewsFirst(reviews, isOwnReview).map((review) => (
                 <Card key={review.id} className="border-slate-100 bg-slate-50">
                   <CardContent className="p-2.5 text-xs">
                     <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 text-xs text-slate-500">
@@ -456,28 +467,45 @@ export default function ReviewModal({
 
                     {/* Helpful vote button */}
                     <div className="mt-2 flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant={review.hasVoted ? "secondary" : "outline"}
-                        size="sm"
-                        className="h-7 gap-1.5 px-2 text-xs"
-                        onClick={() => onHelpfulVote?.(review.id)}
-                        disabled={
-                          !currentUsername ||
-                          isOwnReview(review) ||
-                          !onHelpfulVote ||
-                          votingReviewId !== null
-                        }
-                        aria-pressed={Boolean(review.hasVoted)}
-                        aria-label={
-                          review.hasVoted
-                            ? `Remove helpful vote from review by ${review.user?.username || "anonymous"}`
-                            : `Mark review by ${review.user?.username || "anonymous"} as helpful`
-                        }
-                      >
-                        <ThumbsUp className="h-3.5 w-3.5" />
-                        Helpful ({review.helpfulCount ?? 0})
-                      </Button>
+                      {currentUsername ? (
+                        <Button
+                          type="button"
+                          variant={review.hasVoted ? "secondary" : "outline"}
+                          size="sm"
+                          className="h-7 gap-1.5 px-2 text-xs"
+                          onClick={() => onHelpfulVote?.(review.id)}
+                          disabled={
+                            isOwnReview(review) ||
+                            !onHelpfulVote ||
+                            votingReviewId !== null
+                          }
+                          aria-pressed={Boolean(review.hasVoted)}
+                          aria-label={
+                            review.hasVoted
+                              ? `Remove helpful vote from review by ${review.user?.username || "anonymous"}`
+                              : `Mark review by ${review.user?.username || "anonymous"} as helpful`
+                          }
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" />
+                          Helpful ({review.helpfulCount ?? 0})
+                        </Button>
+                      ) : (
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1.5 px-2 text-xs"
+                        >
+                          <Link
+                            href="/login"
+                            title="Log in to vote"
+                            aria-label={`Log in to mark review by ${review.user?.username || "anonymous"} as helpful (${review.helpfulCount ?? 0})`}
+                          >
+                            <ThumbsUp className="h-3.5 w-3.5" />
+                            Helpful ({review.helpfulCount ?? 0})
+                          </Link>
+                        </Button>
+                      )}
 
                       {isOwnReview(review) && (
                         <span className="text-xs text-slate-500">

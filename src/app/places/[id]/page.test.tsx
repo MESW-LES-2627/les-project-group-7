@@ -71,7 +71,6 @@ function mockPlace(overrides: MockPlaceOverrides = {}) {
   };
 }
 
-
 function review(id: string, iso: string, extra: Record<string, unknown> = {}) {
   return {
     id,
@@ -85,7 +84,6 @@ function review(id: string, iso: string, extra: Record<string, unknown> = {}) {
     ...extra,
   };
 }
-
 
 async function renderPage(
   id = "p1",
@@ -746,7 +744,6 @@ describe("Where the place is on a map (#187)", () => {
   });
 });
 
-
 describe("Most helpful review sorting (Task #209)", () => {
   const reviews = () => [
     review("r1", "2026-01-01", {
@@ -776,6 +773,18 @@ describe("Most helpful review sorting (Task #209)", () => {
     );
     expect(html.indexOf("Review with two votes")).toBeLessThan(
       html.indexOf("Newest review with no votes")
+    );
+  });
+
+  it("keeps the own review first also when sorting by most helpful", async () => {
+    getSession.mockResolvedValue({ user: { id: "user-2", username: "ana" } });
+    findVisit.mockResolvedValue(null);
+    findUnique.mockResolvedValue(mockPlace({ reviews: reviews() }));
+
+    const html = await renderPage("p1", { sort: "most_helpful" });
+
+    expect(html.indexOf("Newest review with no votes")).toBeLessThan(
+      html.indexOf("Old review with most votes")
     );
   });
 
@@ -813,4 +822,3 @@ describe("Most helpful review sorting (Task #209)", () => {
     expect(html).toContain("sort=most_helpful");
   });
 });
-
