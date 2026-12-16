@@ -64,4 +64,39 @@ describe("DeleteTripDialog", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it("keeps the dialog open and says why when the trip cannot be deleted, so the person can try again", async () => {
+    deleteTrip.mockResolvedValue({ ok: false, message: "Trip not found" });
+
+    await confirmDelete();
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Trip not found"
+    );
+    expect(router.push).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("closes with Escape, and forgets the old message when it is opened again", async () => {
+    deleteTrip.mockResolvedValue({ ok: false, message: "Trip not found" });
+    const user = userEvent.setup();
+
+    await confirmDelete();
+    await screen.findByRole("alert");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Delete trip" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("does not close while the request is on its way", async () => {
+    deleteTrip.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+
+    await confirmDelete();
+    await user.keyboard("{Escape}");
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
 });
