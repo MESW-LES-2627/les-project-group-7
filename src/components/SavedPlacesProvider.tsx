@@ -34,7 +34,7 @@ interface SavedPlacesContextValue {
   isSaved: (placeId: string, type: SavedPlaceType) => boolean;
   isPending: (placeId: string, type: SavedPlaceType) => boolean;
   /** Saves the place with that type, or removes it when it is already saved. */
-  toggle: (place: SavedPlaceSummary, type: SavedPlaceType) => Promise<void>;
+  toggle: (place: SavedPlaceSummary, type: SavedPlaceType) => Promise<boolean>;
   reload: () => Promise<void>;
 }
 
@@ -85,7 +85,7 @@ export default function SavedPlacesProvider({
         current.status !== "ready" ||
         current.pending.includes(savedKey(place.id, type))
       ) {
-        return;
+        return false;
       }
 
       const existing = current.saved.find(
@@ -110,6 +110,7 @@ export default function SavedPlacesProvider({
           ? { type: "change-done", change }
           : { type: "change-failed", change, message: result.message }
       );
+      return result.ok;
     },
     []
   );
