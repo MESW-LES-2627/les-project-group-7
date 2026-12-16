@@ -150,10 +150,9 @@ export default async function PlacePage({
     const search = params.toString();
     return `/places/${place.id}${search ? `?${search}` : ""}#reviews`;
   };
-  // The ticket price of OpenStreetMap, when the place has one that can be read (US-S11-01)
+  // The ticket price of OpenStreetMap, when the place has one that can be read (US-S11-01). It takes the
+  // place of the `€` level of the reviews, which could contradict it ("Free" next to "4 EUR")
   const ticketPrices = parseCharge(place.osmCharge);
-  // With a ticket price on the page, "Price unknown" would contradict it: the level is shown only when known
-  const showPriceLevel = isPriceLevel(place.priceLevel) || !ticketPrices;
   // One review per person and place: who wrote one changes it with Edit, there is nothing to write (#187)
   const hasOwnReview =
     session !== null &&
@@ -213,7 +212,7 @@ export default async function PlacePage({
                 <span className="text-slate-600">{formattedCount}</span>
               </div>
 
-              {showPriceLevel && (
+              {!ticketPrices && (
                 <>
                   <span className="text-slate-300">|</span>
 
