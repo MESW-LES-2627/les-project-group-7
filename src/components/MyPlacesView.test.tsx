@@ -15,6 +15,10 @@ const { savedPlaces, searchParams } = vi.hoisted(() => ({
 vi.mock("./SavedPlacesProvider", () => ({
   useSavedPlaces: () => savedPlaces.current,
 }));
+// The lists have their own tests (SavedListsPanel.test.tsx); here only where they are shown.
+vi.mock("./SavedListsPanel", () => ({
+  default: () => <div data-testid="saved-lists" />,
+}));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => searchParams.current,
 }));
@@ -157,5 +161,16 @@ describe("Saved: where each place is (#187)", () => {
 
     expect(screen.getByText("Rue de Rivoli, 75001, Paris")).toBeTruthy();
     expect(screen.queryByText(/Paris, Paris/)).toBeNull();
+  });
+});
+
+describe("Saved: the custom lists (#49)", () => {
+  it("shows the lists in the Bookmarks section only, also when it has no places in the city", () => {
+    show([saved("louvre", "WISHLIST", PARIS)]);
+
+    expect(
+      within(section(/Bookmarks/)).getByTestId("saved-lists")
+    ).toBeTruthy();
+    expect(within(section(/Wishlist/)).queryByTestId("saved-lists")).toBeNull();
   });
 });
