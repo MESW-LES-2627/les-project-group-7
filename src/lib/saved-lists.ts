@@ -5,19 +5,6 @@ import {
 } from "@/domain/saved-places/saved-lists";
 import { createListsMock } from "./saved-lists.mock";
 
-/**
- * Calls of the Lists API (#48), for the Lists section of the Saved page (#49).
- *
- * - `GET    /api/lists`      → 200 with the lists of the user
- * - `POST   /api/lists`      → 201 (400 for a bad name, 409 for a name the user already has)
- * - `PATCH  /api/lists/[id]` → 200 (400, 404 when the list does not exist or is not theirs, 409)
- * - `DELETE /api/lists/[id]` → 204 (404)
- *
- * All of them answer 401 when nobody is logged in.
- *
- * Until the API is merged the calls go to an in-browser mock with the same answers
- * (`saved-lists.mock.ts`). Set `NEXT_PUBLIC_LISTS_API_MOCK=false` to call the real routes.
- */
 export const LISTS_API = "/api/lists";
 
 export type ListsResult =
@@ -35,7 +22,6 @@ type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 
 let mock: Fetcher | null = null;
 
-/** True while the screen works against the mock and not the real API. */
 export function listsApiMocked(): boolean {
   return process.env.NEXT_PUBLIC_LISTS_API_MOCK !== "false";
 }
@@ -48,7 +34,6 @@ function listsFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(path, init);
 }
 
-/** The `error` message of an answer, or the fallback when it has none. */
 async function errorMessage(
   response: Response,
   fallback: string
@@ -85,7 +70,6 @@ export async function fetchLists(): Promise<ListsResult> {
   }
 }
 
-/** Reads the answer of a create or a rename: the list, or the message to show next to the name. */
 async function listAnswer(
   response: Response,
   fallback: string
@@ -150,7 +134,6 @@ export async function deleteList(id: string): Promise<ListDeleteResult> {
       { method: "DELETE" }
     );
 
-    // 404: it was already gone, which is what was asked.
     if ([200, 204, 404].includes(response.status)) return { ok: true };
     if (response.status === 401) return { ok: false, message: SESSION_EXPIRED };
     return failed;

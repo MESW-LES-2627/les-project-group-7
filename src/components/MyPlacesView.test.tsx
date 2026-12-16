@@ -15,7 +15,6 @@ const { savedPlaces, searchParams } = vi.hoisted(() => ({
 vi.mock("./SavedPlacesProvider", () => ({
   useSavedPlaces: () => savedPlaces.current,
 }));
-// The lists have their own tests (SavedListsPanel.test.tsx); here only where they are shown.
 vi.mock("./SavedListsPanel", () => ({
   default: () => <div data-testid="saved-lists" />,
 }));

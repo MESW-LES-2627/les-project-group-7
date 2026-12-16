@@ -36,11 +36,6 @@ import {
 
 const HEADING_ID = "saved-lists-heading";
 
-/**
- * The custom lists of the user, in the Bookmarks section of the Saved page (US-D2-01, #49):
- * create a list with a name, rename it, delete it. Deleting a list keeps its places in the bookmarks.
- * Putting places in a list is #50 and #51.
- */
 export default function SavedListsPanel() {
   const [state, dispatch] = useReducer(
     savedListsReducer,
@@ -112,7 +107,7 @@ export default function SavedListsPanel() {
           }}
           onCancel={() => {
             setCreating(false);
-            // The button is back after this render.
+
             setTimeout(() => newListButton.current?.focus());
           }}
           className="mb-3"
@@ -216,7 +211,7 @@ export default function SavedListsPanel() {
         onDeleted={(id) => {
           dispatch({ type: "deleted", id });
           setDeleting(null);
-          // The row is gone, so the focus goes to the heading, which also says the new count.
+
           focusHeading();
         }}
       />
@@ -224,7 +219,6 @@ export default function SavedListsPanel() {
   );
 }
 
-/** The name field of a new list or of a rename, with its check (1 to 60 characters) and the answer of the API. */
 function ListNameForm({
   label,
   initialName = "",
@@ -254,7 +248,6 @@ function ListNameForm({
     event.preventDefault();
     if (pending) return;
 
-    // The same check as the API, so an empty name is told at once, with no request (AC4).
     const validation = validateSavedListInput({ name });
     if (!validation.ok) {
       setError(validation.errors.name ?? "Give the list a name");
@@ -332,7 +325,6 @@ function ListNameForm({
   );
 }
 
-/** Asks before deleting a list, and says that its places stay in the bookmarks (AC3). */
 function DeleteListDialog({
   list,
   onClose,

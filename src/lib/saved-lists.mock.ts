@@ -1,21 +1,6 @@
 import { validateSavedListInput } from "@/domain/saved-places/saved-list-validation";
 import type { SavedList } from "@/domain/saved-places/saved-lists";
 
-/**
- * A stand-in for the Lists API (#48) while it is not merged, used by the Lists screen (#49).
- *
- * It answers the same requests with the same status codes and bodies as the real routes in
- * `src/app/api/lists`, so `src/lib/saved-lists.ts` reads both the same way:
- *
- * - `GET    /api/lists`      → 200 with the lists, oldest first
- * - `POST   /api/lists`      → 201 with the list; 400 `{ error, errors }` for a bad name; 409 for a name already used
- * - `PATCH  /api/lists/[id]` → 200 with the list; 400; 404 when there is no such list; 409
- * - `DELETE /api/lists/[id]` → 204; 404
- *
- * The lists are kept in the browser tab (sessionStorage), so they survive a reload of the page but are
- * never shared with anyone. Turn it off with `NEXT_PUBLIC_LISTS_API_MOCK=false` once the API is live.
- */
-
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
 
 interface Store {
@@ -26,7 +11,6 @@ interface Store {
 const STORAGE_KEY = "detourist:mock-lists";
 const DUPLICATE_LIST_NAME_ERROR = "You already have a list with this name";
 
-/** A store in memory, with the lists of sessionStorage when the page has it. */
 function browserStore(): Store {
   let memory: SavedList[] = [];
 
@@ -44,9 +28,7 @@ function browserStore(): Store {
       if (saved) {
         try {
           memory = JSON.parse(saved) as SavedList[];
-        } catch {
-          // A broken copy is ignored: the mock starts again from what it has in memory.
-        }
+        } catch {}
       }
       return memory;
     },
@@ -78,7 +60,6 @@ function readBody(init?: RequestInit): unknown {
   }
 }
 
-/** The 400 answer of the API: the first message as `error`, all of them as `errors`. */
 function badName(body: unknown): Response | { name: string } {
   const validation = validateSavedListInput(body);
   if (validation.ok) return validation.value;
@@ -157,7 +138,6 @@ export function createListsMock({
   };
 }
 
-/** A store in memory only, for the tests. */
 export function memoryStore(initial: SavedList[] = []): Store {
   let lists = initial;
   return {

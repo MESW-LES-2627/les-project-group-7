@@ -102,7 +102,6 @@ describe("SavedListsPanel: create (AC1, AC4)", () => {
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(api.createList).not.toHaveBeenCalled();
 
-    // The error goes away when the name is changed.
     await userEvent.type(input, "x");
     expect(screen.queryByRole("alert")).toBeNull();
   });

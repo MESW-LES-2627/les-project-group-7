@@ -123,12 +123,10 @@ describe("the Lists API mock answers as the routes of #48", () => {
         body: JSON.stringify({ name: "Cafés" }),
       });
 
-      // A new mock, as after a reload of the page, reads them back.
       const second = createListsMock({ delayMs: 0 });
       const lists = await (await second("/api/lists")).json();
       expect(lists.map((l: { name: string }) => l.name)).toEqual(["Cafés"]);
 
-      // A broken copy is ignored.
       storage.set("detourist:mock-lists", "{");
       const third = createListsMock({ delayMs: 0 });
       expect((await third("/api/lists")).status).toBe(200);

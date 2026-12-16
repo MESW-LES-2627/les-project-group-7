@@ -114,7 +114,6 @@ export default function MyPlacesView() {
                 </span>
               </h2>
 
-              {/* The custom lists (#49) group bookmarks of any city, so they do not follow the city filter */}
               {type === "BOOKMARK" && <SavedListsPanel />}
 
               {entries.length === 0 ? (

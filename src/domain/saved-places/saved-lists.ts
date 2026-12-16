@@ -1,10 +1,3 @@
-/**
- * The custom lists of the Saved page (US-D2-01, #47): named groups of bookmarks.
- *
- * Pure state of the Lists section of the screen (#49), so the rules can be tested without React.
- */
-
-/** A list as the Lists API answers it: `GET /api/lists`, `POST /api/lists`, `PATCH /api/lists/[id]`. */
 export interface SavedList {
   id: string;
   name: string;
@@ -33,7 +26,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** One list from a body of the API, or null when it is not one. */
 export function parseSavedList(value: unknown): SavedList | null {
   if (
     !isRecord(value) ||
@@ -50,7 +42,6 @@ export function parseSavedList(value: unknown): SavedList | null {
   };
 }
 
-/** The lists of a `GET /api/lists` body, skipping the items that are not lists; null when it is not an array. */
 export function parseSavedLists(body: unknown): SavedList[] | null {
   if (!Array.isArray(body)) {
     return null;
@@ -73,7 +64,6 @@ export function savedListsReducer(
     case "load-failed":
       return { status: "error", lists: state.lists, message: action.message };
     case "created":
-      // The API orders the lists by creation, so a new one goes last; a repeated answer is not added twice.
       return {
         status: "ready",
         lists: [
@@ -82,7 +72,6 @@ export function savedListsReducer(
         ],
       };
     case "renamed":
-      // Keeps its place in the order: renaming does not change when it was created.
       return {
         ...state,
         lists: state.lists.map((list) =>
