@@ -629,10 +629,7 @@ export default function ItineraryEditor({
       <PlannerPanes
         layout={layout}
         plan={
-          <section
-            aria-label="Plan"
-            className="min-w-0 space-y-3 lg:flex lg:h-full lg:flex-col lg:gap-3 lg:space-y-0"
-          >
+          <section aria-label="Plan" className="min-w-0 space-y-3">
             <TabStrip
               label="Days of the trip"
               idPrefix="day"
@@ -641,7 +638,7 @@ export default function ItineraryEditor({
                 setError(null);
                 setTargetDayId(id);
               }}
-              className="flex flex-wrap gap-1.5 lg:shrink-0"
+              className="flex flex-wrap gap-1.5"
               tabs={days.map((day) => {
                 const count = byDay.get(day.id)?.length ?? 0;
                 return {
@@ -671,9 +668,9 @@ export default function ItineraryEditor({
                 role="tabpanel"
                 id="day-panel"
                 aria-labelledby={`day-tab-${selectedDay.id}`}
-                className="rounded-2xl border border-slate-200 bg-white lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
+                className="rounded-2xl border border-slate-200 bg-white"
               >
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 lg:shrink-0">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
                   <div className="min-w-0">
                     <h2 className="font-semibold leading-tight">{longDate}</h2>
                     <p className="text-xs text-slate-500">
@@ -789,7 +786,10 @@ export default function ItineraryEditor({
           </section>
         }
         side={
-          <section aria-label="Find places" className="min-w-0 space-y-3">
+          <section
+            aria-label="Find places"
+            className="flex min-w-0 flex-col gap-3 lg:h-full"
+          >
             {error?.area === "find" && <ErrorBanner message={error.message} />}
 
             <TabStrip
@@ -809,6 +809,8 @@ export default function ItineraryEditor({
               role="tabpanel"
               id="finder-panel"
               aria-labelledby={`finder-tab-${shownFinder}`}
+              // The map tab fills what is left of the pane. The lists of places may be longer than the pane.
+              className={`flex flex-col lg:min-h-0 lg:flex-1 ${shownFinder === "map" ? "" : "lg:overflow-y-auto"}`}
             >
               {shownFinder === "saved" && (
                 <PlannerSavedPlaces
@@ -837,7 +839,7 @@ export default function ItineraryEditor({
               )}
 
               {shownFinder === "map" && (
-                <div className="space-y-3">
+                <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
                   {/* The search is above the map: a result is added to the day, like a pin of the map */}
                   <div className="relative z-10 space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
                     <p className="text-sm text-slate-600">
@@ -883,10 +885,10 @@ export default function ItineraryEditor({
                     </div>
                   </div>
 
-                  <div className="relative z-0 space-y-2">
-                    {/* Beside the days (from 1024 px) the map reaches the bottom of the screen, never below 360 px (#187) */}
+                  <div className="relative z-0 flex flex-col gap-2 lg:min-h-0 lg:flex-1">
+                    {/* The map takes what is left of its pane; the pane has a height of its own in every layout */}
                     <MapWrapper
-                      heightClassName="h-[440px] lg:h-[calc(100dvh-27rem)] lg:min-h-[360px]"
+                      heightClassName="h-[440px] lg:h-auto lg:min-h-[24rem] lg:flex-1"
                       places={pins.map((pin) => ({
                         ...pin,
                         number: numbers.get(pin.id),

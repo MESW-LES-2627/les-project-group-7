@@ -328,6 +328,8 @@ export default function Timetable({
 
   return (
     <DndContext
+      // a fixed id keeps the aria-describedby of the blocks the same on the server and in the browser
+      id="timetable-dnd"
       sensors={sensors}
       collisionDetection={collisions}
       modifiers={[snapToRows]}
@@ -349,8 +351,8 @@ export default function Timetable({
     >
       <div
         ref={scroller}
-        className="relative max-h-[75vh] overflow-auto rounded-b-2xl lg:max-h-none lg:min-h-0 lg:flex-1"
-        // a scrolling box has to be reachable from the keyboard
+        className="relative overflow-x-auto rounded-b-2xl"
+        // a box that scrolls sideways (many days) has to be reachable from the keyboard
         tabIndex={0}
         role="region"
         aria-label="Timetable of the trip"

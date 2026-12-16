@@ -2355,6 +2355,24 @@ describe("ItineraryEditor: the layout buttons", () => {
     );
   });
 
+  it("leave the vertical scroll to the page: no pane and no timetable has a box of its own", () => {
+    render(<ItineraryEditor {...base} />);
+
+    const boxes = [
+      screen.getByRole("region", { name: "Timetable of the trip" }),
+      plan(),
+      side(),
+      plan().parentElement as HTMLElement,
+      side().parentElement as HTMLElement,
+    ];
+    for (const box of boxes) {
+      expect(box.className).not.toMatch(
+        /overflow-y-auto|overflow-auto|max-h-\[|h-\[80vh\]/
+      );
+    }
+    expect(boxes[0].className).toContain("overflow-x-auto");
+  });
+
   it("keep the chosen layout for the next visit", async () => {
     const first = render(<ItineraryEditor {...base} />);
     await userEvent.click(layout("Map only"));

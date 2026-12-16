@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns2, PanelLeft, PanelRight, Rows2 } from "lucide-react";
+import { CalendarDays, Columns2, Map, Rows2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
@@ -20,8 +20,8 @@ const OPTIONS: { layout: PlannerLayout; label: string; Icon: LucideIcon }[] = [
     Icon: Columns2,
   },
   { layout: "map-below", label: "Map below the plan", Icon: Rows2 },
-  { layout: "plan-only", label: "Plan only", Icon: PanelLeft },
-  { layout: "map-only", label: "Map only", Icon: PanelRight },
+  { layout: "plan-only", label: "Plan only", Icon: CalendarDays },
+  { layout: "map-only", label: "Map only", Icon: Map },
 ];
 
 interface LayoutToggleProps {

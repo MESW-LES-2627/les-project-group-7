@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 const fakeMap = vi.hoisted(() => ({
@@ -14,24 +14,37 @@ const fakeMap = vi.hoisted(() => ({
   }),
   getZoom: () => 15,
   getCenter: () => ({ lat: 41, lng: -8.6 }),
+  scrollWheelZoom: { enable: vi.fn(), disable: vi.fn() },
 }));
 
-vi.mock("react-leaflet", () => ({
-  MapContainer: ({ children }: { children: ReactNode }) => (
-    <div>{children}</div>
-  ),
-  TileLayer: () => null,
-  Popup: () => null,
-  Marker: ({
-    icon,
-    title,
-  }: {
-    icon: { options: { html: string } };
-    title: string;
-  }) => <span data-testid={`pin-${title}`} data-html={icon.options.html} />,
-  useMap: () => fakeMap,
-  useMapEvents: () => fakeMap,
+const container = vi.hoisted(() => ({
+  props: {} as Record<string, unknown>,
+  mounts: 0,
 }));
+
+vi.mock("react-leaflet", async () => {
+  const { useEffect } = await import("react");
+  return {
+    MapContainer: (props: { children: ReactNode }) => {
+      container.props = props;
+      useEffect(() => {
+        container.mounts++;
+      }, []);
+      return <div>{props.children}</div>;
+    },
+    TileLayer: () => null,
+    Popup: () => null,
+    Marker: ({
+      icon,
+      title,
+    }: {
+      icon: { options: { html: string } };
+      title: string;
+    }) => <span data-testid={`pin-${title}`} data-html={icon.options.html} />,
+    useMap: () => fakeMap,
+    useMapEvents: () => fakeMap,
+  };
+});
 vi.mock("./MapResizeController", () => ({ default: () => null }));
 vi.mock("./SavePlaceButtons", () => ({ default: () => null }));
 
@@ -56,4 +69,22 @@ it("shows the number of a stop of the selected day on its pin, and the plain pin
 
   expect((await screen.findByTestId("pin-A")).dataset.html).toContain(">2<");
   expect(screen.getByTestId("pin-B").dataset.html).not.toMatch(/>\d+</);
+});
+
+it("does not zoom with the mouse wheel until the button says so, and never remounts the map for it", async () => {
+  container.mounts = 0;
+  render(<MapComponent places={[]} zoom={15} />);
+  await screen.findByRole("button", { name: "Zoom with the mouse wheel" });
+  expect(container.props.scrollWheelZoom).toBe(false);
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Zoom with the mouse wheel" })
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Zoom with the mouse wheel" })
+  );
+
+  expect(fakeMap.scrollWheelZoom.enable).toHaveBeenCalledTimes(1);
+  expect(fakeMap.scrollWheelZoom.disable).toHaveBeenCalledTimes(1);
+  expect(container.mounts).toBe(1);
 });

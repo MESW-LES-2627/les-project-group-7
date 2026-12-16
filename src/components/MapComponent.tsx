@@ -35,6 +35,7 @@ import PriceText from "@/components/PriceText";
 import { cn } from "@/lib/utils";
 import { getCategoryIcon, getNumberedIcon } from "./map-pins";
 import MapResizeController from "./MapResizeController";
+import MapWheelZoomToggle from "./MapWheelZoomToggle";
 import { opensNow, type OpenPinRequest } from "@/lib/open-pin";
 
 export interface MapPlace {
@@ -420,7 +421,8 @@ export default function MapComponent({
         center={center}
         zoom={zoom}
         zoomAnimation={false}
-        scrollWheelZoom={true}
+        // The wheel zooms only after the button of MapWheelZoomToggle: the page scrolls over the map
+        scrollWheelZoom={false}
         preferCanvas={true}
         className="h-full w-full"
       >
@@ -439,6 +441,7 @@ export default function MapComponent({
 
         {/* The pane can change size: Leaflet has to measure the box again */}
         <MapResizeController />
+        <MapWheelZoomToggle />
 
         {/* Smooth Fly-To Controllers */}
         <MapFlyController targetCenter={selectedCenter} zoom={PLACE_ZOOM} />

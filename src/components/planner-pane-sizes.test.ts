@@ -9,18 +9,14 @@ import {
   isSplit,
   loadSizes,
   readSavedSizes,
-  rememberSizes,
   storeSizes,
 } from "./planner-pane-sizes";
-
-const DEFAULTS = { horizontal: FIRST_SPLIT, vertical: FIRST_SPLIT };
 
 afterEach(() => {
   vi.restoreAllMocks();
   localStorage.clear();
 });
 
-// @covers US-E4-01 AC25
 describe("isSplit", () => {
   it.each([
     [[30, 70], true],
@@ -43,50 +39,30 @@ describe("isSplit", () => {
 });
 
 describe("readSavedSizes", () => {
-  it("reads the sizes of each direction", () => {
-    expect(readSavedSizes('{"horizontal":[30,70],"vertical":[55,45]}')).toEqual(
-      { horizontal: [30, 70], vertical: [55, 45] }
-    );
+  it("reads the saved widths", () => {
+    expect(readSavedSizes("[30,70]")).toEqual([30, 70]);
   });
 
-  it("falls back for one direction without touching the other", () => {
-    expect(readSavedSizes('{"horizontal":[30,70],"vertical":[100,0]}')).toEqual(
-      {
-        horizontal: [30, 70],
-        vertical: FIRST_SPLIT,
-      }
-    );
-  });
-
-  it.each([null, "", "not json", "[]", "7", '"x"', '{"horizontal":"a"}'])(
-    "falls back to the defaults for %j",
-    (raw) => {
-      expect(readSavedSizes(raw)).toEqual(DEFAULTS);
-    }
-  );
-});
-
-describe("rememberSizes", () => {
-  it("sets the sizes of one direction", () => {
-    expect(rememberSizes(DEFAULTS, "vertical", [20, 80])).toEqual({
-      horizontal: FIRST_SPLIT,
-      vertical: [20, 80],
-    });
-  });
-
-  it("refuses a pane dragged shut", () => {
-    expect(rememberSizes(DEFAULTS, "horizontal", [100, 0])).toBeNull();
-    expect(rememberSizes(DEFAULTS, "horizontal", [0, 100])).toBeNull();
+  it.each([
+    null,
+    "",
+    "not json",
+    "[]",
+    "7",
+    '"x"',
+    "[100,0]",
+    "[30,30]",
+    '{"horizontal":[30,70]}',
+  ])("falls back to the default widths for %j", (raw) => {
+    expect(readSavedSizes(raw)).toEqual(FIRST_SPLIT);
   });
 });
 
 describe("the storage", () => {
   it("keeps what was stored", () => {
-    storeSizes({ horizontal: [30, 70], vertical: [55, 45] });
-    expect(localStorage.getItem(KEY)).toBe(
-      '{"horizontal":[30,70],"vertical":[55,45]}'
-    );
-    expect(loadSizes().horizontal).toEqual([30, 70]);
+    storeSizes([30, 70]);
+    expect(localStorage.getItem(KEY)).toBe("[30,70]");
+    expect(loadSizes()).toEqual([30, 70]);
   });
 
   it("does not throw when the storage does", () => {
@@ -97,7 +73,7 @@ describe("the storage", () => {
       throw new Error("blocked");
     });
 
-    expect(loadSizes()).toEqual(DEFAULTS);
-    expect(() => storeSizes(DEFAULTS)).not.toThrow();
+    expect(loadSizes()).toEqual(FIRST_SPLIT);
+    expect(() => storeSizes(FIRST_SPLIT)).not.toThrow();
   });
 });

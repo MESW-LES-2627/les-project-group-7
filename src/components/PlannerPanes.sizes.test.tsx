@@ -76,76 +76,62 @@ afterEach(() => {
 });
 
 // @covers US-E4-01 AC24 AC25
-describe("PlannerPanes: the sizes of the panes", () => {
-  it("applies the saved sizes after the first measure, and does not save the default over them", async () => {
-    localStorage.setItem(KEY, '{"horizontal":[30,70]}');
+describe("PlannerPanes: the width of the panes", () => {
+  it("applies the saved width after the first measure, and does not save the default over it", async () => {
+    localStorage.setItem(KEY, "[30,70]");
     render(panes("side-by-side"));
     expect(group.setLayout).not.toHaveBeenCalled();
 
     await measure();
 
     expect(group.setLayout.mock.calls).toEqual([[[30, 70]]]);
-    expect(saved()).toEqual({ horizontal: [30, 70], vertical: [60, 40] });
+    expect(saved()).toEqual([30, 70]);
   });
 
-  it("collapses a pane for plan-only and map-only, and brings the saved sizes back", async () => {
-    localStorage.setItem(KEY, '{"horizontal":[30,70]}');
+  it("does not resize anything for the layouts that need no divider", async () => {
+    localStorage.setItem(KEY, "[30,70]");
     const view = render(panes("side-by-side"));
     await measure();
     group.setLayout.mockClear();
 
     view.rerender(panes("plan-only"));
     view.rerender(panes("map-only"));
-    view.rerender(panes("side-by-side"));
-
-    expect(group.setLayout.mock.calls).toEqual([
-      [[100, 0]],
-      [[0, 100]],
-      [[30, 70]],
-    ]);
-  });
-
-  it("never saves a collapsed pane, from a layout button or from the divider", async () => {
-    localStorage.setItem(KEY, '{"horizontal":[30,70]}');
-    const view = render(panes("side-by-side"));
-    await measure();
-
-    view.rerender(panes("plan-only"));
-    expect(saved()).toEqual({ horizontal: [30, 70], vertical: [60, 40] });
-
-    view.rerender(panes("side-by-side"));
-    await drag([100, 0]);
-    expect(saved()).toEqual({ horizontal: [30, 70], vertical: [60, 40] });
-  });
-
-  it("applies a layout asked for before the first measure after it", async () => {
-    render(panes("plan-only"));
+    view.rerender(panes("map-below"));
     expect(group.setLayout).not.toHaveBeenCalled();
 
-    await measure();
-
-    expect(group.setLayout.mock.calls).toEqual([[[100, 0]]]);
+    view.rerender(panes("side-by-side"));
+    expect(group.setLayout.mock.calls).toEqual([[[30, 70]]]);
   });
 
-  it("keeps the sizes of map-below apart from those of side-by-side", async () => {
+  it("keeps what the divider chose, and never saves a pane dragged shut", async () => {
     const view = render(panes("side-by-side"));
     await measure();
+
     await drag([20, 80]);
+    expect(saved()).toEqual([20, 80]);
+    await drag([100, 0]);
+    expect(saved()).toEqual([20, 80]);
 
+    // A size the group reports while no divider shows is not a choice either.
     view.rerender(panes("map-below"));
-    expect(group.setLayout).toHaveBeenLastCalledWith([60, 40]);
-    await drag([70, 30]);
-
-    view.rerender(panes("side-by-side"));
-    expect(group.setLayout).toHaveBeenLastCalledWith([20, 80]);
-    view.rerender(panes("map-below"));
-    expect(group.setLayout).toHaveBeenLastCalledWith([70, 30]);
-    expect(saved()).toEqual({ horizontal: [20, 80], vertical: [70, 30] });
+    await drag([50, 50]);
+    expect(saved()).toEqual([20, 80]);
   });
 
-  it("falls back to the default sizes when the saved ones are garbage", async () => {
-    localStorage.setItem(KEY, '{"horizontal":[100,0],"vertical":"x"}');
-    render(panes("map-below"));
+  it("applies the saved width when the first layout asked for was another one", async () => {
+    localStorage.setItem(KEY, "[30,70]");
+    const view = render(panes("map-only"));
+    await measure();
+    expect(group.setLayout).not.toHaveBeenCalled();
+
+    view.rerender(panes("side-by-side"));
+
+    expect(group.setLayout.mock.calls).toEqual([[[30, 70]]]);
+  });
+
+  it("falls back to the default width when the saved one is garbage", async () => {
+    localStorage.setItem(KEY, "[100,0]");
+    render(panes("side-by-side"));
 
     await measure();
 

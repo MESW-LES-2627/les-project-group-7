@@ -10,11 +10,9 @@ import {
 import type { PlannerLayout } from "@/components/LayoutToggle";
 import {
   FIRST_SPLIT,
+  isSplit,
   loadSizes,
-  rememberSizes,
   storeSizes,
-  type Direction,
-  type SavedSizes,
 } from "@/components/planner-pane-sizes";
 
 interface PlannerPanesProps {
@@ -23,102 +21,87 @@ interface PlannerPanesProps {
   layout: PlannerLayout;
 }
 
-// Each pane scrolls on its own. Below lg the group is a plain column and the panes keep their natural height.
-const PANE = "min-w-0 overflow-auto max-lg:!flex-none max-lg:!overflow-visible";
+// The page scrolls, never a pane. The library sets overflow: hidden inline on the group and the panels
+// (the sticky map would stay inside them), and a flex-basis in percent: both are overridden here.
+// Below lg, and in map-below at every width, the panes are a plain column at their natural height.
+const PANE = "min-w-0 !overflow-visible max-lg:!flex-none";
 
 /**
- * The plan and the side panel with a draggable divider; the layout says which of the two show and how.
- * One tree for every layout: a layout change only moves the sizes, so neither pane is ever remounted
- * (the map, the search text and the open stop card stay as they are). A hidden pane is collapsed and inert.
+ * The plan and the side panel (the add-a-place form and the map); the layout says which of the two show and how.
+ * Only the width of the two columns is resized, with a divider. One tree for every layout, so neither pane is
+ * ever remounted (the map, the search text and the open stop card stay as they are); the hidden pane is
+ * display: none and inert.
  */
 export function PlannerPanes({ plan, side, layout }: PlannerPanesProps) {
-  const direction: Direction =
-    layout === "map-below" ? "vertical" : "horizontal";
-  const split = layout === "side-by-side" || layout === "map-below";
+  const sideBySide = layout === "side-by-side";
+  const stacked = layout === "map-below";
 
   const group = useRef<ImperativePanelGroupHandle>(null);
-  // The sizes of each split, kept per direction; the first render uses the default so server and client agree.
-  const sizes = useRef<SavedSizes | null>(null);
-  const splitNow = useRef(split);
-  const directionNow = useRef(direction);
-  splitNow.current = split;
-  directionNow.current = direction;
+  // The saved width, read after the first render so the server and the client agree on the first one.
+  const width = useRef<ReturnType<typeof loadSizes> | null>(null);
+  const sideBySideNow = useRef(sideBySide);
+  sideBySideNow.current = sideBySide;
 
   // The group has no layout until its first measure, so a change waits for the next onLayout.
   const pending = useRef(true);
-  const layoutNow = useRef(layout);
-  layoutNow.current = layout;
 
   function apply() {
     const current = group.current;
     if (!current || current.getLayout().length !== 2) return;
     pending.current = false;
-    sizes.current ??= loadSizes();
-    if (layoutNow.current === "plan-only") current.setLayout([100, 0]);
-    else if (layoutNow.current === "map-only") current.setLayout([0, 100]);
-    else current.setLayout(sizes.current[directionNow.current]);
+    width.current ??= loadSizes();
+    if (sideBySideNow.current) current.setLayout(width.current);
   }
 
   useEffect(() => {
     pending.current = true;
     apply();
-  }, [layout, direction]);
+  }, [layout]);
 
-  function remember(layoutSizes: number[]) {
+  function remember(sizes: number[]) {
     if (pending.current) {
-      // Not a size the user chose: do not save it over theirs.
+      // Not a width the user chose: do not save it over theirs.
       queueMicrotask(apply);
       return;
     }
-    // A pane dragged shut is not a size to come back to.
-    const next = splitNow.current
-      ? rememberSizes(
-          sizes.current ?? loadSizes(),
-          directionNow.current,
-          layoutSizes
-        )
-      : null;
-    if (!next) return;
-    sizes.current = next;
-    storeSizes(next);
+    // Only a divider that shows sets a width, and a pane dragged shut is not one to come back to.
+    if (!sideBySideNow.current || !isSplit(sizes)) return;
+    width.current = sizes;
+    storeSizes(sizes);
   }
 
-  // The panel sets overflow: hidden inline, so the scrolling is done by the box inside it.
-  const SCROLL = "lg:h-full lg:overflow-y-auto";
-  const padding = !split
-    ? SCROLL
-    : `${SCROLL} ${direction === "vertical" ? "lg:pb-3" : "lg:pr-3"}`;
-  const sidePadding = !split
-    ? SCROLL
-    : `${SCROLL} ${direction === "vertical" ? "lg:pt-3" : "lg:pl-3"}`;
+  const sidePosition = sideBySide
+    ? "lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:self-start lg:pl-3"
+    : stacked
+      ? "h-[85vh] min-h-[32rem]"
+      : "lg:h-[calc(100vh-6rem)] lg:min-h-[32rem]";
 
   return (
     <ResizablePanelGroup
       ref={group}
-      direction={direction}
+      direction="horizontal"
       onLayout={remember}
-      className="gap-6 max-lg:!flex-col lg:h-[80vh] lg:min-h-[32rem] lg:gap-0"
+      className={`gap-6 !overflow-visible max-lg:!flex-col lg:gap-0 ${stacked ? "!flex-col lg:gap-6" : ""}`}
     >
       <ResizablePanel
         id="plan"
         order={1}
         defaultSize={FIRST_SPLIT[0]}
         minSize={25}
-        collapsible
-        collapsedSize={0}
-        className={PANE}
+        className={`${PANE} ${stacked ? "!flex-none" : ""} ${layout === "map-only" ? "hidden" : ""}`}
       >
-        <div className={padding} inert={layout === "map-only"}>
+        <div
+          className={sideBySide ? "lg:pr-3" : ""}
+          inert={layout === "map-only"}
+        >
           {plan}
         </div>
       </ResizablePanel>
-      {split && (
+      {sideBySide && (
         <ResizableHandle
           aria-label="Resize the plan and the map"
-          // The line between side-by-side panes is vertical; the library sets only the role.
-          aria-orientation={
-            direction === "vertical" ? "horizontal" : "vertical"
-          }
+          // The library sets only the role.
+          aria-orientation="vertical"
           className="max-lg:hidden"
         />
       )}
@@ -127,11 +110,9 @@ export function PlannerPanes({ plan, side, layout }: PlannerPanesProps) {
         order={2}
         defaultSize={FIRST_SPLIT[1]}
         minSize={20}
-        collapsible
-        collapsedSize={0}
-        className={PANE}
+        className={`${PANE} ${stacked ? "!flex-none" : ""} ${layout === "plan-only" ? "hidden" : ""}`}
       >
-        <div className={sidePadding} inert={layout === "plan-only"}>
+        <div className={sidePosition} inert={layout === "plan-only"}>
           {side}
         </div>
       </ResizablePanel>

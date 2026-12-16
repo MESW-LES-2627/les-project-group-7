@@ -22,6 +22,12 @@ function show(layout: PlannerLayout) {
   );
 }
 
+const panel = (text: string) =>
+  screen.getByText(text).closest("[data-panel]") as HTMLElement;
+const pane = (text: string) =>
+  screen.getByText(text).parentElement as HTMLElement;
+const group = () => document.querySelector("[data-panel-group]") as HTMLElement;
+
 let mounts = { plan: 0, side: 0 };
 
 function Field({ name }: { name: "plan" | "side" }) {
@@ -33,37 +39,75 @@ function Field({ name }: { name: "plan" | "side" }) {
 
 // @covers US-E4-01 AC24 AC25
 describe("PlannerPanes", () => {
-  it.each(["side-by-side", "map-below"] as const)(
-    "shows the plan and the map with a divider in %s",
-    (layout) => {
-      show(layout);
+  it("shows the plan and the map with a divider side by side", () => {
+    show("side-by-side");
 
-      expect(screen.getByText("The plan")).toBeTruthy();
-      expect(screen.getByText("The map")).toBeTruthy();
-      expect(screen.getAllByRole("separator")).toHaveLength(1);
-    }
-  );
+    expect(screen.getByText("The plan")).toBeTruthy();
+    expect(screen.getByText("The map")).toBeTruthy();
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
+  });
+
+  it("stacks the plan and the map, with no divider, when the map is below", () => {
+    show("map-below");
+
+    expect(screen.getByText("The plan").closest("[inert]")).toBeNull();
+    expect(screen.getByText("The map").closest("[inert]")).toBeNull();
+    expect(screen.queryByRole("separator")).toBeNull();
+    // The panels keep their natural height, one under the other, at every width.
+    expect(group().className).toMatch(/(^| )!flex-col/);
+    expect(panel("The plan").className).toContain("!flex-none");
+    expect(panel("The map").className).toContain("!flex-none");
+  });
+
+  it("keeps the map in view beside a long plan", () => {
+    show("side-by-side");
+
+    const side = pane("The map").className;
+    expect(side).toContain("lg:sticky");
+    expect(side).toContain("lg:top-4");
+    expect(side).toContain("lg:self-start");
+    expect(group().className).not.toMatch(/(^| )!flex-col/);
+  });
 
   it.each(["side-by-side", "map-below", "plan-only", "map-only"] as const)(
-    "lets each pane scroll in %s, because the panel clips its own overflow",
+    "gives the page the only vertical scroll in %s",
     (layout) => {
       show(layout);
 
-      // The library sets overflow: hidden on the panel itself, so the scrolling box is the one inside it.
+      for (const el of [group(), panel("The plan"), panel("The map")]) {
+        expect(el.className).not.toMatch(/overflow-y-auto|max-h-\[|h-\[80vh\]/);
+      }
       for (const text of ["The plan", "The map"]) {
-        const scroller = screen.getByText(text).parentElement;
-        expect(scroller?.className).toContain("lg:overflow-y-auto");
-        expect(scroller?.className).toContain("lg:h-full");
+        expect(pane(text).className).not.toMatch(
+          /overflow-y-auto|overflow-auto|max-h-\[|h-\[80vh\]|lg:h-full/
+        );
       }
     }
   );
 
+  it("gives the map a height of its own when it is alone or below the plan", () => {
+    show("map-only");
+    expect(pane("The map").className).toContain("lg:h-[calc(100vh-6rem)]");
+    cleanup();
+    show("map-below");
+    expect(pane("The map").className).toContain("h-[85vh]");
+  });
+
   it("adds no space beside a pane that has the whole width", () => {
     show("plan-only");
 
-    expect(screen.getByText("The plan").parentElement?.className).not.toMatch(
-      /lg:p[rbtl]-3/
-    );
+    expect(pane("The plan").className).not.toMatch(/lg:p[rbtl]-3/);
+  });
+
+  it("takes the hidden pane out of the layout, and keeps it mounted", () => {
+    show("plan-only");
+    expect(panel("The map").className).toContain("hidden");
+    expect(panel("The plan").className).not.toContain("hidden");
+    cleanup();
+
+    show("map-only");
+    expect(panel("The plan").className).toContain("hidden");
+    expect(panel("The map").className).not.toContain("hidden");
   });
 
   it("shows only the plan, without a divider, in plan-only", () => {
@@ -82,16 +126,11 @@ describe("PlannerPanes", () => {
     expect(screen.queryByRole("separator")).toBeNull();
   });
 
-  it("puts the divider upright side by side and flat when the map is below", () => {
+  it("puts the divider upright between the two columns", () => {
     show("side-by-side");
+
     expect(screen.getByRole("separator").getAttribute("aria-orientation")).toBe(
       "vertical"
-    );
-    cleanup();
-
-    show("map-below");
-    expect(screen.getByRole("separator").getAttribute("aria-orientation")).toBe(
-      "horizontal"
     );
   });
 
