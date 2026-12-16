@@ -152,6 +152,8 @@ export default async function PlacePage({
   };
   // The ticket price of OpenStreetMap, when the place has one that can be read (US-S11-01)
   const ticketPrices = parseCharge(place.osmCharge);
+  // With a ticket price on the page, "Price unknown" would contradict it: the level is shown only when known
+  const showPriceLevel = isPriceLevel(place.priceLevel) || !ticketPrices;
   // One review per person and place: who wrote one changes it with Edit, there is nothing to write (#187)
   const hasOwnReview =
     session !== null &&
@@ -211,11 +213,15 @@ export default async function PlacePage({
                 <span className="text-slate-600">{formattedCount}</span>
               </div>
 
-              <span className="text-slate-300">|</span>
+              {showPriceLevel && (
+                <>
+                  <span className="text-slate-300">|</span>
 
-              <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                <PriceText level={place.priceLevel} />
-              </span>
+                  <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                    <PriceText level={place.priceLevel} />
+                  </span>
+                </>
+              )}
             </div>
 
             {ticketPrices && (

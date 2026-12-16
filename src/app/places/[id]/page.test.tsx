@@ -159,6 +159,18 @@ describe("Ticket price from OpenStreetMap (US-S11-01)", () => {
     expect(html).toContain("Ticket price: 8 EUR · 4 EUR (students)");
   });
 
+  it("does not say Price unknown next to a ticket price, and keeps a known level", async () => {
+    findUnique.mockResolvedValue(
+      mockPlace({ osmCharge: "8 EUR", priceLevel: null })
+    );
+    expect(await renderPage()).not.toContain("Price unknown");
+
+    findUnique.mockResolvedValue(
+      mockPlace({ osmCharge: "8 EUR", priceLevel: "€€" })
+    );
+    expect(await renderPage()).toContain("€€");
+  });
+
   it.each([null, "", "yes"])(
     "shows no price for a place whose charge tag is %j (AC2)",
     async (osmCharge) => {
