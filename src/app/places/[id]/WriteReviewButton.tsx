@@ -38,6 +38,10 @@ export default function WriteReviewButton({
     openReviewModal,
     closeReviewModal,
     handleSubmitReview,
+    handleHelpfulVote,
+    votingReviewId,
+    voteError,reviewSort,
+    handleReviewSortChange,
   } = usePlaceReviews({
     currentUsername,
     onPlaceUpdated: () => {
@@ -74,6 +78,11 @@ export default function WriteReviewButton({
           }
         }}
         onSubmit={handleSubmitReview}
+        onHelpfulVote={handleHelpfulVote}
+        votingReviewId={votingReviewId}
+        voteError={voteError}
+        reviewSort={reviewSort}
+        onReviewSortChange={handleReviewSortChange}
       />
     </>
   );

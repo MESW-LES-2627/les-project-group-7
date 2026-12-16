@@ -266,6 +266,11 @@ export default function PlaceExplorer({
     openReviewModal,
     closeReviewModal,
     handleSubmitReview,
+    handleHelpfulVote,
+    votingReviewId,
+    voteError,
+    reviewSort,
+    handleReviewSortChange,
   } = usePlaceReviews({
     currentUsername,
     onPlaceUpdated: handlePlaceUpdated,
@@ -482,6 +487,11 @@ export default function PlaceExplorer({
           errorMessage={errorMsg}
           onClose={closeReviewModal}
           onSubmit={handleSubmitReview}
+          onHelpfulVote={handleHelpfulVote}
+          votingReviewId={votingReviewId}
+          voteError={voteError}
+          reviewSort={reviewSort}
+          onReviewSortChange={handleReviewSortChange}
         />
       </div>
     </SavedPlacesProvider>

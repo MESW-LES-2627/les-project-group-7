@@ -53,6 +53,11 @@ function renderModal(
     isSubmitting?: boolean;
     errorMessage?: string | null;
     onSubmit?: () => void;
+    onHelpfulVote?: (reviewId: string) => void;
+    votingReviewId?: string | null;
+    voteError?: string | null;
+    reviewSort?: "newest" | "most_helpful";
+    onReviewSortChange?: (sort: "newest" | "most_helpful") => void;
   } = {}
 ) {
   return render(
@@ -69,6 +74,11 @@ function renderModal(
       errorMessage={props.errorMessage ?? null}
       onClose={() => {}}
       onSubmit={props.onSubmit ?? (() => {})}
+      onHelpfulVote={props.onHelpfulVote}
+      votingReviewId={props.votingReviewId}
+      voteError={props.voteError}
+      reviewSort={props.reviewSort}
+      onReviewSortChange={props.onReviewSortChange}
     />
   );
 }
@@ -165,6 +175,7 @@ describe("ReviewModal: the form that writes a review", () => {
 
   it("sends the rating, the comment and the price level that were chosen", async () => {
     const onSubmit = vi.fn();
+
     render(
       <ReviewModal
         place={place()}
@@ -178,6 +189,7 @@ describe("ReviewModal: the form that writes a review", () => {
         onSubmit={onSubmit}
       />
     );
+
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("button", { name: "4 ★" }));
@@ -322,5 +334,189 @@ describe("ReviewModal: the notice of a review already written", () => {
 
     expect(screen.queryByRole("button", { name: "4 ★" })).toBeNull();
     expect(screen.getByText(/already reviewed this place/i)).toBeTruthy();
+  });
+});
+
+// Task #209 - Helpful Votes Frontend
+describe("ReviewModal: helpful votes (#209)", () => {
+  it("shows the helpful count and current vote state", () => {
+    renderModal({
+      reviews: [
+        {
+          ...review("1", "rui", "Helpful review"),
+          helpfulCount: 3,
+          hasVoted: true,
+        },
+      ],
+      onHelpfulVote: vi.fn(),
+    });
+
+    const button = screen.getByRole("button", {
+      name: /remove helpful vote from review by rui/i,
+    });
+
+    expect(button.textContent).toContain("Helpful (3)");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("calls the vote handler when the button is clicked", async () => {
+    const onHelpfulVote = vi.fn();
+
+    renderModal({
+      reviews: [
+        {
+          ...review("1", "rui", "Helpful review"),
+          helpfulCount: 0,
+          hasVoted: false,
+        },
+      ],
+      onHelpfulVote,
+    });
+
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /mark review by rui as helpful/i,
+      })
+    );
+
+    expect(onHelpfulVote).toHaveBeenCalledOnce();
+    expect(onHelpfulVote).toHaveBeenCalledWith("1");
+  });
+
+  it("allows removing an existing helpful vote", async () => {
+    const onHelpfulVote = vi.fn();
+
+    renderModal({
+      reviews: [
+        {
+          ...review("1", "rui", "Helpful review"),
+          helpfulCount: 2,
+          hasVoted: true,
+        },
+      ],
+      onHelpfulVote,
+    });
+
+    const user = userEvent.setup();
+
+    await user.click(
+      screen.getByRole("button", {
+        name: /remove helpful vote from review by rui/i,
+      })
+    );
+
+    expect(onHelpfulVote).toHaveBeenCalledWith("1");
+  });
+
+  it("disables helpful voting on the user's own review", () => {
+    const onHelpfulVote = vi.fn();
+
+    renderModal({
+      username: "ana",
+      reviews: [review("1", "ana", "My review")],
+      onHelpfulVote,
+    });
+
+    const button = screen.getByRole("button", {
+      name: /mark review by ana as helpful/i,
+    });
+
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Your review")).toBeTruthy();
+    expect(onHelpfulVote).not.toHaveBeenCalled();
+  });
+
+  it("disables helpful voting for anonymous visitors", () => {
+    renderModal({
+      username: null,
+      reviews: [review("1", "rui", "Public review")],
+      onHelpfulVote: vi.fn(),
+    });
+
+    const button = screen.getByRole("button", {
+      name: /mark review by rui as helpful/i,
+    });
+
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("disables voting while a vote is being processed", () => {
+    renderModal({
+      reviews: [
+        review("1", "rui", "First review"),
+        review("2", "eva", "Second review"),
+      ],
+      onHelpfulVote: vi.fn(),
+      votingReviewId: "1",
+    });
+
+    const buttons = screen.getAllByRole("button", {
+      name: /mark review by .* as helpful/i,
+    });
+
+    expect(buttons).toHaveLength(2);
+
+    for (const button of buttons) {
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+    }
+  });
+
+  it("displays an error when helpful voting fails", () => {
+    renderModal({
+      reviews: [review("1", "rui", "Helpful review")],
+      voteError: "Could not update helpful vote. Please try again.",
+    });
+
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Could not update helpful vote"
+    );
+  });
+
+  it("calls the sort handler when Most helpful is selected", async () => {
+    const onReviewSortChange = vi.fn();
+
+    renderModal({
+      reviews: [review("1", "rui", "Helpful review")],
+      onReviewSortChange,
+    });
+
+    const user = userEvent.setup();
+
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: /sort by/i }),
+      "most_helpful"
+    );
+
+    expect(onReviewSortChange).toHaveBeenCalledWith("most_helpful");
+  });
+
+  it("preserves backend order when Most helpful is selected", () => {
+    renderModal({
+      username: "ana",
+      reviewSort: "most_helpful",
+      reviews: [
+        {
+          ...review("1", "rui", "newer review"),
+          helpfulCount: 5,
+        },
+        {
+          ...review("2", "ana", "mine review"),
+          helpfulCount: 0,
+        },
+        {
+          ...review("3", "eva", "older review"),
+          helpfulCount: 1,
+        },
+      ],
+    });
+
+    expect(reviewTexts()).toEqual([
+      "newer review",
+      "mine review",
+      "older review",
+    ]);
   });
 });
