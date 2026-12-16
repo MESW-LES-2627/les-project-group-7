@@ -26,6 +26,9 @@ import type {
 } from "@/domain/itinerary/itinerary-editor";
 import type { PlaceItem } from "@/types/place";
 
+// Each test renders the whole editor (timetable, panes, dialogs). A few take 2 to 5 s alone and went past the default 5 s when the whole suite ran in parallel.
+vi.setConfig({ testTimeout: 20000 });
+
 vi.mock("@/components/MapWrapper", () => ({
   default: ({
     places,
