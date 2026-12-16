@@ -58,7 +58,7 @@ package "Planner screen (inside the Web App)" as plannerui {
   component "ItineraryEditor\n(the page: limits, search,\nside panel, Generate)" as editor <<partial>>
   component "useItineraryStops\n(hook: optimistic update,\nserial queue, undo, reschedule)" as hook <<built>>
   component "Timetable, StopCard\n(blocks, drag and resize\nwith @dnd-kit/core,\ncard in a popover)" as timetable <<built>>
-  component "PlannerPanes, LayoutToggle,\nUndoButton, usePlannerLayout\n(resizable panes, 4 layouts)" as panes <<built>>
+  component "PlannerPanes, LayoutToggle,\nUndoButton, usePlannerLayout\n(resizable panes, 3 layouts)" as panes <<built>>
   component "Pure rules (src/domain/itinerary)\ntimetable.ts, undo-stack.ts,\nduration.ts, stop-warnings.ts,\nstop-order.ts;\nplanner-pane-sizes.ts" as rules <<built>>
 }
 

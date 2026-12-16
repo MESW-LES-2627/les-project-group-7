@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Columns2, Map, Rows2 } from "lucide-react";
+import { Columns2, Map, Rows2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
@@ -10,8 +10,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-export type PlannerLayout =
-  "side-by-side" | "map-below" | "plan-only" | "map-only";
+export type PlannerLayout = "side-by-side" | "map-below" | "map-only";
 
 const OPTIONS: { layout: PlannerLayout; label: string; Icon: LucideIcon }[] = [
   {
@@ -20,7 +19,6 @@ const OPTIONS: { layout: PlannerLayout; label: string; Icon: LucideIcon }[] = [
     Icon: Columns2,
   },
   { layout: "map-below", label: "Map below the plan", Icon: Rows2 },
-  { layout: "plan-only", label: "Plan only", Icon: CalendarDays },
   { layout: "map-only", label: "Map only", Icon: Map },
 ];
 
@@ -29,7 +27,7 @@ interface LayoutToggleProps {
   onChange(layout: PlannerLayout): void;
 }
 
-/** Four buttons, as in VS Code, to choose what the planner shows: the plan, the map or both. */
+/** Three buttons, as in VS Code, to choose how the planner shows the plan and the map, or the map alone. */
 export function LayoutToggle({ value, onChange }: LayoutToggleProps) {
   return (
     <TooltipProvider delayDuration={300}>

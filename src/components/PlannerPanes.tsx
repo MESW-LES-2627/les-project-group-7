@@ -27,10 +27,11 @@ interface PlannerPanesProps {
 const PANE = "min-w-0 !overflow-visible max-lg:!flex-none";
 
 /**
- * The plan and the side panel (the add-a-place form and the map); the layout says which of the two show and how.
+ * The plan and the side panel (the add-a-place form and the map); the layout says how they show, or that the
+ * side panel shows alone.
  * Only the width of the two columns is resized, with a divider. One tree for every layout, so neither pane is
- * ever remounted (the map, the search text and the open stop card stay as they are); the hidden pane is
- * display: none and inert.
+ * ever remounted (the map, the search text and the open stop card stay as they are); with the map only,
+ * the plan is display: none and inert.
  */
 export function PlannerPanes({ plan, side, layout }: PlannerPanesProps) {
   const sideBySide = layout === "side-by-side";
@@ -110,11 +111,9 @@ export function PlannerPanes({ plan, side, layout }: PlannerPanesProps) {
         order={2}
         defaultSize={FIRST_SPLIT[1]}
         minSize={20}
-        className={`${PANE} ${stacked ? "!flex-none" : ""} ${layout === "plan-only" ? "hidden" : ""}`}
+        className={`${PANE} ${stacked ? "!flex-none" : ""}`}
       >
-        <div className={sidePosition} inert={layout === "plan-only"}>
-          {side}
-        </div>
+        <div className={sidePosition}>{side}</div>
       </ResizablePanel>
     </ResizablePanelGroup>
   );

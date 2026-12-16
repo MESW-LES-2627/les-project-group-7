@@ -2,12 +2,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import type { PlannerLayout } from "@/components/LayoutToggle";
 
 const KEY = "planner-layout";
-const LAYOUTS: PlannerLayout[] = [
-  "side-by-side",
-  "map-below",
-  "plan-only",
-  "map-only",
-];
+const LAYOUTS: PlannerLayout[] = ["side-by-side", "map-below", "map-only"];
 const DESKTOP = "(min-width: 1024px)";
 
 function subscribeDesktop(onChange: () => void) {

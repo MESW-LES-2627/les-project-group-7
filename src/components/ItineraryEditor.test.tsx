@@ -2360,16 +2360,27 @@ describe("ItineraryEditor: the layout buttons", () => {
   const plan = () => screen.getByRole("region", { name: "Plan" });
   const layout = (name: string) => screen.getByRole("radio", { name });
 
-  it("hide the map with Plan only and bring it back side by side", async () => {
+  it("hide the plan with Map only and bring it back side by side", async () => {
     render(<ItineraryEditor {...base} />);
-    expect(hidden(side())).toBe(false);
-
-    await userEvent.click(layout("Plan only"));
-    expect(hidden(side())).toBe(true);
     expect(hidden(plan())).toBe(false);
 
-    await userEvent.click(layout("Plan and map side by side"));
+    await userEvent.click(layout("Map only"));
+    expect(hidden(plan())).toBe(true);
     expect(hidden(side())).toBe(false);
+
+    await userEvent.click(layout("Plan and map side by side"));
+    expect(hidden(plan())).toBe(false);
+  });
+
+  it("start side by side for who had chosen the removed Plan only", () => {
+    localStorage.setItem("planner-layout", "plan-only");
+    render(<ItineraryEditor {...base} />);
+
+    expect(hidden(plan())).toBe(false);
+    expect(hidden(side())).toBe(false);
+    expect(
+      layout("Plan and map side by side").getAttribute("aria-checked")
+    ).toBe("true");
   });
 
   it("keep what was typed in the search while the layout changes", async () => {
@@ -2379,7 +2390,6 @@ describe("ItineraryEditor: the layout buttons", () => {
 
     for (const name of [
       "Map below the plan",
-      "Plan only",
       "Map only",
       "Plan and map side by side",
     ]) {

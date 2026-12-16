@@ -69,7 +69,7 @@ describe("PlannerPanes", () => {
     expect(group().className).not.toMatch(/(^| )!flex-col/);
   });
 
-  it.each(["side-by-side", "map-below", "plan-only", "map-only"] as const)(
+  it.each(["side-by-side", "map-below", "map-only"] as const)(
     "gives the page the only vertical scroll in %s",
     (layout) => {
       show(layout);
@@ -94,28 +94,15 @@ describe("PlannerPanes", () => {
   });
 
   it("adds no space beside a pane that has the whole width", () => {
-    show("plan-only");
+    show("map-only");
 
-    expect(pane("The plan").className).not.toMatch(/lg:p[rbtl]-3/);
+    expect(pane("The map").className).not.toMatch(/lg:p[rbtl]-3/);
   });
 
   it("takes the hidden pane out of the layout, and keeps it mounted", () => {
-    show("plan-only");
-    expect(panel("The map").className).toContain("hidden");
-    expect(panel("The plan").className).not.toContain("hidden");
-    cleanup();
-
     show("map-only");
     expect(panel("The plan").className).toContain("hidden");
     expect(panel("The map").className).not.toContain("hidden");
-  });
-
-  it("shows only the plan, without a divider, in plan-only", () => {
-    show("plan-only");
-
-    expect(screen.getByText("The plan").closest("[inert]")).toBeNull();
-    expect(screen.getByText("The map").closest("[inert]")).toBeTruthy();
-    expect(screen.queryByRole("separator")).toBeNull();
   });
 
   it("shows only the map, without a divider, in map-only", () => {
@@ -153,12 +140,7 @@ describe("PlannerPanes", () => {
     await userEvent.type(screen.getByLabelText("plan"), "stops");
     await userEvent.type(screen.getByLabelText("side"), "Louvre");
 
-    for (const layout of [
-      "map-below",
-      "plan-only",
-      "map-only",
-      "side-by-side",
-    ] as const) {
+    for (const layout of ["map-below", "map-only", "side-by-side"] as const) {
       view.rerender(panes(layout));
     }
 

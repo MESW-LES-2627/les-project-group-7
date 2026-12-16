@@ -10,19 +10,14 @@ import { LayoutToggle } from "./LayoutToggle";
 
 afterEach(cleanup);
 
-const NAMES = [
-  "Plan and map side by side",
-  "Map below the plan",
-  "Plan only",
-  "Map only",
-];
+const NAMES = ["Plan and map side by side", "Map below the plan", "Map only"];
 
 // @covers US-E4-01 AC24
 describe("LayoutToggle", () => {
-  it("shows four buttons and presses the chosen one", () => {
+  it("shows three buttons and presses the chosen one", () => {
     render(<LayoutToggle value="map-below" onChange={() => {}} />);
 
-    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
     for (const name of NAMES) {
       const pressed = name === "Map below the plan";
       expect(
@@ -35,17 +30,19 @@ describe("LayoutToggle", () => {
     const onChange = vi.fn();
     render(<LayoutToggle value="side-by-side" onChange={onChange} />);
 
-    await userEvent.click(screen.getByRole("radio", { name: "Plan only" }));
+    await userEvent.click(
+      screen.getByRole("radio", { name: "Map below the plan" })
+    );
     await userEvent.click(screen.getByRole("radio", { name: "Map only" }));
 
-    expect(onChange.mock.calls).toEqual([["plan-only"], ["map-only"]]);
+    expect(onChange.mock.calls).toEqual([["map-below"], ["map-only"]]);
   });
 
   it("cannot be unset by clicking the chosen button", async () => {
     const onChange = vi.fn();
-    render(<LayoutToggle value="plan-only" onChange={onChange} />);
+    render(<LayoutToggle value="map-only" onChange={onChange} />);
 
-    await userEvent.click(screen.getByRole("radio", { name: "Plan only" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Map only" }));
 
     expect(onChange).not.toHaveBeenCalled();
   });

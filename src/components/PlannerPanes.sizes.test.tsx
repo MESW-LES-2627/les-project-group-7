@@ -94,7 +94,6 @@ describe("PlannerPanes: the width of the panes", () => {
     await measure();
     group.setLayout.mockClear();
 
-    view.rerender(panes("plan-only"));
     view.rerender(panes("map-only"));
     view.rerender(panes("map-below"));
     expect(group.setLayout).not.toHaveBeenCalled();
