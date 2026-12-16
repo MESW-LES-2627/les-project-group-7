@@ -140,17 +140,6 @@ function movedMinutes(deltaPx: number, pxPerMinute: number): number {
     : 0;
 }
 
-/** The visit time after a vertical drag of `deltaPx`, snapped to 15 minutes. */
-export function timeAfterDrag(
-  startMinutes: number,
-  deltaPx: number,
-  pxPerMinute: number
-): string {
-  return minutesToTime(
-    snapMinutes(startMinutes + movedMinutes(deltaPx, pxPerMinute))
-  );
-}
-
 /** The duration after a resize of `deltaPx`, snapped to 15 minutes, from 15 to 720. */
 export function durationAfterResize(
   durationMinutes: number,

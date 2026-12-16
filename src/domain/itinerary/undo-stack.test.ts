@@ -61,7 +61,10 @@ describe("remapStopId", () => {
       { kind: "edit", stopId: "s2", before },
     ];
 
-    expect(remapStopId(stack, "s1", "n1")).toEqual([
+    const snapshot = JSON.stringify(stack);
+    const result = remapStopId(stack, "s1", "n1");
+    expect(JSON.stringify(stack)).toBe(snapshot);
+    expect(result).toEqual([
       { kind: "add", stopId: "n1" },
       { kind: "remove", stop: { ...stop, id: "n1" } },
       { kind: "edit", stopId: "n1", before },

@@ -360,7 +360,8 @@ export function useItineraryStops(tripId: string, initialStops: EditorStop[]) {
       ...(dayId !== undefined && dayId !== stop?.dayId && { dayId }),
       ...fields,
     } as UpdateStopBody;
-    if (!stop || Object.keys(body).length === 0) return Promise.resolve(true);
+    // Nothing to send: not a change, so the editor has nothing to announce.
+    if (!stop || Object.keys(body).length === 0) return Promise.resolve(false);
 
     const timed = shown.current.map((item) =>
       item.id === stopId ? { ...item, ...fields } : item

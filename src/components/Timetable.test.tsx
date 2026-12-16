@@ -505,6 +505,43 @@ describe("Timetable: moving and resizing", () => {
     expect(wrapper.style.height).toBe(`${60 * PX_PER_MINUTE}px`);
   });
 
+  it("gives the resize handle a 24 px hit area only on a tall block", () => {
+    renderTimetable([
+      stop("A", "d1", 1, "10:00", 15),
+      stop("B", "d1", 2, "12:00", 90),
+    ]);
+    const handle = (name: string) =>
+      screen.getByRole("button", { name: `Change the length of ${name}` });
+
+    expect(handle("Place A").className).not.toContain("before:-top-4");
+    expect(handle("Place B").className).toContain("before:-top-4");
+  });
+
+  it("does not resize with a drag of another mouse button", () => {
+    const onResize = vi.fn();
+    renderTimetable([stop("A", "d1", 1, "10:00", 60)], { onResize });
+    const handle = screen.getByRole("button", {
+      name: "Change the length of Place A",
+    });
+
+    fireEvent.pointerDown(handle, { clientY: 200, pointerId: 1, button: 2 });
+    fireEvent.pointerUp(handle, { clientY: 245, pointerId: 1, button: 2 });
+
+    expect(onResize).not.toHaveBeenCalled();
+  });
+
+  it("tells a screen reader which keys change the length", () => {
+    renderTimetable([stop("A", "d1", 1, "10:00", 60)]);
+    const handle = screen.getByRole("button", {
+      name: "Change the length of Place A",
+    });
+
+    expect(handle.getAttribute("aria-keyshortcuts")).toBe("ArrowUp ArrowDown");
+    expect(handle.getAttribute("aria-description")).toBe(
+      "Arrow up or down changes the length by 15 minutes"
+    );
+  });
+
   it("has no handle for a stop without a time", () => {
     renderTimetable([stop("A", "d1", 1, null)]);
 

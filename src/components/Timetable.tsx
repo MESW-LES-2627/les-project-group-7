@@ -50,6 +50,8 @@ import {
 
 /** 15 minutes are a row of 22.5 px, enough for the name of a place on one line. */
 export const PX_PER_MINUTE = 1.5;
+// From this drawn height (48 minutes) the hit area of the resize handle may reach 24 px up.
+const TALL_BLOCK_PX = 72;
 
 const AXIS_WIDTH = "3.5rem";
 const STEP_PX = SNAP_MINUTES * PX_PER_MINUTE;
@@ -576,6 +578,8 @@ function PlacedBlock({
       <ResizeHandle
         stop={stop}
         minutes={block.durationMinutes}
+        // a short block keeps its body free: the hit area reaches above the 8 px strip only on a tall one
+        tall={blockMinutes(shown) * PX_PER_MINUTE >= TALL_BLOCK_PX}
         onPreview={setLive}
         onResize={onResize}
       />
@@ -587,11 +591,13 @@ function PlacedBlock({
 function ResizeHandle({
   stop,
   minutes,
+  tall,
   onPreview,
   onResize,
 }: {
   stop: EditorStop;
   minutes: number;
+  tall: boolean;
   onPreview: (minutes: number | null) => void;
   onResize: TimetableProps["onResize"];
 }) {
@@ -604,11 +610,17 @@ function ResizeHandle({
     );
 
   return (
+    // aria-description is ARIA 1.3: the lint rule does not know it yet
+    // eslint-disable-next-line jsx-a11y/role-supports-aria-props
     <button
       type="button"
       aria-label={`Change the length of ${stop.place.name}`}
-      className="absolute inset-x-3 bottom-0 flex h-2 cursor-ns-resize touch-none items-end justify-center opacity-0 focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100"
+      aria-keyshortcuts="ArrowUp ArrowDown"
+      aria-description="Arrow up or down changes the length by 15 minutes"
+      className={`absolute inset-x-3 bottom-0 flex h-2 cursor-ns-resize touch-none items-end justify-center opacity-0 ${tall ? "before:absolute before:inset-x-0 before:-top-4 before:bottom-0 before:content-['']" : ""} focus-visible:opacity-100 focus-visible:outline-none group-hover:opacity-100`}
       onPointerDown={(event) => {
+        // Only the main button resizes: a right-click drag must not
+        if (event.button !== 0) return;
         startY.current = event.clientY;
         event.currentTarget.setPointerCapture(event.pointerId);
       }}

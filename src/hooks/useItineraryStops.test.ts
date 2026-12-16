@@ -458,6 +458,20 @@ describe("useItineraryStops: reschedule", () => {
     expect(idsOf(result, "d1")).toEqual(["B", "C"]);
   });
 
+  it("returns false and sends nothing for an unknown stop or an empty change", async () => {
+    const { result } = setup(day2);
+
+    await act(async () => {
+      expect(
+        await result.current.reschedule("nope", { visitTime: "10:00" })
+      ).toBe(false);
+      expect(await result.current.reschedule("D", {})).toBe(false);
+      expect(await result.current.reschedule("D", { dayId: "d2" })).toBe(false);
+    });
+
+    expect(calls).toHaveLength(0);
+  });
+
   it("keeps the stop among the timed stops in time order when only the time changes", () => {
     replies.push(later().reply);
     const { result } = setup(day2);

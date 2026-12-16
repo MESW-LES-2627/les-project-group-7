@@ -264,49 +264,60 @@ describe("ItineraryEditor: the Limits card and dialog (#145)", () => {
     expect(limitsCard().getByText("Any time")).toBeTruthy();
   });
 
-  it("saves optional limits and clears them from the itinerary", async () => {
-    const saved = { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" };
-    const cleared = { budgetLevel: null, dayStart: null, dayEnd: null };
-    fetchMock
-      .mockResolvedValueOnce(json(saved))
-      .mockResolvedValueOnce(json(cleared));
-    render(<ItineraryEditor {...base} />);
+  // Renders the whole editor and goes through two dialogs: about 2 s alone, over the default 5 s when the whole suite runs in parallel.
+  it(
+    "saves optional limits and clears them from the itinerary",
+    { timeout: 20000 },
+    async () => {
+      const saved = { budgetLevel: "€€", dayStart: "09:00", dayEnd: "20:00" };
+      const cleared = { budgetLevel: null, dayStart: null, dayEnd: null };
+      fetchMock
+        .mockResolvedValueOnce(json(saved))
+        .mockResolvedValueOnce(json(cleared));
+      render(<ItineraryEditor {...base} />);
 
-    await openLimits();
-    await userEvent.click(dialog().getByRole("button", { name: "€€" }));
-    expect(
-      dialog().getByRole("button", { name: "€€" }).getAttribute("aria-pressed")
-    ).toBe("true");
-    await setTime("Day start", "09:00");
-    await setTime("Day end", "20:00");
-    await userEvent.click(
-      dialog().getByRole("button", { name: "Save limits" })
-    );
+      await openLimits();
+      await userEvent.click(dialog().getByRole("button", { name: "€€" }));
+      expect(
+        dialog()
+          .getByRole("button", { name: "€€" })
+          .getAttribute("aria-pressed")
+      ).toBe("true");
+      await setTime("Day start", "09:00");
+      await setTime("Day end", "20:00");
+      await userEvent.click(
+        dialog().getByRole("button", { name: "Save limits" })
+      );
 
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(priceSummary().getByText("€€")).toBeTruthy();
-    expect(limitsCard().getByText("09:00–20:00")).toBeTruthy();
-    expect(limitsCard().getByRole("status").textContent).toBe("Limits saved.");
-    const [url, request] = fetchMock.mock.calls[0];
-    expect(url).toBe("/api/trips/t1/itinerary");
-    expect(request.method).toBe("PUT");
-    expect(JSON.parse(request.body)).toEqual(saved);
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(priceSummary().getByText("€€")).toBeTruthy();
+      expect(limitsCard().getByText("09:00–20:00")).toBeTruthy();
+      expect(limitsCard().getByRole("status").textContent).toBe(
+        "Limits saved."
+      );
+      const [url, request] = fetchMock.mock.calls[0];
+      expect(url).toBe("/api/trips/t1/itinerary");
+      expect(request.method).toBe("PUT");
+      expect(JSON.parse(request.body)).toEqual(saved);
 
-    await openLimits();
-    await userEvent.click(dialog().getByRole("button", { name: "No limit" }));
-    await userEvent.click(
-      dialog().getByRole("button", { name: "Clear hours" })
-    );
-    expect(dialog().queryByRole("button", { name: "Clear hours" })).toBeNull();
-    await userEvent.click(
-      dialog().getByRole("button", { name: "Save limits" })
-    );
+      await openLimits();
+      await userEvent.click(dialog().getByRole("button", { name: "No limit" }));
+      await userEvent.click(
+        dialog().getByRole("button", { name: "Clear hours" })
+      );
+      expect(
+        dialog().queryByRole("button", { name: "Clear hours" })
+      ).toBeNull();
+      await userEvent.click(
+        dialog().getByRole("button", { name: "Save limits" })
+      );
 
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(priceSummary().getByText("Not set")).toBeTruthy();
-    expect(limitsCard().getByText("Any time")).toBeTruthy();
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(cleared);
-  });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(priceSummary().getByText("Not set")).toBeTruthy();
+      expect(limitsCard().getByText("Any time")).toBeTruthy();
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(cleared);
+    }
+  );
 
   it("can save only after a change, and Cancel drops the changes", async () => {
     render(<ItineraryEditor {...base} budgetLevel="€" dayStart="09:00" />);
@@ -2093,6 +2104,17 @@ describe("taking a removal back (Undo button, Ctrl+Z and the message)", () => {
 
     await userEvent.keyboard("{Meta>}z{/Meta}");
 
+    expect(await screen.findByText("Place A")).toBeTruthy();
+  });
+
+  it("ignores Ctrl+Z while the keys are held (event.repeat), and acts on a normal press", async () => {
+    ok();
+    await removeA();
+
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true, repeat: true });
+    expect(screen.queryByText("Place A")).toBeNull();
+
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
     expect(await screen.findByText("Place A")).toBeTruthy();
   });
 

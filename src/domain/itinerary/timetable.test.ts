@@ -8,7 +8,6 @@ import {
   minutesToTime,
   snapMinutes,
   stopNumbers,
-  timeAfterDrag,
   timeToMinutes,
 } from "./timetable";
 
@@ -169,23 +168,12 @@ describe("drag and resize with a bad scale", () => {
   it.each([0, -2, NaN])(
     "leaves the time and duration alone for %s px/min",
     (scale) => {
-      expect(timeAfterDrag(607, 50, scale)).toBe("10:00");
       expect(durationAfterResize(60, 50, scale)).toBe(60);
     }
   );
 });
 
 describe("drag and resize", () => {
-  it("snaps a drag", () => {
-    expect(timeAfterDrag(600, 37, 1)).toBe("10:30");
-    expect(timeAfterDrag(600, 74, 2)).toBe("10:30");
-  });
-
-  it("clamps a drag inside the day", () => {
-    expect(timeAfterDrag(10, -500, 1)).toBe("00:00");
-    expect(timeAfterDrag(1400, 500, 1)).toBe("23:45");
-  });
-
   it("snaps and clamps a resize to 15..720", () => {
     expect(durationAfterResize(60, 20, 1)).toBe(75);
     expect(durationAfterResize(60, -500, 1)).toBe(15);

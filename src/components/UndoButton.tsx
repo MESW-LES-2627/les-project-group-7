@@ -18,7 +18,9 @@ interface UndoButtonProps {
 export default function UndoButton({ canUndo, onUndo }: UndoButtonProps) {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      // Holding the keys repeats the event: one press is one undo.
       const isUndoKey =
+        !event.repeat &&
         (event.ctrlKey || event.metaKey) &&
         !event.shiftKey &&
         !event.altKey &&

@@ -28,6 +28,7 @@ class "MapComponent" as Real <<RealSubject>> {
 class "MapResizeController" as Resize {
   +MapResizeController()
   ResizeObserver, invalidateSize
+  (skips a box with width or height 0)
 }
 
 Client ..> Proxy : same props as the map

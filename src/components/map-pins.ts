@@ -69,7 +69,7 @@ export function getNumberedIcon(category: string, order: number): L.DivIcon {
           <path d="M14 0C6.268 0 0 6.268 0 14c0 9.8 14 24 14 24s14-14.2 14-24c0-7.732-6.268-14-14-14z"/>
           <circle cx="14" cy="14" r="9" fill="#ffffff"/>
         </svg>
-        <span aria-hidden="true" style="position: absolute; top: 5px; left: 0; width: 28px; text-align: center; font: 700 ${order < 10 ? 12 : 10}px/18px sans-serif; color: ${color};">${order}</span>
+        <span aria-hidden="true" style="position: absolute; top: 5px; left: 0; width: 28px; text-align: center; font: 700 ${order < 10 ? 12 : 10}px/18px sans-serif; color: #0f172a;">${order}</span>
       </div>
     `,
   });

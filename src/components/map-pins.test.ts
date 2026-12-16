@@ -12,7 +12,9 @@ describe("getNumberedIcon", () => {
   it("shows the number and keeps the colour of the category", () => {
     const icon = getNumberedIcon("MUSEUM", 3);
     expect(icon.options.html).toContain(">3<");
-    expect(icon.options.html).toContain("#7c3aed");
+    expect(icon.options.html).toContain('fill="#7c3aed"');
+    // the digit is dark (slate-900), not the category colour: amber, green and emerald fail 4.5:1 on white
+    expect(icon.options.html).toMatch(/<span[^>]*color: #0f172a;/);
   });
 
   it("is shared by every pin with the same category and number", () => {
