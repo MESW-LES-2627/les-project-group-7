@@ -77,9 +77,11 @@ export default function HelpfulVoteButton({
           type="button"
           variant={vote.hasVoted ? "secondary" : "outline"}
           size="sm"
-          className="h-8 gap-1.5 px-2.5 text-xs"
+          className="h-8 gap-1.5 px-2.5 text-xs aria-disabled:opacity-50"
           onClick={handleVote}
-          disabled={isOwnReview || isVoting}
+          disabled={isOwnReview}
+          // while it saves: a disabled button would drop the keyboard focus, and handleVote ignores it
+          aria-disabled={isVoting || undefined}
           aria-pressed={vote.hasVoted}
           aria-label={
             vote.hasVoted

@@ -460,7 +460,7 @@ describe("ReviewModal: helpful votes (#209)", () => {
     expect(buttons).toHaveLength(2);
 
     for (const button of buttons) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
     }
   });
 

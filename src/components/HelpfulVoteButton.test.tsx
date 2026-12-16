@@ -47,6 +47,22 @@ describe("HelpfulVoteButton (US-S9-01)", () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the focus while it saves, and sends one vote for two presses", async () => {
+    let answer: (response: Response) => void = () => {};
+    fetchMock.mockReturnValue(new Promise<Response>((r) => (answer = r)));
+    render(<HelpfulVoteButton {...props} />);
+    button().focus();
+
+    await userEvent.keyboard("{Enter}{Enter}");
+
+    expect(button().getAttribute("aria-disabled")).toBe("true");
+    expect(document.activeElement).toBe(button());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () =>
+      answer(new Response('{"helpfulCount":3,"hasVoted":true}'))
+    );
+  });
+
   it("takes the count the page gives after it was read again, keeping the focus", async () => {
     const view = render(<HelpfulVoteButton {...props} />);
     button().focus();

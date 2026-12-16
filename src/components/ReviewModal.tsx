@@ -472,13 +472,12 @@ export default function ReviewModal({
                           type="button"
                           variant={review.hasVoted ? "secondary" : "outline"}
                           size="sm"
-                          className="h-7 gap-1.5 px-2 text-xs"
+                          className="h-7 gap-1.5 px-2 text-xs aria-disabled:opacity-50"
                           onClick={() => onHelpfulVote?.(review.id)}
-                          disabled={
-                            isOwnReview(review) ||
-                            !onHelpfulVote ||
-                            votingReviewId !== null
-                          }
+                          disabled={isOwnReview(review) || !onHelpfulVote}
+                          // while a vote saves: a disabled button would drop the keyboard focus, and
+                          // the hook ignores the click
+                          aria-disabled={votingReviewId !== null || undefined}
                           aria-pressed={Boolean(review.hasVoted)}
                           aria-label={
                             review.hasVoted
