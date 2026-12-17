@@ -1,22 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Bookmark, Heart, Loader2, MapPin, Star, X } from "lucide-react";
+import { Bookmark, Heart, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getCategoryConfig } from "@/domain/catalog/categories";
-import { formatAverageRating } from "@/domain/catalog/place-details";
 import { chosenCityId, defaultCityId } from "@/domain/catalog/city-filter";
-import { placeLocation } from "@/domain/catalog/place-location";
 import FilterLinks from "./FilterLinks";
 import SavedListsPanel from "./SavedListsPanel";
+import AddToListButton from "./AddToListButton";
+import SavedPlaceRow from "./SavedPlaceRow";
 import {
   SAVED_PLACE_LABELS,
   SAVED_PLACE_TYPES,
   savedCityCounts,
   savedInCity,
   savedSections,
-  type SavedPlace,
   type SavedPlaceType,
 } from "@/domain/saved-places/saved-places";
 import { useSavedPlaces } from "./SavedPlacesProvider";
@@ -128,7 +125,12 @@ export default function MyPlacesView() {
                   {entries.map((entry) => (
                     <SavedPlaceRow
                       key={entry.place.id}
-                      entry={entry}
+                      place={entry.place}
+                      actions={
+                        type === "BOOKMARK" && (
+                          <AddToListButton place={entry.place} />
+                        )
+                      }
                       removeLabel={labels.remove}
                       pending={savedPlaces.isPending(entry.place.id, type)}
                       onRemove={() => {
@@ -146,65 +148,5 @@ export default function MyPlacesView() {
         })}
       </div>
     </>
-  );
-}
-
-function SavedPlaceRow({
-  entry,
-  removeLabel,
-  pending,
-  onRemove,
-}: {
-  entry: SavedPlace;
-  removeLabel: string;
-  pending: boolean;
-  onRemove: () => void;
-}) {
-  const { place } = entry;
-  const category = getCategoryConfig(place.category);
-  const location = placeLocation(place.address, place.city?.name);
-
-  return (
-    <li className="flex items-center justify-between gap-3 px-4 py-3">
-      <div className="min-w-0">
-        <Link
-          href={`/places/${place.id}`}
-          className="break-words font-medium text-slate-900 hover:text-indigo-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 dark:hover:text-indigo-400"
-        >
-          {place.name}
-        </Link>
-
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-          <span>{category.label}</span>
-          <span className="inline-flex items-center gap-0.5">
-            <Star
-              className="h-3 w-3 fill-amber-500 text-amber-500"
-              aria-hidden="true"
-            />
-            {formatAverageRating(place.averageRating ?? null)}
-          </span>
-          {location && (
-            <span className="inline-flex min-w-0 items-center gap-0.5">
-              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="truncate">{location}</span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => {
-          if (!pending) onRemove();
-        }}
-        aria-disabled={pending || undefined}
-        aria-label={`${removeLabel}: ${place.name}`}
-        className="shrink-0"
-      >
-        <X aria-hidden="true" />
-        Remove
-      </Button>
-    </li>
   );
 }

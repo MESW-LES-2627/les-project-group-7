@@ -24,6 +24,11 @@ vi.mock("./SavedPlacesProvider", () => ({
 vi.mock("./SavedListsPanel", () => ({
   default: () => <div data-testid="saved-lists" />,
 }));
+vi.mock("./AddToListButton", () => ({
+  default: ({ place }: { place: { name: string } }) => (
+    <button type="button">Add to list: {place.name}</button>
+  ),
+}));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => searchParams.current,
 }));
@@ -169,6 +174,34 @@ describe("Saved: where each place is (#187)", () => {
   });
 });
 
+describe("Saved: the custom lists (#49)", () => {
+  it("shows the lists in the Bookmarks section only, also when it has no places in the city", () => {
+    show([saved("louvre", "WISHLIST", PARIS)]);
+
+    expect(
+      within(section(/Bookmarks/)).getByTestId("saved-lists")
+    ).toBeTruthy();
+    expect(within(section(/Wishlist/)).queryByTestId("saved-lists")).toBeNull();
+  });
+});
+
+describe("Saved: Add to list (#52)", () => {
+  it("is on each bookmark, and not on the wishlist, as only a bookmark can go in a list", () => {
+    show(ENTRIES);
+
+    expect(
+      within(section(/Bookmarks/))
+        .getAllByRole("button", { name: /^Add to list/ })
+        .map((button) => button.textContent)
+    ).toEqual(["Add to list: Place lello", "Add to list: Place serralves"]);
+    expect(
+      within(section(/Wishlist/)).queryByRole("button", {
+        name: /^Add to list/,
+      })
+    ).toBeNull();
+  });
+});
+
 describe("Saved: before the list is ready", () => {
   function showState(state: Record<string, unknown>) {
     savedPlaces.current = state;
@@ -221,7 +254,7 @@ describe("Saved: taking a place off a list", () => {
 
   const remove = () =>
     within(section(/Bookmarks/)).getByRole("button", {
-      name: /: Place serralves$/,
+      name: /^Remove .*: Place serralves$/,
     });
 
   it("removes that place from that list, and moves the focus to the heading of the list", () => {
@@ -243,16 +276,5 @@ describe("Saved: taking a place off a list", () => {
 
     expect(remove().getAttribute("aria-disabled")).toBe("true");
     expect(toggle).not.toHaveBeenCalled();
-  });
-});
-
-describe("Saved: the custom lists (#49)", () => {
-  it("shows the lists in the Bookmarks section only, also when it has no places in the city", () => {
-    show([saved("louvre", "WISHLIST", PARIS)]);
-
-    expect(
-      within(section(/Bookmarks/)).getByTestId("saved-lists")
-    ).toBeTruthy();
-    expect(within(section(/Wishlist/)).queryByTestId("saved-lists")).toBeNull();
   });
 });

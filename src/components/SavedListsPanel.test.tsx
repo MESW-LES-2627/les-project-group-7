@@ -12,13 +12,17 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SavedListsPanel from "./SavedListsPanel";
-import type { SavedList } from "@/domain/saved-places/saved-lists";
+import SavedListsProvider from "./SavedListsProvider";
+import type { ListEntry, SavedList } from "@/domain/saved-places/saved-lists";
 
 const api = vi.hoisted(() => ({
   fetchLists: vi.fn(),
   createList: vi.fn(),
   renameList: vi.fn(),
   deleteList: vi.fn(),
+  fetchListEntries: vi.fn(),
+  addListEntry: vi.fn(),
+  removeListEntry: vi.fn(),
 }));
 vi.mock("@/lib/saved-lists", () => api);
 
@@ -30,16 +34,32 @@ const list = (id: string, name: string): SavedList => ({
 const CAFES = list("l1", "Best cafés in Paris");
 const BARS = list("l2", "Bars");
 
+const entry = (listId: string, placeId: string, name: string): ListEntry => ({
+  id: `${listId}-${placeId}`,
+  listId,
+  placeId,
+  addedAt: "2026-12-16T10:00:00.000Z",
+  place: { id: placeId, name, category: "CAFE" },
+});
+
+const panel = () => (
+  <SavedListsProvider>
+    <SavedListsPanel />
+  </SavedListsProvider>
+);
+
 async function show(lists: SavedList[] = [CAFES, BARS]) {
   api.fetchLists.mockResolvedValue({ ok: true, lists });
-  render(<SavedListsPanel />);
+  render(panel());
   await screen.findByRole("heading", { name: `Lists (${lists.length})` });
 }
 
 const listNames = () =>
-  within(screen.getByRole("list", { name: "Your lists" }))
-    .getAllByRole("listitem")
-    .map((item) => item.firstElementChild?.textContent);
+  Array.from(
+    screen
+      .getByRole("list", { name: "Your lists" })
+      .querySelectorAll("[aria-expanded] > span:first-of-type")
+  ).map((name) => name.textContent);
 
 beforeEach(() => {
   Object.values(api).forEach((fn) => fn.mockReset());
@@ -62,7 +82,7 @@ describe("SavedListsPanel: loading", () => {
       ok: false,
       message: "Could not load your lists. Please try again.",
     });
-    render(<SavedListsPanel />);
+    render(panel());
 
     expect(screen.getByRole("status").textContent).toMatch(/Loading/);
     await screen.findByText("Could not load your lists. Please try again.");
@@ -263,5 +283,151 @@ describe("SavedListsPanel: delete (AC3)", () => {
       (await within(screen.getByRole("dialog")).findByRole("alert")).textContent
     ).toBe("Could not delete the list. Please try again.");
     expect(listNames()).toEqual(["Best cafés in Paris", "Bars"]);
+  });
+});
+
+describe("SavedListsPanel: the places of a list (#52)", () => {
+  it("shows the places of an open list as the bookmarks are shown, with no Add to list", async () => {
+    await show();
+    api.fetchListEntries.mockResolvedValue({
+      ok: true,
+      entries: [
+        {
+          ...entry("l1", "p1", "Café A"),
+          place: {
+            id: "p1",
+            name: "Café A",
+            category: "CAFE",
+            averageRating: 4.25,
+            address: "Rua A 1",
+            city: { name: "Porto", country: "Portugal" },
+          },
+        },
+      ],
+    });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Best cafés in Paris/ })
+    );
+    const row = (await screen.findByRole("link", { name: "Café A" })).closest(
+      "li"
+    ) as HTMLElement;
+
+    expect(row.textContent).toMatch(/4\.3/);
+    expect(row.textContent).toMatch(/Rua A 1/);
+    expect(
+      within(row).getByRole("button", {
+        name: "Remove from Best cafés in Paris: Café A",
+      })
+    ).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: /list/i })).toBeNull();
+  });
+
+  it("opens a list to show its places (AC1) and closes it again", async () => {
+    await show();
+    api.fetchListEntries.mockResolvedValue({
+      ok: true,
+      entries: [entry("l1", "p1", "Café A"), entry("l1", "p2", "Café B")],
+    });
+
+    const toggle = screen.getByRole("button", { name: /^Best cafés in Paris/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(toggle);
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const places = await screen.findByRole("list", {
+      name: "Places in Best cafés in Paris",
+    });
+    expect(
+      within(places)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")])
+    ).toEqual([
+      ["Café A", "/places/p1"],
+      ["Café B", "/places/p2"],
+    ]);
+    expect(toggle.textContent).toMatch(/\(2\)/);
+    expect(api.fetchListEntries).toHaveBeenCalledWith("l1");
+
+    await userEvent.click(toggle);
+    expect(screen.queryByRole("list", { name: /Places in/ })).toBeNull();
+
+    await userEvent.click(toggle);
+    expect(api.fetchListEntries).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when a list has no places", async () => {
+    await show();
+    api.fetchListEntries.mockResolvedValue({ ok: true, entries: [] });
+
+    await userEvent.click(screen.getByRole("button", { name: /^Bars/ }));
+    expect(await screen.findByText(/No places yet/)).toBeTruthy();
+  });
+
+  it("shows an error and loads the places again with Try again", async () => {
+    await show();
+    api.fetchListEntries.mockResolvedValueOnce({ ok: false, message: "No" });
+
+    await userEvent.click(screen.getByRole("button", { name: /^Bars/ }));
+    await screen.findByText(/could not be loaded/);
+
+    api.fetchListEntries.mockResolvedValueOnce({
+      ok: true,
+      entries: [entry("l2", "p1", "Bar A")],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("link", { name: "Bar A" })).toBeTruthy();
+  });
+
+  it("removes a place from that list only (AC2)", async () => {
+    await show();
+    api.fetchListEntries.mockImplementation(async (listId: string) => ({
+      ok: true,
+      entries: [entry(listId, "p1", "Shared place")],
+    }));
+    api.removeListEntry.mockResolvedValue({ ok: true });
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Best cafés in Paris/ })
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Bars/ }));
+    await screen.findAllByRole("link", { name: "Shared place" });
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Remove from Best cafés in Paris: Shared place",
+      })
+    );
+
+    expect(api.removeListEntry).toHaveBeenCalledWith("l1", "p1");
+    await screen.findByText(/No places yet/);
+    expect(
+      within(screen.getByRole("list", { name: "Places in Bars" })).getByRole(
+        "link",
+        { name: "Shared place" }
+      )
+    ).toBeTruthy();
+  });
+
+  it("keeps the place and shows the error when removing fails", async () => {
+    await show();
+    api.fetchListEntries.mockResolvedValue({
+      ok: true,
+      entries: [entry("l2", "p1", "Bar A")],
+    });
+    api.removeListEntry.mockResolvedValue({
+      ok: false,
+      message: "Could not remove the place from the list. Please try again.",
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: /^Bars/ }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remove from Bars: Bar A" })
+    );
+
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Could not remove the place from the list. Please try again."
+    );
+    expect(screen.getByRole("link", { name: "Bar A" })).toBeTruthy();
   });
 });

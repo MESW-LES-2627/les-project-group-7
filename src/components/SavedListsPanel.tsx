@@ -1,14 +1,14 @@
 "use client";
 
+import { useEffect, useId, useRef, useState } from "react";
 import {
-  useCallback,
-  useEffect,
-  useId,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
-import { FolderClosed, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+  ChevronRight,
+  FolderClosed,
+  Loader2,
+  Pencil,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,47 +20,42 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { validateSavedListInput } from "@/domain/saved-places/saved-list-validation";
-import {
-  initialSavedListsState,
-  savedListsReducer,
-  type SavedList,
-} from "@/domain/saved-places/saved-lists";
-import {
-  createList,
-  deleteList,
-  fetchLists,
-  renameList,
-  type ListResult,
-} from "@/lib/saved-lists";
+import type { SavedList } from "@/domain/saved-places/saved-lists";
+import type { ListDeleteResult, ListResult } from "@/lib/saved-lists";
+import { useSavedLists } from "./SavedListsProvider";
+import SavedPlaceRow from "./SavedPlaceRow";
 
 const HEADING_ID = "saved-lists-heading";
 
 export default function SavedListsPanel() {
-  const [state, dispatch] = useReducer(
-    savedListsReducer,
-    initialSavedListsState
-  );
+  const lists = useSavedLists();
   const [creating, setCreating] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<SavedList | null>(null);
+  const [openIds, setOpenIds] = useState<string[]>([]);
   const newListButton = useRef<HTMLButtonElement>(null);
 
-  const reload = useCallback(async () => {
-    dispatch({ type: "load" });
-    const result = await fetchLists();
-    dispatch(
-      result.ok
-        ? { type: "loaded", lists: result.lists }
-        : { type: "load-failed", message: result.message }
-    );
-  }, []);
-
+  const ensureLists = lists?.ensureLists;
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    ensureLists?.();
+  }, [ensureLists]);
+
+  if (!lists) return null;
+  const { state } = lists;
+  const loading = state.status === "loading" || state.status === "idle";
 
   const focusHeading = () => document.getElementById(HEADING_ID)?.focus();
+
+  function toggleOpen(listId: string) {
+    if (openIds.includes(listId)) {
+      setOpenIds(openIds.filter((id) => id !== listId));
+    } else {
+      setOpenIds([...openIds, listId]);
+      lists?.loadEntries(listId);
+    }
+  }
 
   return (
     <section aria-labelledby={HEADING_ID} className="mb-6">
@@ -100,11 +95,8 @@ export default function SavedListsPanel() {
           label="Name of the new list"
           submitLabel="Create list"
           pendingLabel="Creating…"
-          onSubmit={createList}
-          onDone={(list) => {
-            dispatch({ type: "created", list });
-            setCreating(false);
-          }}
+          onSubmit={lists.create}
+          onDone={() => setCreating(false)}
           onCancel={() => {
             setCreating(false);
 
@@ -114,7 +106,7 @@ export default function SavedListsPanel() {
         />
       )}
 
-      {state.status === "loading" && (
+      {loading && (
         <p
           role="status"
           className="flex items-center gap-2 py-3 text-sm text-slate-500"
@@ -131,7 +123,7 @@ export default function SavedListsPanel() {
             size="sm"
             variant="outline"
             className="mt-3"
-            onClick={() => void reload()}
+            onClick={() => void lists.reload()}
           >
             Try again
           </Button>
@@ -152,70 +144,176 @@ export default function SavedListsPanel() {
             aria-label="Your lists"
             className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white"
           >
-            {state.lists.map((list) =>
-              renamingId === list.id ? (
+            {state.lists.map((list) => {
+              if (renamingId === list.id) {
+                return (
+                  <li key={list.id} className="px-4 py-3">
+                    <ListNameForm
+                      label={`New name for ${list.name}`}
+                      initialName={list.name}
+                      submitLabel="Save"
+                      pendingLabel="Saving…"
+                      onSubmit={(name) => lists.rename(list.id, name)}
+                      onDone={() => setRenamingId(null)}
+                      onCancel={() => setRenamingId(null)}
+                    />
+                  </li>
+                );
+              }
+
+              const open = openIds.includes(list.id);
+              const placesId = `saved-list-${list.id}-places`;
+              const entries = state.entries[list.id];
+
+              return (
                 <li key={list.id} className="px-4 py-3">
-                  <ListNameForm
-                    label={`New name for ${list.name}`}
-                    initialName={list.name}
-                    submitLabel="Save"
-                    pendingLabel="Saving…"
-                    onSubmit={(name) => renameList(list.id, name)}
-                    onDone={(renamed) => {
-                      dispatch({ type: "renamed", list: renamed });
-                      setRenamingId(null);
-                    }}
-                    onCancel={() => setRenamingId(null)}
-                  />
-                </li>
-              ) : (
-                <li
-                  key={list.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
-                >
-                  <span className="min-w-0 break-words font-medium text-slate-900">
-                    {list.name}
-                  </span>
-                  <div className="flex shrink-0 gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      aria-label={`Rename list: ${list.name}`}
-                      onClick={() => {
-                        setCreating(false);
-                        setRenamingId(list.id);
-                      }}
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      id={`saved-list-${list.id}-toggle`}
+                      aria-expanded={open}
+                      aria-controls={placesId}
+                      onClick={() => toggleOpen(list.id)}
+                      className="flex min-w-0 items-center gap-1.5 rounded text-left font-medium text-slate-900 hover:text-indigo-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600"
                     >
-                      <Pencil aria-hidden="true" />
-                      Rename
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      aria-label={`Delete list: ${list.name}`}
-                      onClick={() => setDeleting(list)}
-                    >
-                      <Trash2 aria-hidden="true" />
-                      Delete
-                    </Button>
+                      <ChevronRight
+                        className={cn(
+                          "h-4 w-4 shrink-0 text-slate-500 transition-transform",
+                          open && "rotate-90"
+                        )}
+                        aria-hidden="true"
+                      />
+                      <span className="break-words">{list.name}</span>
+                      {entries?.status === "ready" && (
+                        <span className="shrink-0 text-sm font-normal text-slate-500">
+                          ({entries.entries.length})
+                        </span>
+                      )}
+                    </button>
+                    <div className="flex shrink-0 gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Rename list: ${list.name}`}
+                        onClick={() => {
+                          setCreating(false);
+                          setRenamingId(list.id);
+                        }}
+                      >
+                        <Pencil aria-hidden="true" />
+                        Rename
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={`Delete list: ${list.name}`}
+                        onClick={() => setDeleting(list)}
+                      >
+                        <Trash2 aria-hidden="true" />
+                        Delete
+                      </Button>
+                    </div>
                   </div>
+
+                  {open && (
+                    <div id={placesId} className="mt-3">
+                      <ListPlaces list={list} />
+                    </div>
+                  )}
                 </li>
-              )
-            )}
+              );
+            })}
           </ul>
         ))}
 
       <DeleteListDialog
         list={deleting}
+        onDelete={lists.remove}
         onClose={() => setDeleting(null)}
-        onDeleted={(id) => {
-          dispatch({ type: "deleted", id });
+        onDeleted={() => {
           setDeleting(null);
 
           focusHeading();
         }}
       />
     </section>
+  );
+}
+
+function ListPlaces({ list }: { list: SavedList }) {
+  const lists = useSavedLists();
+  const [message, setMessage] = useState("");
+  if (!lists) return null;
+
+  const entries = lists.state.entries[list.id];
+
+  if (!entries || entries.status === "loading") {
+    return (
+      <p
+        role="status"
+        className="flex items-center gap-2 text-sm text-slate-500"
+      >
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+        Loading the places…
+      </p>
+    );
+  }
+
+  if (entries.status === "error") {
+    return (
+      <p className="flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        The places of this list could not be loaded.
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => lists.loadEntries(list.id, true)}
+        >
+          Try again
+        </Button>
+      </p>
+    );
+  }
+
+  if (entries.entries.length === 0) {
+    return (
+      <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
+        No places yet. Use “Add to list” on a bookmark to put it here.
+      </p>
+    );
+  }
+
+  return (
+    <>
+      <ul
+        role="list"
+        aria-label={`Places in ${list.name}`}
+        className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white"
+      >
+        {entries.entries.map((entry) => (
+          <SavedPlaceRow
+            key={entry.placeId}
+            place={entry.place}
+            removeLabel={`Remove from ${list.name}`}
+            pending={lists.isEntryPending(list.id, entry.placeId)}
+            onRemove={async () => {
+              setMessage("");
+              const result = await lists.removePlace(list.id, entry.placeId);
+              if (!result.ok) {
+                setMessage(result.message);
+                return;
+              }
+              // The row is gone: the focus goes to the button of the list, not to the top of the page
+              document.getElementById(`saved-list-${list.id}-toggle`)?.focus();
+            }}
+          />
+        ))}
+      </ul>
+      {message && (
+        <p role="alert" className="mt-1.5 text-sm text-rose-700">
+          {message}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -234,7 +332,7 @@ function ListNameForm({
   submitLabel: string;
   pendingLabel: string;
   onSubmit: (name: string) => Promise<ListResult>;
-  onDone: (list: SavedList) => void;
+  onDone: () => void;
   onCancel: () => void;
   className?: string;
 }) {
@@ -260,7 +358,7 @@ function ListNameForm({
     setPending(false);
 
     if (result.ok) {
-      onDone(result.list);
+      onDone();
     } else {
       setError(result.message);
     }
@@ -327,12 +425,14 @@ function ListNameForm({
 
 function DeleteListDialog({
   list,
+  onDelete,
   onClose,
   onDeleted,
 }: {
   list: SavedList | null;
+  onDelete: (id: string) => Promise<ListDeleteResult>;
   onClose: () => void;
-  onDeleted: (id: string) => void;
+  onDeleted: () => void;
 }) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -350,11 +450,11 @@ function DeleteListDialog({
 
     setPending(true);
     setMessage("");
-    const result = await deleteList(list.id);
+    const result = await onDelete(list.id);
     setPending(false);
 
     if (result.ok) {
-      onDeleted(list.id);
+      onDeleted();
     } else {
       setMessage(result.message);
     }
