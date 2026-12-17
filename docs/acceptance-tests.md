@@ -5,7 +5,7 @@ lines of the test files. Do not edit it by hand. `npm run lint:docs` (it runs in
 is out of date, or when an MVP criterion has no test and is not marked as manual in
 `scripts/acceptance-table.ts`.
 
-**138 of 159** MVP criteria have an automated test, 13 are checked by hand and 8 are not built yet.
+**142 of 159** MVP criteria have an automated test, 13 are checked by hand and 4 are not built yet.
 
 ## US-A1-01 Register
 
@@ -145,10 +145,10 @@ is out of date, or when an MVP criterion has no test and is not marked as manual
 
 | AC | Criterion | Tests |
 | --- | --- | --- |
-| AC1 | Given a bookmarked place and a list, when I add it to the list, then the list shows it. | Not built yet |
-| AC2 | Given a place in two lists, when I remove it from one, then it stays in the other and in my bookmarks. | Not built yet |
-| AC3 | Given a place in lists, when I remove its bookmark, then it leaves all my lists. | Not built yet |
-| AC4 | Given a place that is not bookmarked, when I try to add it to a list, then it is bookmarked first (or I am told to bookmark it). | Not built yet |
+| AC1 | Given a bookmarked place and a list, when I add it to the list, then the list shows it. | [app/api/lists/[id]/entries/route.test.ts](../src/app/api/lists/[id]/entries/route.test.ts), [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
+| AC2 | Given a place in two lists, when I remove it from one, then it stays in the other and in my bookmarks. | [app/api/lists/[id]/entries/[placeId]/route.test.ts](../src/app/api/lists/[id]/entries/[placeId]/route.test.ts), [app/api/lists/[id]/entries/route.test.ts](../src/app/api/lists/[id]/entries/route.test.ts), [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
+| AC3 | Given a place in lists, when I remove its bookmark, then it leaves all my lists. | [app/api/saved-places/route.test.ts](../src/app/api/saved-places/route.test.ts), [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
+| AC4 | Given a place that is not bookmarked, when I try to add it to a list, then it is bookmarked first (or I am told to bookmark it). | [app/api/lists/[id]/entries/route.test.ts](../src/app/api/lists/[id]/entries/route.test.ts), [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
 
 ## US-E1-01 Create a trip
 
