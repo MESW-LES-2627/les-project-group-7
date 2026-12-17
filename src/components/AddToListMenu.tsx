@@ -36,6 +36,8 @@ export default function AddToListMenu({
   const loadEntries = lists?.loadEntries;
   useEffect(() => {
     if (!open || status !== "ready" || !listIds || !loadEntries) return;
+    // shortcut: one request for each list to know which ones have this place (the answers are kept by the provider);
+    // ask the API for the lists of a place (GET /api/lists?placeId=) when a person has many lists.
     for (const listId of listIds.split(",")) loadEntries(listId);
   }, [open, status, listIds, loadEntries]);
 
@@ -43,11 +45,14 @@ export default function AddToListMenu({
 
   const { state } = lists;
   const loadingLists = state.status === "idle" || state.status === "loading";
-  const loadingEntries = state.lists.some(
-    (list) => state.entries[list.id]?.status !== "ready"
-  );
+  const loadingEntries = state.lists.some((list) => {
+    const status = state.entries[list.id]?.status;
+    return status !== "ready" && status !== "error";
+  });
   const inLists = listIdsWithPlace(state, place.id);
   const bookmarked = savedPlaces?.isSaved(place.id, "BOOKMARK") ?? false;
+  // Shown as bookmarked while the request runs: a list entry sent now would reach the server before the bookmark
+  const bookmarkPending = savedPlaces?.isPending(place.id, "BOOKMARK") ?? false;
 
   async function change(listId: string, add: boolean) {
     if (!lists) return;
@@ -103,7 +108,9 @@ export default function AddToListMenu({
         <>
           <ul role="list" className="max-h-64 space-y-1 overflow-y-auto">
             {state.lists.map((list) => {
-              const ready = state.entries[list.id]?.status === "ready";
+              const entriesStatus = state.entries[list.id]?.status;
+              const ready = entriesStatus === "ready";
+              const failed = entriesStatus === "error";
               const pending = lists.isEntryPending(list.id, place.id);
               const checked = inLists.has(list.id);
               const inputId = `add-to-list-${place.id}-${list.id}`;
@@ -114,7 +121,7 @@ export default function AddToListMenu({
                     id={inputId}
                     type="checkbox"
                     checked={checked}
-                    disabled={!ready}
+                    disabled={!ready || bookmarkPending}
                     aria-disabled={pending || undefined}
                     onChange={() => {
                       if (!pending) void change(list.id, !checked);
@@ -127,7 +134,22 @@ export default function AddToListMenu({
                   >
                     {list.name}
                   </label>
-                  {(pending || !ready) && (
+                  {failed && (
+                    <>
+                      <span role="alert" className="text-xs text-rose-700">
+                        {list.name} could not be read
+                      </span>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-6 px-2 text-xs"
+                        onClick={() => lists.loadEntries(list.id, true)}
+                      >
+                        Try again
+                      </Button>
+                    </>
+                  )}
+                  {(pending || bookmarkPending || (!ready && !failed)) && (
                     <Loader2
                       className="h-3.5 w-3.5 shrink-0 animate-spin text-slate-400"
                       aria-hidden="true"

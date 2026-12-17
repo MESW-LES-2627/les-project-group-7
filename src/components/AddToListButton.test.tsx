@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import AddToListButton from "./AddToListButton";
 import SavePlaceButtons from "./SavePlaceButtons";
 import SavedListsPanel from "./SavedListsPanel";
-import SavedListsProvider from "./SavedListsProvider";
+import SavedListsProvider, { useSavedLists } from "./SavedListsProvider";
 import SavedPlacesProvider from "./SavedPlacesProvider";
 import type { ListEntry, SavedList } from "@/domain/saved-places/saved-lists";
 import type {
@@ -408,5 +408,176 @@ describe("SavePlaceButtons: choosing a list when bookmarking", () => {
 
     expect(saved.savePlace).toHaveBeenCalledWith("lello", "BOOKMARK");
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+async function pressBookmark() {
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Bookmark" }).hasAttribute("disabled")
+    ).toBe(false)
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Bookmark" }));
+}
+
+describe("Add to list: the review of #240", () => {
+  it("says a list could not be read, and reads it again with Try again", async () => {
+    setUp();
+    lists.fetchListEntries.mockImplementation(async (listId: string) =>
+      listId === "l1"
+        ? { ok: false, message: "down" }
+        : { ok: true, entries: [] }
+    );
+    show();
+    await openMenu();
+
+    await screen.findByText(/Cafés could not be read/);
+    expect(box("Bookshops").disabled).toBe(false);
+
+    lists.fetchListEntries.mockImplementation(async () => ({
+      ok: true,
+      entries: [],
+    }));
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    await waitFor(() => expect(box("Cafés").disabled).toBe(false));
+    expect(screen.queryByText(/could not be read/)).toBeNull();
+  });
+
+  it("keeps the boxes off while the bookmark is still being saved", async () => {
+    setUp({ bookmarks: [] });
+    const saving = deferred<{ ok: true }>();
+    saved.savePlace.mockReturnValue(saving.promise);
+    show();
+
+    await pressBookmark();
+    await screen.findByRole("dialog", { name: "Add Livraria Lello to a list" });
+    await waitFor(() =>
+      expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0)
+    );
+    expect(box("Cafés").disabled).toBe(true);
+
+    saving.resolve({ ok: true });
+    await waitFor(() => expect(box("Cafés").disabled).toBe(false));
+    await userEvent.click(box("Cafés"));
+
+    await waitFor(() =>
+      expect(lists.addListEntry).toHaveBeenCalledWith("l1", "lello")
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("gives the focus back to the Bookmark button when the lists close", async () => {
+    setUp({ bookmarks: [] });
+    show();
+
+    await pressBookmark();
+    await screen.findByRole("dialog", { name: "Add Livraria Lello to a list" });
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Bookmarked" })
+    );
+  });
+
+  it("does not let an old answer bring back a place that was changed meanwhile", async () => {
+    setUp();
+    const slow = deferred<{ ok: true; entries: ListEntry[] }>();
+    lists.fetchListEntries.mockReturnValueOnce(slow.promise);
+    function Probe() {
+      const context = useSavedLists()!;
+      const count = context.state.entries.l1?.entries.length ?? "none";
+      return (
+        <>
+          <button onClick={() => context.ensureLists()}>lists</button>
+          <button onClick={() => context.loadEntries("l1")}>read</button>
+          <button onClick={() => void context.addPlace("l1", LELLO)}>
+            add
+          </button>
+          <p data-testid="count">{count}</p>
+        </>
+      );
+    }
+    render(
+      <SavedPlacesProvider loggedIn>
+        <SavedListsProvider>
+          <Probe />
+        </SavedListsProvider>
+      </SavedPlacesProvider>
+    );
+    await userEvent.click(screen.getByRole("button", { name: "lists" }));
+    await userEvent.click(screen.getByRole("button", { name: "read" }));
+    await userEvent.click(screen.getByRole("button", { name: "add" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("count").textContent).toBe("1")
+    );
+
+    await act(async () => slow.resolve({ ok: true, entries: [] }));
+
+    await waitFor(() =>
+      expect(lists.fetchListEntries).toHaveBeenCalledTimes(2)
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("count").textContent).toBe("1")
+    );
+  });
+
+  it("says the place was bookmarked when it could not be put in the list after that", async () => {
+    setUp({ bookmarks: [] });
+    lists.addListEntry.mockResolvedValue({
+      ok: false,
+      reason: "FAILED",
+      message: "Could not add the place to the list. Please try again.",
+    });
+    show();
+    await openMenu();
+    await waitFor(() => expect(box("Cafés").disabled).toBe(false));
+
+    await userEvent.click(box("Cafés"));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/Could not add the place to the list/);
+    expect(alert.textContent).toMatch(/bookmarked/);
+    expect(saved.savePlace).toHaveBeenCalledWith("lello", "BOOKMARK");
+  });
+
+  it("keeps the places of a list when the bookmarks that were read do not have them", async () => {
+    setUp({ bookmarks: [] });
+    inLists.l1 = [entry("l1")];
+    show();
+    await openMenu();
+
+    await waitFor(() => expect(box("Cafés").checked).toBe(true));
+  });
+
+  it("moves the focus to the list when a place is removed from it on Saved", async () => {
+    setUp();
+    inLists.l1 = [entry("l1")];
+    show({ withPanel: true });
+    await userEvent.click(
+      await screen.findByRole("button", { name: /^Cafés/ })
+    );
+
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Remove from Cafés: Livraria Lello",
+      })
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("list", { name: "Places in Cafés" })).toBeNull()
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: /^Cafés/ })
+    );
   });
 });

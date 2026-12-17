@@ -8,7 +8,6 @@ import {
   parseSavedList,
   parseSavedLists,
   savedListsReducer,
-  unbookmarkedPlaces,
   type ListEntry,
   type SavedList,
   type SavedListsState,
@@ -184,18 +183,6 @@ describe("listIdsWithPlace", () => {
 
     expect(listIdsWithPlace(state, "p1")).toEqual(new Set(["a", "c"]));
     expect(listIdsWithPlace(state, "p3")).toEqual(new Set());
-  });
-});
-
-describe("unbookmarkedPlaces (AC3)", () => {
-  it("names each place of the lists that is no longer bookmarked, once", () => {
-    const state = ready([list("a"), list("b")], {
-      a: [entry("a", "p1"), entry("a", "p2")],
-      b: [entry("b", "p1")],
-    });
-
-    expect(unbookmarkedPlaces(state, (id) => id === "p2")).toEqual(["p1"]);
-    expect(unbookmarkedPlaces(state, () => true)).toEqual([]);
   });
 });
 

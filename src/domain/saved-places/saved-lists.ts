@@ -159,18 +159,6 @@ export function listIdsWithPlace(
   );
 }
 
-export function unbookmarkedPlaces(
-  state: SavedListsState,
-  isBookmarked: (placeId: string) => boolean
-): string[] {
-  const placeIds = new Set(
-    Object.values(state.entries).flatMap((list) =>
-      list.entries.map((entry) => entry.placeId)
-    )
-  );
-  return [...placeIds].filter((placeId) => !isBookmarked(placeId));
-}
-
 function withoutPending(
   state: SavedListsState,
   listId: string,

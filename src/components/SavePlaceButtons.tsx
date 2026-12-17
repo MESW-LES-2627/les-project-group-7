@@ -6,7 +6,7 @@
  * login page instead.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Bookmark, Heart, type LucideIcon } from "lucide-react";
 import {
@@ -52,6 +52,7 @@ export default function SavePlaceButtons({
   const savedPlaces = useSavedPlaces();
   const lists = useSavedLists();
   const [listPickerOpen, setListPickerOpen] = useState(false);
+  const bookmarkButton = useRef<HTMLButtonElement>(null);
 
   if (!savedPlaces || place.isDiscovered) {
     return null;
@@ -98,6 +99,7 @@ export default function SavePlaceButtons({
         const button = (
           <button
             key={type}
+            ref={type === "BOOKMARK" ? bookmarkButton : undefined}
             type="button"
             aria-pressed={saved}
             aria-label={compact ? `${action}: ${place.name}` : undefined}
@@ -144,6 +146,11 @@ export default function SavePlaceButtons({
               aria-label={`Add ${place.name} to a list`}
               className="z-[1000] w-72"
               align="start"
+              // The button is the anchor and not the trigger, so Radix has nowhere to return the focus to
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                bookmarkButton.current?.focus();
+              }}
             >
               <AddToListMenu
                 place={place}

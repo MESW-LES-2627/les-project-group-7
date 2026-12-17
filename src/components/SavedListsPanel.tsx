@@ -170,6 +170,7 @@ export default function SavedListsPanel() {
                   <div className="flex items-center justify-between gap-3">
                     <button
                       type="button"
+                      id={`saved-list-${list.id}-toggle`}
                       aria-expanded={open}
                       aria-controls={placesId}
                       onClick={() => toggleOpen(list.id)}
@@ -297,7 +298,12 @@ function ListPlaces({ list }: { list: SavedList }) {
             onRemove={async () => {
               setMessage("");
               const result = await lists.removePlace(list.id, entry.placeId);
-              if (!result.ok) setMessage(result.message);
+              if (!result.ok) {
+                setMessage(result.message);
+                return;
+              }
+              // The row is gone: the focus goes to the button of the list, not to the top of the page
+              document.getElementById(`saved-list-${list.id}-toggle`)?.focus();
             }}
           />
         ))}
