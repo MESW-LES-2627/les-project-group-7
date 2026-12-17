@@ -34,6 +34,7 @@ function postRequest(body: unknown): Request {
   });
 }
 
+// @covers US-D2-01 AC1 AC4
 describe("GET /api/lists", () => {
   beforeEach(() => {
     vi.resetAllMocks();

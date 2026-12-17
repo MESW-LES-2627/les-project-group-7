@@ -42,7 +42,6 @@ const MANUAL: Record<string, string> = {
 
 /** MVP stories that are not built yet: their criteria show as not built and do not fail the check. */
 const NOT_BUILT = [
-  "US-D2-01",
   "US-D2-02",
   // Opening hours are issue #75: no generator test checks them yet.
   "US-E8-01:AC6",

@@ -5,7 +5,7 @@ lines of the test files. Do not edit it by hand. `npm run lint:docs` (it runs in
 is out of date, or when an MVP criterion has no test and is not marked as manual in
 `scripts/acceptance-table.ts`.
 
-**138 of 159** MVP criteria have an automated test, 13 are checked by hand and 8 are not built yet.
+**142 of 159** MVP criteria have an automated test, 13 are checked by hand and 4 are not built yet.
 
 ## US-A1-01 Register
 
@@ -136,10 +136,10 @@ is out of date, or when an MVP criterion has no test and is not marked as manual
 
 | AC | Criterion | Tests |
 | --- | --- | --- |
-| AC1 | Given I am logged in, when I create a list with a name, then it appears in my bookmarks section. | Not built yet |
-| AC2 | Given a list, when I rename it, then the new name is shown. | Not built yet |
-| AC3 | Given a list, when I delete it, then the list is gone and its places stay in my bookmarks. | Not built yet |
-| AC4 | Given an empty name, when I save, then I see an error. | Not built yet |
+| AC1 | Given I am logged in, when I create a list with a name, then it appears in my bookmarks section. | [app/api/lists/route.test.ts](../src/app/api/lists/route.test.ts) |
+| AC2 | Given a list, when I rename it, then the new name is shown. | [app/api/lists/[id]/route.test.ts](../src/app/api/lists/[id]/route.test.ts) |
+| AC3 | Given a list, when I delete it, then the list is gone and its places stay in my bookmarks. | [app/api/lists/[id]/route.test.ts](../src/app/api/lists/[id]/route.test.ts) |
+| AC4 | Given an empty name, when I save, then I see an error. | [app/api/lists/[id]/route.test.ts](../src/app/api/lists/[id]/route.test.ts), [app/api/lists/route.test.ts](../src/app/api/lists/route.test.ts) |
 
 ## US-D2-02 Put places in lists
 

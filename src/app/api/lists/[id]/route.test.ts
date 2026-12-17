@@ -49,6 +49,7 @@ function deleteRequest(id = "list-1"): Request {
   });
 }
 
+// @covers US-D2-01 AC2 AC3 AC4
 describe("PATCH /api/lists/[id]", () => {
   const existingList = {
     id: "list-1",
