@@ -14,7 +14,7 @@ This glossary defines the ubiquitous language for the place review and itinerary
 - **Key Attributes:** `id`, `osmId`, `name`, `description`, `category` (PlaceCategory), `address`, `latitude`, `longitude`, `openingHours`, `priceLevel` (`FREE` | `€` | `€€` | `€€€`, may be unknown), `osmPriceLevel` (`FREE` or empty: what OpenStreetMap says about the price, never changed by a review), `osmCharge` (the ticket price as the OpenStreetMap `charge` tag writes it, may be empty), `averageRating`, `reviewCount`, `source` (`IMPORTED` | `LAZY_OSM` | `SUGGESTED`). Its cost points (0..3) are derived from `priceLevel`.
 - **Invariants & Policies:**
   - `averageRating` is a floating-point average [1.0, 5.0] calculated from all associated `Review` records.
-  - `priceLevel`: places tagged `fee=no` in OpenStreetMap (parks, viewpoints, public landmarks) are `FREE` (0 cost points). OpenStreetMap has no other price data, so for every other place the `priceLevel` is the most common (mode) price level given in its reviews. A `FREE` place stays `FREE` until at least 2 reviews give a paid price (`PAID_REVIEWS_TO_LEAVE_FREE`, one review is not enough). A place with neither is unknown.
+  - `priceLevel`: places tagged `fee=no` in OpenStreetMap (parks, viewpoints, public landmarks) are `FREE` (0 cost points). OpenStreetMap ticket prices are stored separately in `osmCharge` and do not determine the review-based cost points, so for every other place the `priceLevel` is the most common (mode) price level given in its reviews. A `FREE` place stays `FREE` until at least 2 reviews give a paid price (`PAID_REVIEWS_TO_LEAVE_FREE`, one review is not enough). A place with neither is unknown.
   - `osmPriceLevel` is what OpenStreetMap says: `FREE` for a place tagged `fee=no`, empty for every other place. It is set by the import, the seed and when a place is saved from the map, and no review changes it. It is the starting point of `priceLevel`: every time a review is posted, edited or deleted, `priceLevel` is calculated again from `osmPriceLevel` and the reviews that exist then. So deleting the only review of a place tagged free gives `FREE` back, a place that OpenStreetMap does not tag free has no price when its last review is deleted, and a review that said `FREE` and is edited to `€€€` changes the place to `€€€`.
   - A place enters the catalog in one of three ways (see ADR-002): the _Import places_ command and the seed script (`source = IMPORTED`), on-the-fly saving when a user posts the first review for a place discovered live on the map, or adds it to a trip (Stretch, `source = LAZY_OSM`), or an approved suggestion (post-MVP, `source = SUGGESTED`). In the committed MVP only the first one is used.
   - The place saved on the fly is created inside _Post review_ or inside _Edit itinerary_ (adding a stop). In _Post review_ it is assigned to the city whose area holds its position, and a place outside Porto, Paris and Berlin is refused (since #197; the nearest city of S19 is not built). In _Edit itinerary_ it is assigned to the city of the trip, and only if its position is inside the area of that city (see _ItineraryStop_); a place outside it is refused.
@@ -47,6 +47,17 @@ This glossary defines the ubiquitous language for the place review and itinerary
   - Editing or deleting a review triggers **Recalculate rating and price level**.
   - A user can review a given place only once. To change an opinion the user edits the review, and after deleting it can post a new one. Different users can each review the same place. The reviews endpoint answers 409 to a second review, the review dialog shows a notice and no form, and a unique index on the user and the place is the guarantee. The migration that added it deletes the older repeated reviews first and keeps the oldest.
   - Deleting a review does not delete the corresponding `Visit`.
+
+### HelpfulVote (Stretch, implemented)
+
+- **Definition:** A vote indicating that a user found another user's review helpful.
+- **Key Attributes:** `id`, `userId`, `reviewId`, `createdAt`.
+- **Rules:**
+  - Only authenticated users can add or remove a helpful vote.
+  - A user cannot vote on their own review.
+  - One unique vote per `(User, Review)` pair.
+  - Votes are deleted when the associated user or review is deleted.
+  - Reviews display the helpful vote count and can be sorted by most helpful.
 
 ### Visit
 
@@ -129,8 +140,9 @@ This glossary defines the ubiquitous language for the place review and itinerary
 ### ItineraryStop
 
 - **Definition:** A planned visit to a `Place` assigned to a specific `Day` in an `Itinerary`.
-- **Key Attributes:** `id`, `itineraryId`, `dayId`, `placeId`, `visitTime` (HH:mm, optional), `position` (integer order within the day, 1, 2, 3 without gaps). The schema also has a `reminderSent` flag, kept as a placeholder until the _Reminder_ aggregate (Stretch) exists.
+- **Key Attributes:** `id`, `itineraryId`, `dayId`, `placeId`, `visitTime` (HH:mm, optional), `durationMinutes` (optional), `position` (integer order within the day, 1, 2, 3 without gaps). The schema also has a `reminderSent` flag, kept as a placeholder until the _Reminder_ aggregate (Stretch) exists.
 - **Rules:**
+  - `durationMinutes` must be between 15 and 720 minutes, in steps of 15 minutes. When no duration is specified, the default duration of the place category is used, with a fallback of 60 minutes.
   - A stop calculates `isOutsideOpeningHours()` against `Place.openingHours` when `visitTime` is specified, and the plan raises a _Plan warning_ when it is outside (only where hours are known).
   - The walking time between consecutive stops of the same `Day` is estimated from the straight-line distance, with a street detour of 1.3 and a speed of 4.5 km/h, and shown as "≈ N min walk".
   - **Order of the stops of a day:** the order is the person's. A new stop goes last, and any stop can be moved to another position or to another `Day`. One rule protects the visit times: the stops that have a `visitTime` always stay in the order of their times, and the stops without one can be anywhere between them. A new stop with a time goes right after the last stop with the same or an earlier time (or before the first stop with a time, if all are later). Setting or changing a time moves the stop only if the order would break, and clearing it moves nothing. Moving a stop with a time past a stop with a later or an earlier time is refused (`TIME_ORDER`), so the time has to change first. The rule is in `stop-order.ts` and is unit tested.
@@ -199,7 +211,7 @@ The trip's `budgetLevel` is a soft target for the average cost points of the who
 
 ### Place Page (MVP)
 
-- **Definition:** The page `/places/[id]` of a place of the catalog: name, type, address with city and country, description (or a placeholder), average rating, number of reviews, the ticket price of OpenStreetMap or, when there is none that can be read, the price level (or "Price unknown"), opening hours and its reviews, newest first, with author, rating, date, price level and text. A place without reviews says "No reviews yet" and offers "Write the first review". The opening hours are the OpenStreetMap `opening_hours` text written out for reading (`Mo-Fr 09:00-18:00` becomes "Monday–Friday: 09:00–18:00", `24/7` becomes "Open 24 hours, every day"), or "Unknown" when the place has none; a rule that the formatter does not recognise is shown as it was written, never guessed. An unknown id shows a not-found page.
+- **Definition:** The page `/places/[id]` of a place of the catalog: name, type, address with city and country, description (or a placeholder), average rating, number of reviews, the ticket price of OpenStreetMap or, when there is none that can be read, the price level (or "Price unknown"), opening hours and its reviews, with author, rating, date, price level, text and helpful vote count. Reviews support pagination, filtering by star rating and sorting by newest or most helpful. A place without reviews says "No reviews yet" and offers "Write the first review". The opening hours are the OpenStreetMap `opening_hours` text written out for reading (`Mo-Fr 09:00-18:00` becomes "Monday–Friday: 09:00–18:00", `24/7` becomes "Open 24 hours, every day"), or "Unknown" when the place has none; a rule that the formatter does not recognise is shown as it was written, never guessed. An unknown id shows a not-found page.
 - **Behavior:** the names in the ranking table and the cards link to it. A place discovered live and not yet saved has no page, so it is not linked. The OpenStreetMap attribution is shown on the page.
 
 ### Live Discovery (Stretch, built in the tracer bullet)

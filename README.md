@@ -24,8 +24,8 @@ All design deliverables and domain specifications are stored in this repository:
 
 ## Live Sites
 
-| Environment | Branch | Address                                                 |
-| ----------- | ------ | ------------------------------------------------------- |
+| Environment | Branch | Address                                                        |
+| ----------- | ------ | -------------------------------------------------------------- |
 | Dev         | `dev`  | [les-group7-dev.vercel.app](https://les-group7-dev.vercel.app) |
 | Prod        | `main` | [les-group7.vercel.app](https://les-group7.vercel.app)         |
 
@@ -35,14 +35,14 @@ Every push to `dev` or `main` deploys through GitHub Actions (see [deployment](d
 
 ## Technology Stack
 
-| Layer               | Technology                                      | Purpose                                                       |
-| ------------------- | ----------------------------------------------- | ------------------------------------------------------------- |
-| **Framework & App** | Next.js 15 (App Router) + React 19 + TypeScript | Full-stack architecture, SSR & Client components              |
-| **Styling & UI**    | Tailwind CSS + Shadcn UI + Lucide Icons         | Accessible, responsive component design system                |
-| **ORM & Database**  | Prisma ORM + PostgreSQL 18 (Docker locally, Neon in the cloud) | Relational persistence, migrations, and type-safe queries |
-| **Authentication**  | Better Auth (e-mail and password, username, database sessions) | Accounts, login, sessions and login rate limiting (ADR-009) |
-| **Testing**         | Vitest                                          | Fast unit testing for domain algorithms (`/tdd`)              |
-| **Mapping**         | Leaflet (`react-leaflet`) + OpenStreetMap tiles | Interactive city map with markers, popups, and rating trigger |
+| Layer               | Technology                                                     | Purpose                                                       |
+| ------------------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
+| **Framework & App** | Next.js 15 (App Router) + React 19 + TypeScript                | Full-stack architecture, SSR & Client components              |
+| **Styling & UI**    | Tailwind CSS + Shadcn UI + Lucide Icons                        | Accessible, responsive component design system                |
+| **ORM & Database**  | Prisma ORM + PostgreSQL 18 (Docker locally, Neon in the cloud) | Relational persistence, migrations, and type-safe queries     |
+| **Authentication**  | Better Auth (e-mail and password, username, database sessions) | Accounts, login, sessions and login rate limiting (ADR-009)   |
+| **Testing**         | Vitest                                                         | Fast unit testing for domain algorithms (`/tdd`)              |
+| **Mapping**         | Leaflet (`react-leaflet`) + OpenStreetMap tiles                | Interactive city map with markers, popups, and rating trigger |
 
 ---
 
@@ -110,6 +110,8 @@ npm run prisma:migrate
 npm run seed
 ```
 
+**Environment configuration:** Copy `.env.example` to `.env` and configure `DATABASE_URL`, `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL` before starting the application. Use `http://localhost:3000` as `BETTER_AUTH_URL` for local development. For DEV and PROD, set it to the corresponding deployed application URL. Each environment must use its own secure `BETTER_AUTH_SECRET`. Never commit real secrets or credentials to the repository.
+
 `npm run import:osm -- <city>` (`porto`, `paris` or `berlin`) imports the places of one city from OpenStreetMap into the database and into `prisma/data/<city>-places.json`. It is optional: the committed files already hold the places. `--dry-run` only shows what it would save, `--landmarks-only` adds the famous places by name and `--grid` searches the city tile by tile. Nothing is saved unless OpenStreetMap answered every request.
 
 **Demo places and reviews.** The seed loads the places of the three cities from the snapshots in `prisma/data` (Porto 940, Paris 967, Berlin 989, all real OpenStreetMap places) and writes sample reviews on 30% of the places of each city, from 1 to 25 reviews each, from `prisma/data/reviews-<city>.json`. It also marks each place as visited for the users who reviewed it and recalculates the rating, review count and price level of each reviewed place with the functions that the app uses.
@@ -136,39 +138,39 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ### 4. Other scripts
 
-| Script                                  | What it does                                                    |
-| --------------------------------------- | --------------------------------------------------------------- |
-| `npm run build` / `npm start`           | Production build (runs `prisma generate` first) and server      |
-| `npm run test:watch` / `test:report`    | Vitest in watch mode / verbose report                           |
-| `npm run prisma:studio`                 | Opens Prisma Studio to browse the database                      |
-| `npm run import:osm -- <city>`          | Imports the places of one city from OpenStreetMap (see above) |
-| `npm run backfill:osm-price`            | Sets what OpenStreetMap says about the price of each place, from the snapshots (once, after the migration of #40; `--dry-run` only counts) |
-| `npm run backfill:osm-charge`           | Sets the OpenStreetMap `charge` tag (the ticket price text) of each place, asking OpenStreetMap (once, after the migration of #202; `--dry-run` only counts) |
-| `npm run format` / `format:check`       | Prettier on `src/` (write / check only)                         |
-| `npm run lint:docs` / `format:docs`     | Checks the links and anchors in `docs/` / formats `docs/*.md`   |
-| `npm run lint`                          | ESLint (`next lint`)                                            |
-| `npm run test:coverage`                 | Unit tests with coverage (fails below the `vitest.config.ts` limits) |
-| `npm run test:integration`              | Tests of the API routes against a real PostgreSQL (needs `DATABASE_URL`; see `bash scripts/ci-local.sh`) |
-| `npm run knip`                          | Finds unused files, exports and dependencies                    |
-| `npm run analyze`                       | Production build with the bundle analyzer                       |
-| `npm run ui:detect`                     | Runs the `impeccable` UI checks on `src/`                       |
+| Script                               | What it does                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run build` / `npm start`        | Production build (runs `prisma generate` first) and server                                                                                                   |
+| `npm run test:watch` / `test:report` | Vitest in watch mode / verbose report                                                                                                                        |
+| `npm run prisma:studio`              | Opens Prisma Studio to browse the database                                                                                                                   |
+| `npm run import:osm -- <city>`       | Imports the places of one city from OpenStreetMap (see above)                                                                                                |
+| `npm run backfill:osm-price`         | Sets what OpenStreetMap says about the price of each place, from the snapshots (once, after the migration of #40; `--dry-run` only counts)                   |
+| `npm run backfill:osm-charge`        | Sets the OpenStreetMap `charge` tag (the ticket price text) of each place, asking OpenStreetMap (once, after the migration of #202; `--dry-run` only counts) |
+| `npm run format` / `format:check`    | Prettier on `src/` (write / check only)                                                                                                                      |
+| `npm run lint:docs` / `format:docs`  | Checks the links and anchors in `docs/` / formats `docs/*.md`                                                                                                |
+| `npm run lint`                       | ESLint (`next lint`)                                                                                                                                         |
+| `npm run test:coverage`              | Unit tests with coverage (fails below the `vitest.config.ts` limits)                                                                                         |
+| `npm run test:integration`           | Tests of the API routes against a real PostgreSQL (needs `DATABASE_URL`; see `bash scripts/ci-local.sh`)                                                     |
+| `npm run knip`                       | Finds unused files, exports and dependencies                                                                                                                 |
+| `npm run analyze`                    | Production build with the bundle analyzer                                                                                                                    |
+| `npm run ui:detect`                  | Runs the `impeccable` UI checks on `src/`                                                                                                                    |
 
 ---
 
 ## Known issues
 
 - E-mail addresses are only checked for their format and are never verified, and there is no password reset. Both are out of scope for the MVP (US-A1-01). A mistyped e-mail or a forgotten password cannot be recovered.
-- The site sends no HTTP security headers yet (for example a Content-Security-Policy or protection against being embedded in another page).
-- `npm audit` reports vulnerable packages in `next`, `prisma` and their dependencies that are not fixed yet.
+- HTTPS Strict Transport Security (HSTS) is enabled in both DEV and PROD. However, additional security headers, including Content-Security-Policy, X-Frame-Options and X-Content-Type-Options, were not observed in the homepage responses checked on 17 Dec 2026.
+- Dependency security advisories remain unresolved. As of 17 Dec 2026, `npm audit --omit=dev` reports 11 vulnerabilities (3 critical, 5 high and 3 moderate), involving packages such as Next.js, Prisma, Vitest and Vite, including their transitive dependencies. These findings require further assessment and dependency updates; some suggested fixes involve breaking changes.
 
 ---
 
 ## Key Features
 
-- **Reviews:** A 1–5 star rating, a price level and a text, all required and with nothing preselected. A user can review a place only once (a second review gets a 409 and a notice; the database refuses it too). Posting a review recalculates the place's average rating, review count and price level, and records a visit. Not built yet: editing or deleting a review.
+- **Reviews:** Users can rate places from 1 to 5 stars, provide a price level and write a review. Each user can review a place only once, but can edit or delete their existing review. Posting a review updates the place's rating statistics and records a visit. Authenticated users can mark other users' reviews as helpful or remove their vote. Voting on one's own review is disabled.
 - **Accounts:** Registration (`/register`), login by username or e-mail (`/login`) and logout, with Better Auth. Posting a review needs a logged-in user, and the author is always the user of the session.
 - **Visited:** A "Visited" badge on the places the logged-in user reviewed, in the list, the cards, the review dialog and the place page.
 - **Search & Filter:** A place search (ignoring case and accents) and a button for each city, with filters for type, price level and minimum rating. The list shows every matching place of the city, best rating score first, wherever the map is.
 - **Map:** Leaflet map of the places in PostgreSQL, plus places discovered live from OpenStreetMap, which are saved when first reviewed (built in the tracer bullet, outside the committed MVP).
-- **Place page:** `/places/[id]` shows a place's details, rating, ticket price from OpenStreetMap (or the price level when there is none) and reviews, newest first, and lets a logged-in user write a review. The opening hours are shown in a readable form, or as "Unknown" when the place has none.
+- **Place page:** `/places/[id]` displays place details, ratings, ticket prices from OpenStreetMap (or the price level when no ticket price is available), opening hours and reviews. Opening hours are shown as "Unknown" when unavailable. Authenticated users can write, edit and delete their own reviews. Reviews support filtering by star rating, pagination and sorting by newest or most helpful. Users can also view helpful vote counts, and authenticated users can vote on other users' reviews.
 - **Dark mode:** The site opens in dark mode; the top bar button switches the theme and the browser remembers it.
