@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import SavedPlacesProvider from "@/components/SavedPlacesProvider";
+import SavedListsProvider from "@/components/SavedListsProvider";
 import MyPlacesView from "@/components/MyPlacesView";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,9 @@ export default async function MyPlacesPage() {
       </div>
 
       <SavedPlacesProvider loggedIn>
-        <MyPlacesView />
+        <SavedListsProvider>
+          <MyPlacesView />
+        </SavedListsProvider>
       </SavedPlacesProvider>
     </main>
   );
