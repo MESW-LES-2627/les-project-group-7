@@ -109,7 +109,7 @@ note right of Place
   /averageRating and /reviewCount: from its reviews.
   /ratingScore: weighted rating used to rank places, so
   that one review cannot outrank many (ADR-008).
-  osmCharge: the ticket price as OpenStreetMap writes it
+  osmCharge: the charge tag as OpenStreetMap writes it
   ("5 EUR", "3 EUR;1.5 EUR @ students"), kept as text and
   shown as given. Empty when the place has no charge tag.
 end note
@@ -202,9 +202,10 @@ note right of SavedPlace
 end note
 
 class SavedList #CDEFEF {
-  name
+  name : 1..60 characters
 }
 note right of SavedList
+  A user has no two lists with the same name.
   A list holds bookmarked places only.
   Removing a bookmark removes the place
   from the lists. A place can be in several lists.

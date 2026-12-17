@@ -95,6 +95,7 @@ This glossary defines the ubiquitous language for the place review and itinerary
 
 - **Definition:** A user-defined named collection of bookmarked places (e.g., "Best Bakeries in Porto", "Architecture Tour"). MVP.
 - **Key Attributes:** `id`, `userId`, `name`, `createdAt`.
+- **Name rule:** 1 to 60 characters, spaces at the ends removed. A user has no two lists with the same name (a unique index on the user and the name). Capital letters count, so "Cafés" and "cafés" are two names.
 - **ListEntry:**
   - Join entity linking `SavedList` to a `Place` with `addedAt` (in the schema it references `Place`, not `SavedPlace`).
   - **Consistency Rule:** a list only holds bookmarked places. When a bookmark is removed, a policy removes that place from all the user's lists. One place can be in several lists. The application enforces this rule, not the database, because in the schema `ListEntry` references `Place`.
