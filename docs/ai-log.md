@@ -224,6 +224,13 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
   [#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237) and
   [#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238). For every pull request that Claude Code helped
   me review, I also reviewed it myself and tested it locally on my own machine.
+- mclcavalcante: I used Claude Code for the Lists block of the Saved page
+  ([#239](https://github.com/MESW-LES-2627/les-project-group-7/pull/239)) and the Add to list menu on Saved, the place
+  page and the Bookmark button ([#240](https://github.com/MESW-LES-2627/les-project-group-7/pull/240)), with their
+  tests. It wrote code comments that our rules do not want, and a mock of the Lists API that stayed in the code after
+  the real routes of #48 existed. I found both by reading the diff myself before the review, and removed them in their
+  own commits. I checked the result with tsc, lint, prettier, knip, the unit tests and the coverage, and by going
+  through the acceptance criteria on the Saved page and the place page with the seeded demo user.
 
 ### Problems we found in code written with AI
 
