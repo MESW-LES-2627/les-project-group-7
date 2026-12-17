@@ -8,14 +8,14 @@ the team confirms it in the retrospective meeting and changes what it does not a
 
 ## What went well
 
-- Whole stories again, and all of them. The 6 planned stories (E8, D2-01, D2-02, S9, S11 and S19) have all their issues
-  merged, and none is half done. The two last MVP features, the generator and the lists, are in `dev`.
+- The stories were finished whole again. All 6 planned ones (E8, D2-01, D2-02, S9, S11 and S19) have every issue merged,
+  and none is half done. The last two MVP features, the generator and the lists, are in `dev`.
 - The plan came on the first day. It was merged on Mon 7 Dec ([#210](https://github.com/MESW-LES-2627/les-project-group-7/pull/210)),
   with an estimate for each task, the order of merges and the tag `sprint-4-start`. In Iteration 3 it came 5 days late.
 - The checks got stronger. The coverage threshold went from 92/94/90/92 to 97/95/94/97 with a real coverage of about
   98/96/95/98 ([#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237)), and `lint:docs` now checks that
   each acceptance criterion points to a test ([#222](https://github.com/MESW-LES-2627/les-project-group-7/pull/222)).
-- Reviews. 20 of the 23 pull requests merged in the iteration have an approval from a teammate (12 of 17 in Iteration 3).
+- 20 of the 23 pull requests merged in the iteration have an approval from a teammate (12 of 17 in Iteration 3).
 - A usability problem found by using the product was fixed in the same iteration: the planner got a timetable, resizable
   panes and Undo ([#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237)).
 
@@ -33,16 +33,16 @@ the team confirms it in the retrospective meeting and changes what it does not a
 | #52, #171 and #209 merged            | Mon 14 Dec | #171 on Tue 15, #52 and #209 on Thu 17.                                           |
 | Freeze                               | Wed 16 Dec | 6 pull requests of stories merged on Thu 17 (#234, #238, #239, #240, #241, #244). |
 
-- The plan was kept in order but not in dates. Every unblocking task was late, and the Lists API (#48) was the last one
-  of its story: #49, #51 and #52 waited for it and the whole of D2 was merged on the last day.
-- Scope was added without removing anything again. The planner usability (#236), the time picker (#230) and the coverage
-  work (#223) were not in the plan, and nothing came out of it.
+- The work followed the order of the plan and missed its dates. Every unblocking task was late, and the Lists API (#48)
+  was the last one of its story: #49, #51 and #52 waited for it and the whole of D2 was merged on the last day.
+- Work was added again and nothing was taken out. The planner usability (#236), the time picker (#230) and the coverage
+  work (#223) were not in the plan.
 - The checkpoint left no trace for the second time, so the late tasks were not decided there.
 
 ### Delivery
 
-- The work arrived at the end, worse than before. 9 of the 23 pull requests were merged on the last day, 17 Dec, and the
-  plan wanted the freeze on 16 Dec. In Iteration 3 it was 7 of 17 on the last two days.
+- More of the work arrived at the end than in Iteration 3. 9 of the 23 pull requests were merged on the last day,
+  17 Dec, and the plan wanted the freeze on 16 Dec. In Iteration 3 it was 7 of 17 on the last two days.
 - The release steps are squeezed. The merge of `dev` into `main`, the demo on `prod` (#207) and the tag all depend on
   merges of the same day, so a problem found on `prod` has no time to be fixed in the iteration.
 - #228 (refactor of the code smells) and #207 (demo on `prod`) are not done.
@@ -57,16 +57,16 @@ the team confirms it in the retrospective meeting and changes what it does not a
 
 ### What went well and what went badly
 
-The stories are the good news. All six planned stories are done, the last two MVP features are in `dev`, and the coverage
-is at 98%. The cost was the end of the iteration. Tasks that were planned for 8 to 11 Dec were merged on 13 to 17 Dec, and the
-review, the fixes and the release steps all landed on the same few days. The plan was good on paper (estimates, order of
-merges, whole stories) but nothing checked it during the iteration. The checkpoint of 14 Dec would have been the place to cut
-or move the late tasks, and it left no record. We said the same after Iteration 3 and did not change it, so this is a habit of
-the team more than bad luck.
+All six planned stories are done, the last two MVP features are in `dev`, and the coverage is at 98%. The problem was
+the end of the iteration. Tasks that were planned for 8 to 11 Dec were merged on 13 to 17 Dec, and the review, the fixes
+and the release steps all landed on the same few days. The plan had estimates, an order of merges and whole stories, but
+nothing checked it during the iteration. The checkpoint of 14 Dec would have been the place to cut or move the late
+tasks, and it left no record. We said the same after Iteration 3 and did not change it, so we see it as a habit of the
+team and cannot blame luck.
 
-Two other things worked against us. Work that was not in the plan (the planner, the time picker, the coverage) was taken on
-without taking anything out, so the plan stopped describing what we did. And the rules we wrote for ourselves, such as the
-freeze and the approval of a teammate, were still only text, because nothing in GitHub enforced them.
+Work that was not in the plan (the planner, the time picker, the coverage) was also taken on without taking anything out,
+so the plan stopped describing what we did. The rules we wrote for ourselves, such as the freeze and the approval of a
+teammate, were still only text, because nothing in GitHub enforced them.
 
 ### Two people carried most of the project
 
@@ -77,14 +77,14 @@ were finished by someone other than the assignee: the Lists API (#48) in #244, a
 place page (#201, #203) in #241. The two members also have the most work outside the stories: the CI, the tests, the
 documentation, the rulesets and the planner.
 
-This is not a complaint about effort, and we do not know every reason behind these numbers: the other members may have had
-other courses, deadlines or work that GitHub does not show. What we can say is that the project depended on two people more
-than the plan said. The plan gave them 32 of 68 points and spread the rest over three people. When a task of a third person
+We are not complaining about anyone's effort, and we do not know every reason behind these numbers. The other members may
+have had other courses, deadlines or work that GitHub does not show. Still, the project depended on two people more than
+the plan said. The plan gave them 32 of 68 points and spread the rest over three people. When a task of a third person
 was late, the two members took it, which probably made the last week fuller for them.
 
 ### Working in a professional way with a small active team
 
-Even with two people doing most of the work, the way we worked stayed professional, and that is worth keeping:
+With two people doing most of the work, we still worked in a professional way, and we want to keep these habits:
 
 - Every change went through a pull request with a description, the CI checks and, almost always, an approval of a teammate.
 - Design decisions are written down as ADRs, and the code follows them. [ADR-013](../../design.md) was written with the
@@ -93,7 +93,7 @@ Even with two people doing most of the work, the way we worked stayed profession
 - The documentation (README, glossary, acceptance criteria, AI log) was kept up to date, and `lint:docs` fails when it is not.
 - Production was protected by the pipeline (`dev` first, then `main`) and the migrations have a checklist.
 
-There is also a risk in it. When two people write and review almost everything, a review is a check by someone who knows the
+This also carries a risk. When two people write and review almost everything, a review is a check by someone who knows the
 code too well, and there is nobody to ask about the parts they did not write. Knowledge of the planner, the generator and
 the pipeline sits with them. If one of them is absent, the project stops.
 
