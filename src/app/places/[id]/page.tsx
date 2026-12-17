@@ -16,6 +16,8 @@ import type { PlaceItem } from "@/components/PlaceExplorer";
 import WriteReviewButton from "./WriteReviewButton";
 import SavedPlacesProvider from "@/components/SavedPlacesProvider";
 import SavePlaceButtons from "@/components/SavePlaceButtons";
+import SavedListsProvider from "@/components/SavedListsProvider";
+import AddToListButton from "@/components/AddToListButton";
 import {
   openingHoursGroups,
   openingHoursRows,
@@ -114,6 +116,17 @@ export default async function PlacePage({
 
   const formattedRating = formatAverageRating(place.averageRating);
   const formattedCount = formatReviewCount(place.reviewCount);
+
+  const savedSummary = {
+    id: place.id,
+    name: place.name,
+    category: place.category,
+    address: place.address,
+    averageRating: place.averageRating,
+    reviewCount: place.reviewCount,
+    priceLevel: place.priceLevel,
+    city: { name: place.city.name, country: place.city.country },
+  };
 
   const placeItem: PlaceItem = {
     id: place.id,
@@ -267,19 +280,12 @@ export default async function PlacePage({
             )}
 
             <SavedPlacesProvider loggedIn={session !== null}>
-              <SavePlaceButtons
-                variant="full"
-                place={{
-                  id: place.id,
-                  name: place.name,
-                  category: place.category,
-                  address: place.address,
-                  averageRating: place.averageRating,
-                  reviewCount: place.reviewCount,
-                  priceLevel: place.priceLevel,
-                  city: { name: place.city.name, country: place.city.country },
-                }}
-              />
+              <SavedListsProvider>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <SavePlaceButtons variant="full" place={savedSummary} />
+                  <AddToListButton variant="full" place={savedSummary} />
+                </div>
+              </SavedListsProvider>
             </SavedPlacesProvider>
 
             <p className="text-base text-slate-700">
