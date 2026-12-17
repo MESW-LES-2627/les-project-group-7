@@ -79,11 +79,14 @@ function parseMvpStories(markdown: string): Story[] {
 }
 
 function testFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return testFiles(full);
-    return /\.test\.tsx?$/.test(entry.name) ? [full] : [];
-  });
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return testFiles(full);
+      return /\.test\.tsx?$/.test(entry.name) ? [full] : [];
+    });
 }
 
 /** story id -> criterion number -> test files */
@@ -169,7 +172,9 @@ function build(stories: Story[], coverage: Map<string, Map<number, string[]>>) {
   return { markdown: `${header}\n${sections.join("\n\n")}\n`, missing };
 }
 
-const stories = parseMvpStories(fs.readFileSync(STORIES, "utf-8"));
+const stories = parseMvpStories(
+  fs.readFileSync(STORIES, "utf-8").replace(/\r\n/g, "\n")
+);
 const coverage = collectCoverage();
 const { markdown, missing } = build(stories, coverage);
 
@@ -193,7 +198,9 @@ if (process.argv.includes("--check")) {
     );
     ok = false;
   }
-  const current = fs.existsSync(OUTPUT) ? fs.readFileSync(OUTPUT, "utf-8") : "";
+  const current = fs.existsSync(OUTPUT)
+    ? fs.readFileSync(OUTPUT, "utf-8").replace(/\r\n/g, "\n")
+    : "";
   if (current !== markdown) {
     console.error(
       "docs/acceptance-tests.md is out of date: run `npm run docs:acceptance`."
