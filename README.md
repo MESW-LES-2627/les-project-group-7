@@ -159,6 +159,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 
 ## Known issues
 
+- Changes to custom lists made in another browser tab are not reflected in real time. A page refresh may be required to see the latest changes.
 - E-mail addresses are only checked for their format and are never verified, and there is no password reset. Both are out of scope for the MVP (US-A1-01). A mistyped e-mail or a forgotten password cannot be recovered.
 - HTTPS Strict Transport Security (HSTS) is served by the Vercel platform default in DEV and PROD; `next.config.ts` sets no headers. Additional security headers, including Content-Security-Policy, X-Frame-Options and X-Content-Type-Options, were not observed in the homepage responses checked on 17 Dec 2026.
 - Dependency security advisories remain unresolved. `npm audit --omit=dev` reports 11 vulnerabilities on 17 Dec 2026 (run it for the current count), involving packages such as Next.js, Prisma, Vitest and Vite, including their transitive dependencies. These findings require further assessment and dependency updates; some suggested fixes involve breaking changes.
