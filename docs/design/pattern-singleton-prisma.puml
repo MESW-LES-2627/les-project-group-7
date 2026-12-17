@@ -18,10 +18,10 @@ class "PrismaClient" as Client <<library>> {
   connection pool to PostgreSQL
 }
 
-package "Clients (20 files)" {
+package "Clients (25 files)" {
   class "route handlers" as R <<client>>
   class "server pages" as P <<client>>
-  class "prisma/seed.ts, scripts" as S <<client>>
+  class "lib/auth.ts,\nlib/register-rate-limit.ts" as S <<client>>
 }
 
 R ..> Single : import { prisma }

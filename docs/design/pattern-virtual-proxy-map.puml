@@ -22,7 +22,7 @@ class "placeholder" as Placeholder <<stand-in>> {
 
 class "MapComponent" as Real <<RealSubject>> {
   +MapComponent(props)
-  467 lines, imports Leaflet
+  479 lines, imports Leaflet
 }
 
 class "MapResizeController" as Resize {

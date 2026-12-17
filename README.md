@@ -61,17 +61,24 @@ Every push to `dev` or `main` deploys through GitHub Actions (see [deployment](d
 │   └── migrations/         # Prisma migration history (never edit an applied migration)
 ├── scripts/
 │   ├── import-osm.ts       # Imports the places of one MVP city (Porto, Paris, Berlin) from OpenStreetMap
+│   ├── backfill-osm-*.ts   # Fill the OpenStreetMap price data of places already in a database
 │   └── validate-docs.ts    # Checks the links and anchors in docs/ (npm run lint:docs)
 └── src/
     ├── app/                # Next.js App Router (pages and API routes)
     │   ├── api/places/     # GET /api/places
-    │   ├── api/reviews/    # GET & POST /api/reviews
+    │   ├── api/reviews/    # GET & POST /api/reviews, PATCH & DELETE /api/reviews/[id], POST & DELETE /api/reviews/[id]/helpful
     │   ├── api/trips/      # POST & GET /api/trips, PATCH & DELETE /api/trips/[id] (change the name and the dates, delete); GET & PUT /api/trips/[id]/itinerary (the budget level and the hour limits); GET & POST /api/trips/[id]/stops and PATCH & DELETE /api/trips/[id]/stops/[stopId] (list, add, move, set the time of and remove the stops of the itinerary); POST /api/trips/[id]/generate (generate the itinerary and replace the stops, after a confirmation)
+    │   ├── api/saved-places/ # GET, POST & DELETE /api/saved-places (wishlist and bookmarks)
+    │   ├── api/lists/      # GET & POST /api/lists, PATCH & DELETE /api/lists/[id], and their places under [id]/entries
+    │   ├── api/visits/     # GET /api/visits
     │   ├── api/register/   # POST /api/register (creates the account and logs the person in)
     │   ├── api/auth/       # Better Auth routes: sign in, sign out, get-session (ADR-009)
     │   ├── api/osm/        # GET /api/osm (live discovery) and /api/osm/search (Nominatim search)
     │   ├── api/health/     # GET /api/health
     │   ├── places/[id]/    # Place page (details and reviews)
+    │   ├── trips/          # My trips and the trip planner
+    │   ├── my-places/      # Saved places and lists
+    │   ├── visited/        # Visited places
     │   ├── register/       # Registration page
     │   ├── login/          # Login page
     │   ├── layout.tsx      # Page shell: top bar (SiteHeader) and theme
@@ -176,3 +183,5 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 - **Place page:** `/places/[id]` displays place details, ratings, ticket prices from OpenStreetMap (or the price level when no ticket price is available), opening hours and reviews. Opening hours are shown as "Unknown" when unavailable. Authenticated users can write, edit and delete their own reviews. Reviews support filtering by star rating, pagination and sorting by newest or most helpful. Users can also view helpful vote counts, and authenticated users can vote on other users' reviews.
 - **Saved places and lists:** A logged-in user can save a place to the wishlist or as a bookmark, and see them at `/my-places`. Bookmarks go into custom lists that the user creates, renames and deletes; one place can be in several lists, and removing a bookmark removes the place from them.
 - **Dark mode:** The site opens in dark mode; the top bar button switches the theme and the browser remembers it.
+- **Trips:** A trip is a name, a city and up to 14 days. Its planner shows the days as a timetable where stops can be dragged, resized and moved with the keyboard, with undo, a map beside the plan and resizable panes.
+- **Itinerary help:** Warnings for opening hours, hour limits and budget, the walking time between stops, places near a stop, and a generator that plans the days from the wishlist and the best rated places.

@@ -10,11 +10,11 @@ skinparam class {
 }
 hide empty members
 
-package "Clients (9 route files, 17 handlers)" {
+package "Clients (15 route files, 28 handlers)" {
   class "POST /api/reviews" as R1 <<route handler>>
   class "PATCH /api/trips/[id]" as R2 <<route handler>>
   class "POST /api/trips/[id]/stops" as R3 <<route handler>>
-  class "... 14 more" as R4 <<route handler>>
+  class "... 25 more" as R4 <<route handler>>
 }
 
 class guard <<Facade>> {

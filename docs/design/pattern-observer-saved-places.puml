@@ -30,6 +30,7 @@ class "lib/saved-places" as Api {
 
 class SavedListsProvider <<Subject>> {
   -state: SavedListsState (lists, entries, pending)
+  +create(name), rename(id, name), remove(id)
   +addPlace(listId, place)
   +removePlace(listId, placeId)
   +loadEntries(listId, force)
@@ -37,6 +38,12 @@ class SavedListsProvider <<Subject>> {
 
 class savedListsReducer <<domain, pure>> {
   +(state, action): SavedListsState
+}
+
+class "lib/saved-lists" as ListsApi {
+  +fetchLists(), createList(name)
+  +addListEntry(listId, placeId)
+  +removeListEntry(listId, placeId)
 }
 
 interface useSavedPlaces <<attach / getState>>
@@ -56,6 +63,7 @@ SavePlaceButtons ..> useSavedPlaces
 MyPlacesView ..> useSavedPlaces
 PlannerSavedPlaces ..> useSavedPlaces
 SavedListsProvider --> savedListsReducer : every change goes through
+SavedListsProvider ..> ListsApi : HTTP
 SavedListsProvider ..> useSavedPlaces : observes the bookmarks
 SavedListsProvider ..> useSavedLists : publishes its value
 SavePlaceButtons ..> useSavedLists

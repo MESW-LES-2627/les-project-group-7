@@ -43,7 +43,7 @@ are subdomains. Dashed frames and grey "Post MVP" notes mark what is not in the 
 Legend: orange = event, blue = command, purple = policy, red = external system,
 yellow (small) = actor, yellow (tall) = aggregate, pink = open issue, grey = note.
 
-**Change after the board was drawn.** On 12 Nov 2026 the budget level and the hour limits moved from the trip to its itinerary, where they are optional (a trip is a name, a city and dates, created together with its days and an empty itinerary), and the types of place became an input of _Generate itinerary_. As a result, the command _Change trip constraints_ became _Change trip dates_ and the event _Trip constraints changed_ became _Trip dates changed_. The board image and its draft.io source still show the old names and were not redrawn. The tables below and the [domain model](#22-domain-model) are up to date.
+**Change after the board was drawn.** On 12 Nov 2026 the budget level and the hour limits moved from the trip to its itinerary, where they are optional (a trip is a name, a city and dates, created together with its days and an empty itinerary), and the types of place became an input of _Generate itinerary_. As a result, the command _Change trip constraints_ became _Change trip dates_ and the event _Trip constraints changed_ became _Trip dates changed_. The helpful votes on reviews (Stretch S9) were built in Iteration 4 and are not on the board either. The board image and its draft.io source still show the old names and were not redrawn. The tables below and the [domain model](#22-domain-model) are up to date.
 
 #### Subdomains
 
@@ -60,7 +60,7 @@ yellow (small) = actor, yellow (tall) = aggregate, pink = open issue, grey = not
 | User                | Register user                                                                                    | User registered                                                                                                                                                       | MVP                                         |
 | Trip                | Create trip, Change trip dates, Generate itinerary, Edit itinerary (assign or remove a place, set a visit time, set the optional budget level and hour limits), Delete trip | Trip created, Trip dates changed, Days added, Days removed, Itinerary generated, Plan warning raised, Place assigned to day, Place removed from day, Visit time set, Trip deleted | MVP                                         |
 | Place               | Import places, Mark place visited, Recalculate rating and price level, Add place to catalog      | Places imported, Place visited, Place rating and price level updated, Place added to catalog                                                                          | MVP (_Add place to catalog_ is Dream)       |
-| Review              | Post review, Edit review, Delete review                                                          | Review posted, Review changed, Review deleted                                                                                                                         | MVP                                         |
+| Review              | Post review, Edit review, Delete review, Mark review helpful, Remove helpful vote                                                          | Review posted, Review changed, Review deleted, Review marked helpful, Helpful vote removed                                                                                                                         | MVP (the helpful votes are Stretch)                                         |
 | Saved places        | Wishlist place, Bookmark place, Remove saved place                                               | Place wishlisted, Place bookmarked, Place removed from wishlist, Place removed from bookmarks                                                                         | MVP                                         |
 | List                | Add or remove place, Create list, Change list (rename or delete)                                 | Place added to list, Place removed from list, List created, List renamed, List deleted                                                                                | MVP                           |
 | Published itinerary | Publish itinerary, Bookmark published itinerary, Remove itinerary bookmark                       | Itinerary published, Itinerary bookmarked, Itinerary bookmark removed                                                                                                 | Stretch                                     |
@@ -125,7 +125,12 @@ yellow (small) = actor, yellow (tall) = aggregate, pink = open issue, grey = not
   have cost points (free 0, € 1, €€ 2, €€€ 3). The generator keeps the running average
   near the budget level and always includes wishlist places. The planner shows the
   average and warns when it is above the budget. The budget level is optional in a manual itinerary and required to generate. There is no euro amount. See [mvp.md](mvp.md#4-data-for-the-mvp).
-- A place can be in several lists, and a list can hold any bookmarked place.
+- A place can be in several lists, and a list can hold any bookmarked place. The name of a list has 1 to 60
+  characters and a user has no two lists with the same name.
+- A review can be marked as helpful by other users, one vote for each user and review, never on the own review.
+  The reviews of a place can be ordered by newest or by most helpful.
+- Where OpenStreetMap has a `charge` tag, the place page shows it as the ticket price, as written. It is only
+  information: the budget uses the price level.
 - A published itinerary is a copy, so it survives the deletion of the original trip.
 
 #### From the board to the domain model
@@ -141,6 +146,7 @@ Each finding of the board became a part of the [domain model](#22-domain-model):
 | Event _Plan warning raised_                                                   | The derived attributes `/outsideOpeningHours` and `/outsideHourLimits` of ItineraryStop, and `/averageCostPoints` of Itinerary |
 | Command _Generate itinerary_, and the nearby places of the planner            | The value objects GenerationRequest and NearbySuggestion                                             |
 | Event _Itinerary generated_ and command _Edit itinerary_                      | The attribute `mode` (MANUAL or GENERATED) of Itinerary                                              |
+| Aggregate Review, and the helpful votes (added after the board)               | Review and HelpfulVote                                                                                |
 | Aggregates Saved places and List                                              | SavedPlace (wishlist and bookmark as its `type`) and SavedList                                       |
 | Aggregate Published itinerary                                                 | PublishedItinerary and PublishedStop                                                                 |
 | Actor Moderator                                                               | A User with the role ADMIN, not a class of its own                                                   |
@@ -151,7 +157,7 @@ Each finding of the board became a part of the [domain model](#22-domain-model):
 
 The board has no open-issue notes (pink) left. These questions are still open:
 
-- **List entries.** Should a list entry point at the place or at the bookmark? The schema uses the place and the application would have to keep the rule (see [section 2.2](#22-domain-model)).
+- **List entries.** Should a list entry point at the place or at the bookmark? Decided in #234: it points at the place, and the application keeps the rule (see [section 2.2](#22-domain-model)).
 - **City of a reviewed place.** A review takes the city whose area holds the place and refuses a place outside the three cities. Decided on 14 Dec 2026: the rule of S19 is the same, so a place far from every city is refused and the nearest city is not used (ADR-002, ADR-011).
 - **Travel times.** The provider of real travel times on foot, by car and by public transport is not chosen (Stretch).
 - **Reminders.** The channel that sends a reminder (e-mail or push) is not chosen (Stretch).
@@ -192,7 +198,7 @@ The attributes, multiplicities and rules of each class are in the diagram and it
 | Review                          | Review              | The rating, price level and text a user gives a place                                                |
 | HelpfulVote | Review | A vote from a user on another user's review. One vote per user and review; voting on one's own review is forbidden. |
 | SavedPlace                      | Saved places        | A place a user wishes to go to (wishlist) or remembers for later (bookmark)                          |
-| SavedList                       | List                | A named group of bookmarked places of a user                                                         |
+| SavedList                       | List                | A named group of bookmarked places of a user, with a name that is unique among their lists                                                         |
 | Trip                            | Trip                | A visit to a city on some dates, with its days and its itinerary                                     |
 | Day                             | Trip                | One date of a trip                                                                                   |
 | Itinerary                       | Trip                | The plan of a trip: its stops, and the optional budget level and hour limits                         |
@@ -245,9 +251,8 @@ Design notes:
 - **Source:** [component-diagram.puml](design/component-diagram.puml) (PlantUML)
 
 The component diagram is the solution: how the system is built to solve the problem
-described by the [domain model](#22-domain-model). Green components are built (15 December,
-Iteration 4), light green ones are partly built (the label says what), yellow ones are
-MVP and not built yet, grey ones are Stretch (designed, not in the MVP).
+described by the [domain model](#22-domain-model). Green components are built (17 December,
+Iteration 4), grey ones are Stretch (designed, not in the MVP). Every MVP component is built.
 The system is the box "DeTourist": the Web App, the Backend, the scripts and the database. The people and the pink clouds
 (external systems) are outside it.
 
@@ -267,14 +272,14 @@ The system is the box "DeTourist": the Web App, the Backend, the scripts and the
 
 | Component            | Responsibility                                                                                                                                                               | Depends on                                                              |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Web App (built)      | Browser UI for users and admins, including the map and the place page. Most of it calls the REST API. The server-rendered pages (the home page and the place page) do not, because they read the places and the trips from the database through Prisma | Backend REST API, Database (server-rendered pages, Prisma), Map tiles (external) |
+| Web App (built)      | Browser UI for users and admins, including the map and the place page. Most of it calls the REST API. The server-rendered pages (home, place page, trips, trip planner and visited places) read the places and the trips from the database through Prisma instead | Backend REST API, Database (server-rendered pages, Prisma), Map tiles (external) |
 | Identity (built)     | Users, authentication (Better Auth, see ADR-009), roles                                                                                                                                                 | Database                                                                |
 | Place Catalog (built) | The whole Place aggregate: places, the city buttons, import, opening hours, the visited marker and the list of visited places, rating recalculation, the top-rated list, the best places near a point, the ticket price of a place (the `charge` tag of OpenStreetMap, kept as text and shown on the place page), and saving the places found on the map (ADR-011). Live discovery of places and search outside the catalog are built but outside the committed MVP. Suggestions and moderation are post-MVP | Database, Places data source (external), Geocoding service (external) |
-| Reviews (built) | Post, edit and delete reviews, including the price level, and the helpful votes: one vote per person and review, never on the own one, and the reviews ordered by newest or by most helpful, the own review first (US-S9-01). Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011). Helpful votes allow authenticated users to vote on other users' reviews, remove their votes, and view the helpful vote count. Each user can vote at most once per review, and voting on one's own review is forbidden. | Place Catalog |
-| Saved Places (partly built) | Wishlist, bookmarks and custom lists. Built: the API for the wishlist and the bookmarks, the My places page with its Lists block (create, rename and delete a list, US-D2-01: `SavedListsPanel`, which calls the lists API) and the saved places panel of the trip planner. Putting places in a list, from each bookmark and when a place is bookmarked (US-D2-02: `AddToListMenu` and `SavedListsProvider`, calling the list entries API). Not yet: the real-time update of a list that another tab changes. Saving a place found on the map would go through Place Catalog (ADR-011) | Place Catalog |
+| Reviews (built) | Post, edit and delete reviews, including the price level, and the helpful votes: one vote per person and review, never on the own one, and the reviews ordered by newest or by most helpful, the own review first (US-S9-01). Triggers _mark place visited_ and _recalculate rating_ in Place Catalog (ADR-010 puts both policies in one function) and passes a place found on the map to Place Catalog to be saved (ADR-011). | Place Catalog |
+| Saved Places (built) | Wishlist, bookmarks and custom lists: the APIs of the saved places, the lists and their entries, the My places page with its Lists block (create, rename, delete, open a list), the menu that puts a place in a list (on each bookmark, on the place page and when a place is bookmarked) and the saved places panel of the trip planner. Not built: saving a place found on the map, which would go through Place Catalog (ADR-011), and showing at once a change made in another tab | Place Catalog |
 | Trip Planner (built) | Trips, days, itineraries. Built: create, list, edit and delete a trip, the itinerary editor, the stops with their visit times and their order, the settings box for the optional budget level and hour limits (form and API), the warning when the average price of the trip is above its budget, the warnings when a visit is outside the opening hours of the place or outside the hour limits (and a note when the hours of the place are not known), the walking time estimated between two stops of a day, the places near a stop, and the Generate itinerary button with its panel (budget level, hours, types) and the question before the stops are replaced, the timetable with drag, resize and keyboard moves, a stored duration for each stop, undo, and resizable plan and map panes (ADR-013). Not in the MVP: real travel times from a routing service (Stretch). A place found on the map is passed to Place Catalog to be saved, with the rule for the city of the trip (ADR-011) | Place Catalog, Itinerary Generator, Routing service (external, Stretch) |
 | Itinerary Generator (built) | Builds an itinerary from the places of the city. Built: the wishlist first, then the best rated, the budget average, the distance, the hour limits given for the generation, one lunch and one dinner a day, bars from 17:00, a visit time for each stop and the opening hours of the places: a visit starts only when the place is open and stays open for the next hour, and a place with unknown hours can be given any time (`src/domain/itinerary/itinerary.ts`, #75), connected to the Generate button through `POST /api/trips/[id]/generate`, which also answers the wishlist places that fit no day, so the person is told which ones were left out. The generator is passed to that endpoint as a function, so it can be replaced (section 5.3) | Place Catalog, Saved Places |
-| Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, and loads the demo users, places and sample reviews. They are run by hand and reuse the rules of `src/domain` | Database, Geocoding service (external), Place Catalog rules |
+| Import and seed scripts (built) | The command line side of Place Catalog: imports the places of a city from OpenStreetMap into a snapshot and the database, loads the demo users, places and sample reviews, and fills in the OpenStreetMap price data of places saved before it was kept (the two backfills). They reuse the rules of `src/domain` and are run by hand, except the ticket price backfill, which the deploy workflow also runs | Database, Geocoding service (external), Place Catalog rules |
 | Publishing (Stretch) | Published itineraries, sharing, bookmarks                                                                                                                                    | Trip Planner                                                            |
 | Reminders (Stretch)  | Scheduler that sends visit reminders                                                                                                                                         | Trip Planner, Notification service (external)                           |
 
@@ -289,7 +294,8 @@ External systems:
 Each component matches aggregates from the EventStorming (Identity = User, Place
 Catalog = Place and Place suggestion, Reviews = Review, Saved Places = Saved places
 and List, Trip Planner = Trip, Publishing = Published itinerary, Reminders =
-Reminder). The Itinerary Generator is the domain service. The policies on the board
+Reminder). The Itinerary Generator is the domain service. The parts of the planner screen that the diagram shows inside the
+Web App are described in ADR-013. The policies on the board
 are the calls between components: Reviews to Place Catalog (visited and rating),
 Saved Places to itself (lists), Trip Planner to Reminders.
 
@@ -323,7 +329,7 @@ board and in section 2.1.
 | ADR-010 | One function recomputes the stored values of a place      | Accepted              |
 | ADR-011 | One function saves a place found on the map, and the rule for its city is an argument | Accepted (built in #171) |
 | ADR-012 | CI on every pull request, with integration tests on a real PostgreSQL and a coverage threshold | Accepted              |
-| ADR-013 | The planner is a timetable with drag and drop, undo and resizable panes, and every action shows its result before the server answers | Accepted (built in the planner usability pull request) |
+| ADR-013 | The planner is a timetable with drag and drop, undo and resizable panes, and every action shows its result before the server answers | Accepted (built in #237) |
 
 #### ADR-001: Full-stack architecture with Next.js 15 App Router
 
@@ -353,14 +359,14 @@ board and in section 2.1.
 #### ADR-003: Soft budget metric based on cost points
 
 - **Status:** Accepted
-- **Context:** OpenStreetMap does not provide exact ticket or meal prices. Collecting exact euro amounts would produce false or incomplete data and make the itinerary generator rigid and fragile.
+- **Context:** OpenStreetMap does not provide meal prices, and only some places have a ticket price. Collecting exact euro amounts would produce false or incomplete data and make the itinerary generator rigid and fragile.
 - **Decision:** A discrete cost-point model with a soft target:
   - Cost points by level: `FREE = 0`, `€ = 1`, `€€ = 2`, `€€€ = 3`.
   - Public places without a ticket (for example OpenStreetMap `fee=no`) automatically get `FREE` (0 points). Other places get the statistical mode of the price levels that users give in their reviews. A `FREE` place only changes when at least 2 reviews give a paid price.
   - An itinerary has an optional `budgetLevel`, the target for the average of the whole trip (it moved from `Trip` to `Itinerary` on 12 Nov 2026). The generator keeps the average close to it, and the planner warns when it is exceeded without blocking the user's choices. Places with an unknown price are not counted.
 - **Consequences:**
   - _Positive:_ a deterministic, resilient generator that is easy to test with TDD (`src/domain/itinerary/itinerary.ts`). The user can mix free and paid attractions.
-  - _Trade-offs:_ it does not compute an absolute monetary budget in euros.
+  - _Trade-offs:_ it does not compute an absolute monetary budget in euros. Since US-S11-01 (#202) a place with an OpenStreetMap `charge` tag shows it as its ticket price, as text. The budget does not use it.
 
 #### ADR-004: Search outside the catalog with Nominatim
 
@@ -440,7 +446,7 @@ board and in section 2.1.
   - _Where:_ the server instance in `src/lib/auth.ts`, the library's routes under `src/app/api/auth/[...all]/route.ts`, and our own `POST /api/register`. There is no browser client of the library, so the login and logout buttons call its endpoints with `fetch`, and the rules of the login form are pure functions in `src/domain/identity/login.ts`.
   - _Passwords:_ hashed by the library (scrypt) and stored in its `Account` table, not in `User`.
   - _Sessions:_ kept in the database (`Session`), valid for 7 days and revocable on the server. Logging out ends the session.
-  - _Protecting endpoints:_ every handler that writes data reads the user with `auth.api.getSession` and answers 401 without one. The user id always comes from the session, never from the request, and middleware alone is not relied on. Against cross-site requests the cookie is `SameSite=Lax` and the write endpoints also check that the `Origin` is this site (`isAllowedOrigin`, `src/domain/identity/origin.ts`).
+  - _Protecting endpoints:_ every handler that writes data reads the user through `requireUser` (section 5.1), which calls `auth.api.getSession` and answers 401 without one. The user id always comes from the session, never from the request, and middleware alone is not relied on. Against cross-site requests the cookie is `SameSite=Lax` and the write endpoints also check that the `Origin` is this site (`isAllowedOrigin`, `src/domain/identity/origin.ts`).
   - _Registration:_ the only way to create an account is our own `POST /api/register`. The library's sign-up path is switched off, so our validation (one message per wrong field), the duplicate check and our rate limit cannot be skipped.
   - _Login:_ with e-mail or username. The error never says whether the user exists.
   - _Rate limiting:_ on in every environment, so that what is tested locally is what runs live, and stored in the database, because serverless instances have no shared memory (table `RateLimit`).
@@ -504,10 +510,10 @@ board and in section 2.1.
 
 #### ADR-013: The planner is a timetable with drag and drop, undo and resizable panes, and every action shows its result before the server answers
 
-- **Status:** Accepted and built in the planner usability pull request (15 Dec 2026). It extends US-E4-01 and replaces the list of stops of the itinerary editor. The first idea differed in the points listed under _Decisions that differ from the first idea_.
+- **Status:** Accepted and built in #237 (15 Dec 2026, merged on 17 Dec). It extends US-E4-01 and replaces the list of stops of the itinerary editor. The first idea differed in the points listed under _Decisions that differ from the first idea_.
 - **Context:** The itinerary editor showed the stops of a day as a list, with buttons to move them. Two things were wrong. Planning a day is about time, and a list does not show how long a visit is or whether two stops overlap. And every action waited for the server: on the dev site the person watched a spinner after each click, because each action was a request followed by a second request to read the stops again. The team also wanted undo, since a removal or a wrong drop is easy to make, and a plan and a map that can be resized, because the plan needs width for several days and the map needs height. The stop had no length, only a visit time.
 - **Decision:**
-  1. _A stored duration._ `ItineraryStop.durationMinutes` is a nullable column (migration `20261215213952_stop_duration`, to be applied with the planner usability pull request). `null` means that the person set none, and the block uses the default of the category of the place. The rules are in `src/domain/itinerary/duration.ts`: `parseDurationMinutes(value)` accepts `null`, `undefined` or a whole number of minutes from 15 to 720 that is a multiple of 15, and `defaultDurationMinutes(category)` gives the visit length that the generator plans with (`VISIT_MINUTES` in `itinerary.ts`: 90 for a restaurant or a museum, 60 for a monument, a park or a bar, 45 for a cafe or another type), and 60 for a category that is not in the table. There is one table, so a generated plan has no blocks that overlap (a museum had 90 minutes in the generator and 120 in the timetable until the review of the pull request). The two routes of the stops (`POST /api/trips/[id]/stops` and `PATCH /api/trips/[id]/stops/[stopId]`) call `parseDurationMinutes` and answer 400 for any other value.
+  1. _A stored duration._ `ItineraryStop.durationMinutes` is a nullable column (migration `20261215213952_stop_duration`). `null` means that the person set none, and the block uses the default of the category of the place. The rules are in `src/domain/itinerary/duration.ts`: `parseDurationMinutes(value)` accepts `null`, `undefined` or a whole number of minutes from 15 to 720 that is a multiple of 15, and `defaultDurationMinutes(category)` gives the visit length that the generator plans with (`VISIT_MINUTES` in `itinerary.ts`: 90 for a restaurant or a museum, 60 for a monument, a park or a bar, 45 for a cafe or another type), and 60 for a category that is not in the table. There is one table, so a generated plan has no blocks that overlap (a museum had 90 minutes in the generator and 120 in the timetable until the review of the pull request). The two routes of the stops (`POST /api/trips/[id]/stops` and `PATCH /api/trips/[id]/stops/[stopId]`) call `parseDurationMinutes` and answer 400 for any other value.
   2. _One request for one drag._ The PATCH of a stop takes `dayId`, `position`, `visitTime` and `durationMinutes` together. A drag, a resize or a drop on "Without a time" is one call of `reschedule(stopId, { dayId?, visitTime?, durationMinutes? })` in the hook: one PATCH and one undo entry. A drop on the same day sends `{ visitTime }`, and the server puts the stop in order among the stops with a time. A drop on another day sends `{ dayId, visitTime }`.
   3. _The optimistic update with the rules of the server._ The hook `useItineraryStops(tripId, initialStops)` in `src/hooks/useItineraryStops.ts` changes the stops on screen at once. For that it calls the same pure functions that the routes call, in `src/domain/itinerary/stop-order.ts`: `moveStop`, `setStopTime`, `removeStop` and `placeNewStop`. The prediction and the server cannot disagree about the order, because there is one rule. When the server answers, its stops replace the prediction. A place found on OpenStreetMap (an id that starts with `osm-`) is not predicted, because its id comes from the server: the add waits for the answer.
   4. _A serial queue and one failure rule._ The requests of the hook go through one queue, one at a time and in the order of the actions, because the second action may depend on the id or the order that the first one makes. The hook keeps two lists of stops: the ones on screen and the ones the server last confirmed. When a request fails, the actions queued after it are dropped (they were predicted from a state that never existed), the stops on screen go back to the last confirmed ones and `error` says what failed. When the server answers that the stops changed (`reload`), the hook reads them again. `settled()` returns a promise that resolves when the queue is empty, with `true` if nothing failed meanwhile.
@@ -533,7 +539,7 @@ board and in section 2.1.
   - _A fixed-height group with a scroll box in each pane, and a vertical divider for the map below:_ it was built first. The map stayed a small stripe in a big box, there were scroll boxes in the middle of the page, and a vertical split needs a fixed height. Replaced by one page scroll, a sticky side pane and a stacked map.
 - **Consequences:**
   - _Positive:_ a click or a drop shows its result at once. A request that fails leaves the screen as the server has it. The order rules exist once and are tested as pure functions (`stop-order.test.ts`, `timetable.test.ts`, `undo-stack.test.ts`, `duration.test.ts`). Undo needs no new route. The hook is step 1 of the refactoring of section 6.1, and `StopCard` and `TimeField` have their own file (part of step 3).
-  - _Trade-offs:_ the interface can show a state that the server then refuses, and the person sees the stops jump back with a message. A failure drops the actions queued after it, including ones that would have worked. An undo of a removal is two requests (POST and PATCH), so it can half-apply: the stop is back but not in its place until the next read, and the message says so. Undo is a stack of the actions of this page: it is lost when the page is left or the itinerary is generated again. There are two visible entry points for undo (the button and the message) and a shortcut. The numbered pins can sit under a cluster badge at the default zoom, because the clustering ignores the number. `ItineraryEditor.tsx` is still 1005 lines (section 6.1).
+  - _Trade-offs:_ the interface can show a state that the server then refuses, and the person sees the stops jump back with a message. A failure drops the actions queued after it, including ones that would have worked. An undo of a removal is two requests (POST and PATCH), so it can half-apply: the stop is back but not in its place until the next read, and the message says so. Undo is a stack of the actions of this page: it is lost when the page is left or the itinerary is generated again. There are two visible entry points for undo (the button and the message) and a shortcut. The numbered pins can sit under a cluster badge at the default zoom, because the clustering ignores the number. `ItineraryEditor.tsx` is still 981 lines (section 6.1).
   - _Trade-offs (input):_ the timetable drag has a mouse sensor and a keyboard sensor only, no touch sensor: the planner is for the computer for now. The time field in the popover and the keys of the resize handle are the fallback without a pointer.
   - _Revisit:_ when the server should check hour limits (the existing tests of AC7 and AC8 and the generator would change), when a second person can edit the same trip (the queue assumes that this tab is the only writer, apart from the `reload` answer), or when the stops get more fields that a drag can change (add them to `UpdateStopBody` and to `RestoreBody`).
 
@@ -869,7 +875,7 @@ Before and after:
 
 ## 5. Existing design pattern instances
 
-Pattern instances found in the code at the end of Iteration 4 (14 Dec 2026). Sections 5.1 and 5.2 were written in
+Pattern instances found in the code at the end of Iteration 4 (checked on 17 Dec 2026). Sections 5.1 and 5.2 were written in
 Iteration 3 and sections 5.3 to 5.8 are new. The patterns are those of the
 Design Patterns book (Gamma et al.). The code is written with functions and React components rather than
 classes, so here a "class" of a pattern is a module, a function or a component. The mapping tables name each one.
@@ -883,8 +889,8 @@ places, visits) has to answer the same three questions before it does anything: 
 cookie, read through Better Auth, ADR-009), whether the request may change data at all (a request that changes
 data must come from the site itself, US-A1-02 AC4), and what to answer when one of them fails (401 or 403 with a
 message the page can show). The three pieces live in different places: the authentication library, the access
-policy in the domain, and the Web `Response`. There are 18 calls in 10 route files (24 handlers in all, the rest are public). If each handler asked the
-three pieces itself, the order of the checks, the status codes and the messages would be repeated 18 times. A change
+policy in the domain, and the Web `Response`. There are 28 calls in 15 route files (36 handlers in all, the rest are public). If each handler asked the
+three pieces itself, the order of the checks, the status codes and the messages would be repeated 28 times. A change
 to any of them would touch every handler, and a handler that skipped one check would open a hole that the others do
 not have.
 
@@ -901,7 +907,7 @@ stay in `decideAccess`, which is pure and tested without the authentication libr
 | --- | --- | --- |
 | Facade | [`requireUser`](../src/lib/guard.ts) in `src/lib/guard.ts` | Reads the session, asks the policy, builds the refusal. Returns a tagged result: `{ ok: true, user }` or `{ ok: false, response }`. |
 | Subsystem classes | `auth.api.getSession` ([`src/lib/auth.ts`](../src/lib/auth.ts)), [`decideAccess`](../src/domain/identity/access.ts), [`isAllowedOrigin`](../src/domain/identity/origin.ts), `Response.json` | The session comes only from the cookie, never from the body. The policy decides 403 (wrong origin on a request that changes data) before 401 (not logged in). |
-| Clients | The handlers of `src/app/api/` for trips, stops, itinerary, reviews, saved places and visits, e.g. [`src/app/api/trips/[id]/route.ts`](../src/app/api/trips/[id]/route.ts) | Each starts with `const guard = await requireUser(request); if (!guard.ok) return guard.response;` and uses `guard.user.id` as the owner. |
+| Clients | The handlers of `src/app/api/` for trips, stops, itinerary, reviews and helpful votes, saved places, lists and visits, e.g. [`src/app/api/trips/[id]/route.ts`](../src/app/api/trips/[id]/route.ts) | Each starts with `const guard = await requireUser(request); if (!guard.ok) return guard.response;` and uses `guard.user.id` as the owner. |
 
 **Illustration:**
 
@@ -911,9 +917,10 @@ stay in `decideAccess`, which is pure and tested without the authentication libr
 
 - _Benefits:_ the origin rule is written once in the policy and every endpoint applies it. The user id always
   comes from the same place, which is what the ownership checks of trips and reviews rely on. The route tests replace
-  one module (`vi.mock("@/lib/guard")`, in 8 test files) instead of the authentication library.
-- _Costs and limits:_ the pages that render on the server (`/trips`, `/trips/[id]`, `/my-places`, `/visited`) still
-  call `auth.api.getSession` directly, because they redirect to the login page instead of answering 401. So the
+  one module (`vi.mock("@/lib/guard")`, in 14 test files) instead of the authentication library.
+- _Costs and limits:_ the pages that render on the server (`/`, `/places/[id]`, `/trips`, `/trips/[id]`, `/my-places`,
+  `/visited`) still call `auth.api.getSession` directly, because they redirect to the login page or show the page to a
+  visitor instead of answering 401. So the
   facade covers the API, not the whole app. A second function for pages (`requireUserOrRedirect`) would close that
   gap. A handler can still forget to call the facade, and nothing forces it.
 - _Alternative: Next.js middleware_ in front of `/api/*`. It would make forgetting impossible, but the middleware
@@ -1060,7 +1067,7 @@ control. The target is the types of the domain. Nothing past the adapter sees a 
 
 #### Consequences and alternatives
 
-- _Benefits:_ the ticket price of #190 touched one function (`osmChargeFromTags`) plus the clients that store it. A new
+- _Benefits:_ the ticket price of #202 touched one function (`osmChargeFromTags`) plus the clients that store it. A new
   tag is one test of a pure function. The functions need no network and no database, which is why they are tested as
   plain unit tests.
 - _Costs and limits:_ it is a module of functions with the types of the adaptee next to the adapter, so a
@@ -1093,8 +1100,8 @@ because a hot reload creates the module again but not `global`.
 | Pattern role | Concrete implementation | Explanation |
 | --- | --- | --- |
 | Singleton | `prisma` in [`src/lib/prisma.ts`](../src/lib/prisma.ts) | `globalForPrisma.prisma \|\| new PrismaClient(...)`, so a second evaluation reuses the first instance. |
-| Access point | `import { prisma } from "@/lib/prisma"` | Imported by 20 files that are not tests: the routes, the server pages and the seed. |
-| Clients | The route handlers, `prisma/seed.ts`, the server pages | They call `prisma` directly. |
+| Access point | `import { prisma } from "@/lib/prisma"` | Imported by 25 files that are not tests: the route handlers, the server pages and two modules of `src/lib`. |
+| Clients | The route handlers, the server pages, `src/lib/auth.ts` and `src/lib/register-rate-limit.ts` | They call `prisma` directly. The seed and the scripts run as separate processes and create their own `PrismaClient`. |
 
 **Illustration:**
 
@@ -1104,7 +1111,7 @@ because a hot reload creates the module again but not `global`.
 
 - _Benefits:_ one pool for the process, no exhausted connections in development, and nothing to pass around.
 - _Costs and limits:_ a hidden global dependency. The code that imports `prisma` cannot be given another database,
-  so 19 test files replace the whole module with `vi.mock("@/lib/prisma")`. The domain code avoids the problem
+  so 26 test files replace the whole module with `vi.mock("@/lib/prisma")`. The domain code avoids the problem
   in the other direction: `refreshPlaceStats` and `markPlaceVisited` (`src/lib/place-stats.ts`, ADR-010) receive a
   `DatabaseClient` as an argument, so they run inside a transaction and are tested with a fake. The route handlers do
   not follow that rule. The singleton is also per process: with several instances each one has its own pool,
@@ -1117,7 +1124,7 @@ because a hot reload creates the module again but not `global`.
 
 #### Problem in context
 
-Three pages show a map: the home page, the trip planner and the page of a place. The map is Leaflet (467 lines in
+Three pages show a map: the home page, the trip planner and the page of a place. The map is Leaflet (479 lines in
 `MapComponent.tsx`, plus the library), and Leaflet reads `window` as soon as it is imported. Next.js renders the pages
 on the server first, where `window` does not exist, so a page that imported the map directly would fail to render.
 The library is also large, and a page without a map should not load it. The pages need a map that they can use like any other
@@ -1248,16 +1255,16 @@ and the popup stay with each marker.
 ## 6. Existing code smells and possible refactorings
 
 Smells found in the code in Iteration 3 (sections 6.1 to 6.3, measured again on 14 Dec 2026) and in Iteration 4
-(sections 6.4 and 6.5), named after the catalogue of _Refactoring: Improving the Design of Existing Code_ (Fowler, 2nd
+(sections 6.4 and 6.5), checked again on 17 Dec 2026, named after the catalogue of _Refactoring: Improving the Design of Existing Code_ (Fowler, 2nd
 edition). Each one makes a change that the backlog already plans harder than it needs to be, and the third one caused a bug
-(fixed in #197, the duplicated code remains). None of the five is refactored yet: they are collected in one epic of the
-backlog (see the status of each).
+(fixed in #197, and #171 removed the duplicated code). 6.3 is refactored (#171), 6.1 is partly refactored (ADR-013), and the other three are not started. They are collected in
+the epic [#228](https://github.com/MESW-LES-2627/les-project-group-7/issues/228) of the backlog (see the status of each).
 
 ### 6.1. Large Class (and Long Function): the itinerary editor
 
 **Location and evidence.** [`src/components/ItineraryEditor.tsx`](../src/components/ItineraryEditor.tsx), 1113 lines on `dev` on 13 Dec (933 on 1 Dec), 1228 lines on 14 Dec, after the Generate button of #76 and its review fixes (#216), which
 added about 115 lines to the same file, and 1237 lines on 15 Dec, after the time picker of #232 (the rule that saves the time of a stop when the focus leaves its two selects, about 20 lines, is in `TimeField` in the same file). The component `ItineraryEditor` alone ran from line 120 to line 727 before #216 (about 608 lines)
-and ran from line 123 to line 818 at the end of Iteration 3 (about 696 lines), with 13 React hook calls. Update, 16 Dec 2026 (the timetable and the hook, ADR-013): the file has 1005 lines and the component `ItineraryEditor` starts at line 130. The measures above are those of the smell, and the list below is what the editor owned when it was found.
+and ran from line 123 to line 818 at the end of Iteration 3 (about 696 lines), with 13 React hook calls. Update, 17 Dec 2026 (the timetable and the hook, ADR-013): the file has 981 lines and the component `ItineraryEditor` starts at line 130. The measures above are those of the smell, and the list below is what the editor owned when it was found.
 It owns, at the same time: the stops of every day and their order, the visit times chosen and not yet saved (`timeDrafts`),
 the add-a-place search, the tabs of the side panel (Search, Saved, Map, Nearby), the HTTP calls for adding, moving,
 timing and removing a stop with their error messages, the leave-the-page guard, the trip price summary (#70), the limits of the day and their dialog (#145) and, in `StopCard`, the removal question (#186), the warnings of a stop (#67) and, in #216, the Generate button with its panel and its question.
@@ -1303,8 +1310,8 @@ The component tests of the editor (`ItineraryEditor.test.tsx`) still render the 
 **Location and evidence.** [`src/domain/reviews/rating.ts`](../src/domain/reviews/rating.ts) (210 lines, unchanged on 14 Dec) holds four
 unrelated groups of code:
 
-- The price levels and how they are shown: `PRICE_LEVELS`, `isPriceLevel`, `formatPriceLevel` (imported by nine
-  files of the interface).
+- The price levels and how they are shown: `PRICE_LEVELS`, `isPriceLevel`, `formatPriceLevel` (imported by four
+  files of the interface, one of them `PriceText`, which others use).
 - The average rating and the ranking score of ADR-008: `calculateAverageRating`, `ratingScore`, `RATING_SCORE_M`,
   `RATING_SCORE_C`.
 - The price level of a place from its reviews: `calculatePriceLevelMode`, `calculatePlacePriceLevel`,
@@ -1326,26 +1333,26 @@ reviews). The name also misleads: a reader looking for how a trip is costed does
 3. Leave the rating and the place price rules in `rating.ts`, importing the price level.
 
 Each move is mechanical (the compiler finds every importer) and the unit tests of each function move with it.
-Risk: low. The imports of about fifteen files change, so it is best done when few open branches touch them.
+Risk: low. The imports of about eighteen files change, so it is best done when few open branches touch them.
 
 **Implementation status.** Not started.
 
 ### 6.3. Duplicated Code: saving a place found on the map
 
-**Location and evidence.** Two endpoints save a place that OpenStreetMap knows and the catalog does not:
+**Location and evidence.** The code before #171, which this smell and section 4.2 describe: two endpoints saved a place that OpenStreetMap knows and the catalog did not:
 [`POST /api/reviews`](../src/app/api/reviews/route.ts) (when the place is reviewed for the first time) and
-[`POST /api/trips/[id]/stops`](../src/app/api/trips/[id]/stops/route.ts) (when it is added to a trip). Both look the
-place up by its OpenStreetMap id and then call `place.create` with the same fields (`osmId`, `name`, `address`, `category`,
+[`POST /api/trips/[id]/stops`](../src/app/api/trips/[id]/stops/route.ts) (when it is added to a trip). Both looked the
+place up by its OpenStreetMap id and then called `place.create` with the same fields (`osmId`, `name`, `address`, `category`,
 coordinates, `priceLevel`, `osmPriceLevel`, `cityId`, `source: "LAZY_OSM"`). The copies drifted. Until 2 Dec the
 stops route validated the payload with `parseDiscoveredPlace` and used the city of the trip, while the reviews route
 checked each field inline, fell back to "Discovered Place" and to the coordinates of Porto, and always assigned the city
 Porto. PR #197 aligned the reviews route (it validates with `parseDiscoveredPlace`, takes the city whose area holds the
-position, refuses other places and saves inside the transaction of the review), but the two inserts remain, one with
-`create` and one with `createMany`, and the rule for the city is still two different pieces of code.
+position, refuses other places and saves inside the transaction of the review), but the two inserts remained, one with
+`create` and one with `createMany`, and the rule for the city was still two different pieces of code.
 
 **Design consequences.** This is the case that scenario 2 (section 4.2) analysed. The wishlist of places found on
-the map (#171) would add a third copy, and every change to what a place stores (the ticket price of #190 adds
-`osmCharge`) has to be made in each copy. The drift was a real defect, because a place in Paris reviewed from the map was saved
+the map (#171) would have added a third copy, and every change to what a place stores (the ticket price of #202 added
+`osmCharge`) had to be made in each copy. The drift was a real defect, because a place in Paris reviewed from the map was saved
 in Porto until #197.
 
 **Possible refactoring.** The decision is already recorded as ADR-011: _Extract Function_ for the shared steps

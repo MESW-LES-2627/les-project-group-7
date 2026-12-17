@@ -78,6 +78,13 @@ Never paste these values in chat or commit them.
      Never commit a dump, because it holds user data.
 2. Merge, watch the Action, and run the demo scenario on prod.
 
+The Action applies the pending migrations and then runs `backfill:osm-charge --if-empty`, which fills the ticket
+prices of a database that has none. That step never fails the deploy, so open its log after the first release that
+carries it, and if OpenStreetMap did not answer, run the Action again or run the command by hand.
+
+**Release of Iteration 4.** Four migrations are not on prod yet: the OpenStreetMap `charge` column, the unique
+list name per user (it renames the lists that have a repeated name), the helpful votes and the duration of a stop.
+
 ## Test a migration on a copy of the dev database
 
 A migration that fails on `dev` stops the deploy for the whole team, and one that fails on prod

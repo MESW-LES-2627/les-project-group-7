@@ -9,16 +9,13 @@ skinparam component {
   BackgroundColor #FFF8E1
   BorderColor #666666
   BackgroundColor<<built>> #DDF3DD
-  BackgroundColor<<partial>> #F0F4C3
 }
 skinparam package {
   BorderColor #888888
 }
 
 legend right
-  |<#DDF3DD> Built (15 December, Iteration 4) |
-  |<#F0F4C3> Partly built (15 December, Iteration 4), see the label |
-  |<#FFF8E1> MVP component, not built yet |
+  |<#DDF3DD> Built (17 December, Iteration 4) |
   |<#EEEEEE> Stretch (designed, not in the MVP) |
   |<#F8C9D8> External system |
   **How to read this diagram**
@@ -29,7 +26,8 @@ legend right
   Lollipop (REST API) = interface that the backend offers to the Web App.
   Plain line from the REST API = this component is reachable through the API.
   Box "Backend" = the server side of the one Next.js app. Each component in it is a module.
-  The scripts are run by hand on a developer machine: they are not part of the deployed app.
+  The scripts are not part of the deployed app. They are run by hand on a developer machine;
+  the deploy workflow also runs the ticket price backfill.
 endlegend
 
 actor "User" as user
@@ -44,18 +42,18 @@ package "Backend" as backend {
 
   component "Identity\n(users, auth, roles)\nBetter Auth library" as identity <<built>>
   component "Place Catalog\n(places, city and place search,\nfilters, opening hours, visited\nplaces, rating, top-rated,\nplaces near a point,\nticket price (charge tag),\nplaces from the map: ADR-011)" as catalog <<built>>
-  component "Reviews\n(post, edit, delete;\nprice level)" as reviews <<built>>
-  component "Saved Places\n(wishlist, bookmarks: API,\npage and planner panel built;\nlists: not yet)" as saved <<partial>>
+  component "Reviews\n(post, edit, delete;\nprice level; helpful\nvotes and sorting)" as reviews <<built>>
+  component "Saved Places\n(wishlist, bookmarks, custom\nlists: APIs, Saved page,\nlist menus, planner panel)" as saved <<built>>
   component "Trip Planner\n(trips create, list, edit,\ndelete; days; itinerary editor;\nstops with visit times;\nsettings box: budget and\nhour limits; budget warning;\nopening-hours and hour-limit\nwarnings; walking time\nbetween stops; places nearby;\nGenerate itinerary button,\npanel and replace question)" as planner <<built>>
   component "Itinerary Generator\n(built: wishlist first, budget\naverage, distance, one lunch\nand one dinner a day, bars\nfrom 17:00, hour limits given,\nvisit times, opening hours,\nwishlist places left out\nare listed)" as generator <<built>>
   component "Publishing\n(published itineraries,\nsharing, bookmarks)" as publishing #EEEEEE
   component "Reminders\n(scheduler)" as reminders #EEEEEE
 }
 
-component "Import and seed scripts\n(CLI: import-osm, seed)\nPlace Catalog: import,\ndemo data" as scripts <<built>>
+component "Import and seed scripts\n(CLI: import-osm, seed,\nbackfills)\nPlace Catalog: import,\ndemo data" as scripts <<built>>
 
 package "Planner screen (inside the Web App)" as plannerui {
-  component "ItineraryEditor\n(the page: limits, search,\nside panel, Generate)" as editor <<partial>>
+  component "ItineraryEditor\n(the page: limits, search,\nside panel, Generate)" as editor <<built>>
   component "useItineraryStops\n(hook: optimistic update,\nserial queue, undo, reschedule)" as hook <<built>>
   component "Timetable, StopCard\n(blocks, drag and resize\nwith @dnd-kit/core,\ncard in a popover)" as timetable <<built>>
   component "PlannerPanes, LayoutToggle,\nUndoButton, usePlannerLayout\n(resizable panes, 3 layouts)" as panes <<built>>
