@@ -1425,7 +1425,7 @@ at sprint planning, with the same template.
 
 1. **Given** a trip, **when** I export to PDF, **then** I get a document with days, stops and times.
 2. **Given** a trip, **when** I export to calendar, **then** I get an `.ics` file with one event per timed stop.
-3. **Given** stops without a time, **when** I export to calendar, **then** they are left out or all-day events (the team decides).
+3. **Given** stops without a time, **when** I export to calendar, **then** they are left out or all-day events (the team decides). _Decision (ADR-014): they are left out, and the page says how many._
 
 ## S17 Installable app with offline itinerary
 

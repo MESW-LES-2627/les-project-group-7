@@ -20,7 +20,7 @@ export default async function SiteHeader() {
     });
 
   return (
-    <nav className="border-b border-slate-200 bg-white">
+    <nav className="border-b border-slate-200 bg-white print:hidden">
       {/* Full width, with the same side space as the pages that fill the screen (#187) */}
       <div className="flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
         <Link

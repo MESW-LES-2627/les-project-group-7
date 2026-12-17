@@ -32,7 +32,7 @@ export default function RootLayout({
 
         <div className="flex-1">{children}</div>
 
-        <footer className="border-t border-slate-200 px-4 py-4">
+        <footer className="border-t border-slate-200 px-4 py-4 print:hidden">
           <OpenStreetMapAttribution />
         </footer>
       </body>

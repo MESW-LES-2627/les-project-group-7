@@ -95,7 +95,7 @@ so that its user story can name it (see [user-stories.md](user-stories.md)).
 | S13 | Multi-city trips                                                                                                                                                      |
 | S14 | Trip summary e-mail                                                                                                                                                   |
 | S15 | Push notifications on mobile                                                                                                                                          |
-| S16 | Export an itinerary to PDF or calendar                                                                                                                                |
+| S16 | Export an itinerary to PDF or calendar (implemented)                                                                                                                  |
 | S17 | Installable web app (PWA) with offline itinerary                                                                                                                      |
 | S18 | Search outside the catalog with Nominatim (already built, see ADR-004)                                                                                                |
 | S19 | Discover places on the map: OpenStreetMap places that are not in the catalog yet, saved when first reviewed (was B7; already built in the tracer bullet, see ADR-002) |

@@ -44,7 +44,7 @@ package "Backend" as backend {
   component "Place Catalog\n(places, city and place search,\nfilters, opening hours, visited\nplaces, rating, top-rated,\nplaces near a point,\nticket price (charge tag),\nplaces from the map: ADR-011)" as catalog <<built>>
   component "Reviews\n(post, edit, delete;\nprice level; helpful\nvotes and sorting)" as reviews <<built>>
   component "Saved Places\n(wishlist, bookmarks, custom\nlists: APIs, Saved page,\nlist menus, planner panel)" as saved <<built>>
-  component "Trip Planner\n(trips create, list, edit,\ndelete; days; itinerary editor;\nstops with visit times;\nsettings box: budget and\nhour limits; budget warning;\nopening-hours and hour-limit\nwarnings; walking time\nbetween stops; places nearby;\nGenerate itinerary button,\npanel and replace question)" as planner <<built>>
+  component "Trip Planner\n(trips create, list, edit,\ndelete; days; itinerary editor;\nstops with visit times;\nsettings box: budget and\nhour limits; budget warning;\nopening-hours and hour-limit\nwarnings; walking time\nbetween stops; places nearby;\nGenerate itinerary button,\npanel and replace question;\nexport: .ics file and\nprintable page, ADR-014)" as planner <<built>>
   component "Itinerary Generator\n(built: wishlist first, budget\naverage, distance, one lunch\nand one dinner a day, bars\nfrom 17:00, hour limits given,\nvisit times, opening hours,\nwishlist places left out\nare listed)" as generator <<built>>
   component "Publishing\n(published itineraries,\nsharing, bookmarks)" as publishing #EEEEEE
   component "Reminders\n(scheduler)" as reminders #EEEEEE

@@ -21,6 +21,7 @@ import DeleteTripDialog from "@/components/DeleteTripDialog";
 import EditTripDialog from "@/components/EditTripDialog";
 import SavedPlacesProvider from "@/components/SavedPlacesProvider";
 import ItineraryEditor from "@/components/ItineraryEditor";
+import ExportTripLinks from "@/components/ExportTripLinks";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +109,13 @@ export default async function TripPage({ params }: TripPageProps) {
           />
           <DeleteTripDialog tripId={trip.id} tripName={trip.name} />
         </div>
+      </div>
+
+      <div className="mb-4">
+        <ExportTripLinks
+          tripId={trip.id}
+          untimedStops={stops.filter((stop) => stop.visitTime === null).length}
+        />
       </div>
 
       <SavedPlacesProvider loggedIn>
