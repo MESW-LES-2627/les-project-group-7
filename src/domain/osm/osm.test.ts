@@ -7,6 +7,7 @@ import {
   openingHoursFromTags,
   osmChargeFromTags,
   cleanOsmCharge,
+  parseCharge,
   OSM_CHARGE_MAX_LENGTH,
   nominatimLookupIds,
   chargesFromNominatimLookup,
@@ -459,5 +460,54 @@ describe("osmPriceLevelOf", () => {
     expect(osmPriceLevelOf(mapOsmPriceLevel({ fee: "no" }))).toBe("FREE");
     expect(osmPriceLevelOf(mapOsmPriceLevel({ fee: "yes" }))).toBeNull();
     expect(osmPriceLevelOf(mapOsmPriceLevel({}))).toBeNull();
+  });
+});
+
+describe("parseCharge (US-S11-01)", () => {
+  it.each([
+    ["5 EUR", "5 EUR"],
+    ["5.00 EUR", "5.00 EUR"],
+    ["13,5 €", "13,5 €"],
+    ["€5", "€5"],
+    ["EUR 5", "EUR 5"],
+    ["3.50-5.00 EUR", "3.50-5.00 EUR"],
+    ["12 EUR/person", "12 EUR/person"],
+  ])("shows the amount of %j as written", (tag, price) => {
+    expect(parseCharge(tag)).toEqual([price]);
+  });
+
+  it("gives every amount of a tag with several", () => {
+    expect(parseCharge("3 EUR;1.5 EUR @ students; ")).toEqual([
+      "3 EUR",
+      "1.5 EUR (students)",
+    ]);
+    expect(parseCharge("full:16 EUR;discount:0 EUR")).toEqual([
+      "full: 16 EUR",
+      "discount: 0 EUR",
+    ]);
+    expect(parseCharge("2 EUR @ (age<12)")).toEqual(["2 EUR (age<12)"]);
+  });
+
+  it("gives no price for an empty tag", () => {
+    for (const tag of [null, undefined, "", "   ", ";"]) {
+      expect(parseCharge(tag)).toBeNull();
+    }
+  });
+
+  it("gives no price for a tag it cannot read", () => {
+    for (const tag of [
+      "yes",
+      "5",
+      "donation",
+      "EUR",
+      "5 euros for adults",
+      "5 EUR @ students @ weekend",
+    ]) {
+      expect(parseCharge(tag)).toBeNull();
+    }
+  });
+
+  it("gives no price when only some parts can be read, so a discount is never shown alone", () => {
+    expect(parseCharge("ask at the door;2 EUR @ students")).toBeNull();
   });
 });
