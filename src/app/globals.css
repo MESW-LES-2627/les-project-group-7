@@ -36,6 +36,12 @@ html {
   --rose-50: 255 241 242;
   --rose-200: 254 205 211;
   --rose-700: 190 18 60;
+  --purple-50: 250 245 255;
+  --purple-200: 233 213 255;
+  --purple-700: 126 34 206;
+  --orange-50: 255 247 237;
+  --orange-200: 254 215 170;
+  --orange-700: 194 65 12;
 }
 
 /* Dark is the default (class on <html>). The slate scale is flipped, with the muted greys kept
@@ -70,6 +76,13 @@ html {
   --rose-50: 76 5 25;
   --rose-200: 136 19 55;
   --rose-700: 253 164 175;
+  /* Museum and cafe blocks: a dark box with a light text, as the other categories */
+  --purple-50: 59 7 100;
+  --purple-200: 107 33 168;
+  --purple-700: 233 213 255;
+  --orange-50: 67 20 7;
+  --orange-200: 154 52 18;
+  --orange-700: 253 186 116;
 }
 
 body {

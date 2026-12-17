@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/guard";
 import { placeNewStop } from "@/domain/itinerary/stop-order";
+import { parseDurationMinutes } from "@/domain/itinerary/duration";
 import { parseVisitTime } from "@/domain/itinerary/visit-time";
 import { cityOfTrip } from "@/domain/osm/city-rules";
 import {
@@ -63,7 +64,8 @@ export async function GET(
  * the stops after the new one move down). Needs a logged-in user
  * (401 without one, 403 for a request from another site) and a trip that is the user's.
  *
- * Body: `dayId`, `placeId` and, if wanted, `visitTime` ("HH:mm").
+ * Body: `dayId`, `placeId` and, if wanted, `visitTime` ("HH:mm") and
+ * `durationMinutes` (15 to 720, in steps of 15).
  *
  * Any place of the map can be added. A place of the catalog is found by its id. A place that the map
  * or the search found in OpenStreetMap and that is not in the catalog yet (its id is like
@@ -101,13 +103,15 @@ export async function POST(
     const dayId = typeof body.dayId === "string" ? body.dayId.trim() : "";
     const placeId = typeof body.placeId === "string" ? body.placeId.trim() : "";
     const visitTime = parseVisitTime(body.visitTime);
+    const duration = parseDurationMinutes(body.durationMinutes);
 
     const errors: Record<string, string> = {};
     if (dayId === "") errors.dayId = "Choose the day";
     if (placeId === "") errors.placeId = "Choose the place";
     if (!visitTime.ok) errors.visitTime = visitTime.error;
+    if (!duration.ok) errors.durationMinutes = duration.error;
 
-    if (Object.keys(errors).length > 0 || !visitTime.ok) {
+    if (Object.keys(errors).length > 0 || !visitTime.ok || !duration.ok) {
       const [firstError] = Object.values(errors);
       return NextResponse.json({ error: firstError, errors }, { status: 400 });
     }
@@ -178,6 +182,7 @@ export async function POST(
           placeId: place?.id ?? placeId,
           position: placed.position,
           visitTime: visitTime.value,
+          durationMinutes: duration.value,
         },
         select: STOP_SELECT,
       });

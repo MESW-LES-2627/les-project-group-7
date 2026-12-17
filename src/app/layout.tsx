@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+// Here and not in the map chunks: the stylesheet of a lazy chunk is lost when Fast Refresh reloads it
+import "leaflet/dist/leaflet.css";
 import SiteHeader from "@/components/SiteHeader";
 import OpenStreetMapAttribution from "@/components/OpenStreetMapAttribution";
 

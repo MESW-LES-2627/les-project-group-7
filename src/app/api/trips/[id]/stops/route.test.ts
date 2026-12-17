@@ -37,12 +37,40 @@ function call(body: unknown, tripId = "t1") {
   );
 }
 
-// @covers US-E4-01 AC1 AC3 AC5 AC6 AC7 AC8
+// @covers US-E4-01 AC1 AC3 AC5 AC6 AC7 AC8 AC16 AC20
 describe("POST /api/trips/[id]/stops", () => {
   beforeEach(() => {
     data = sampleData();
     state.prisma = fakePrisma(data);
     requireUser.mockResolvedValue({ ok: true, user: { id: "u1" } });
+  });
+
+  it("saves the duration of the new stop, and refuses a wrong one", async () => {
+    const saved = await call({
+      dayId: "d1",
+      placeId: "p1",
+      durationMinutes: 90,
+    });
+
+    expect(saved.status).toBe(201);
+    expect((await saved.json()).stop.durationMinutes).toBe(90);
+    expect(data.stops[0].durationMinutes).toBe(90);
+
+    const refused = await call({
+      dayId: "d1",
+      placeId: "p2",
+      durationMinutes: 20,
+    });
+
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).errors.durationMinutes).toBeDefined();
+    expect(data.stops).toHaveLength(1);
+  });
+
+  it("leaves the duration empty when none is sent", async () => {
+    const response = await call({ dayId: "d1", placeId: "p1" });
+
+    expect((await response.json()).stop.durationMinutes).toBeNull();
   });
 
   it("adds a place as the last stop of the day and answers 201 (AC1)", async () => {
@@ -510,6 +538,7 @@ describe("GET /api/trips/[id]/stops", () => {
       placeId: "p2",
       position: 2,
       visitTime: "10:00",
+      durationMinutes: null,
       place: {
         id: "p2",
         name: "Place p2",

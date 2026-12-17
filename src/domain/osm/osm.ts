@@ -97,7 +97,7 @@ export const OSM_CHARGE_MAX_LENGTH = 255;
 /**
  * The ticket price as OpenStreetMap writes it (`charge`, for example "5 EUR" or "3 EUR;1.5 EUR @
  * students"), kept as the text of the tag. Null when the place has none or the tag is empty. The text is
- * not read here: `parseCharge` (US-S11-01, #201) turns it into amounts to show.
+ * not read here: `parseCharge` (US-S11-01) turns it into amounts to show.
  */
 export function osmChargeFromTags(tags?: OsmTags | null): string | null {
   return cleanOsmCharge(tags?.charge);
@@ -113,6 +113,48 @@ export function cleanOsmCharge(value: unknown): string | null {
   }
   const charge = value.trim().slice(0, OSM_CHARGE_MAX_LENGTH).trim();
   return charge === "" ? null : charge;
+}
+
+// One amount of a `charge` tag: "5 EUR", "13,5 €", "3.50-5.00 EUR", "€5", "12 EUR/person"
+const CHARGE_NUMBER = String.raw`\d+(?:[.,]\d{1,2})?`;
+const CHARGE_RANGE = `${CHARGE_NUMBER}(?:\\s*-\\s*${CHARGE_NUMBER})?`;
+const CHARGE_CURRENCY = "(?:€|£|\\$|[A-Z]{3})";
+const CHARGE_AMOUNT = new RegExp(
+  `^(?:${CHARGE_RANGE}\\s*${CHARGE_CURRENCY}|${CHARGE_CURRENCY}\\s*${CHARGE_RANGE})(?:\\s*/\\s*\\p{L}+)?$`,
+  "u"
+);
+// "full:16 EUR": the name a part gives to its amount
+const CHARGE_LABEL = /^(\p{L}[\p{L} _-]*):\s*(.*)$/u;
+
+/** One part of a `charge` tag as it is shown, or null when it is not an amount of money. */
+function parseChargePart(part: string): string | null {
+  const [priced, ...conditions] = part.split("@");
+  const labelled = CHARGE_LABEL.exec(priced.trim());
+  const amount = labelled ? labelled[2] : priced.trim();
+  if (!CHARGE_AMOUNT.test(amount) || conditions.length > 1) {
+    return null;
+  }
+  const condition = conditions[0]?.trim().replace(/^\((.*)\)$/, "$1");
+  return [
+    labelled ? `${labelled[1].trim()}: ` : "",
+    amount,
+    condition ? ` (${condition})` : "",
+  ].join("");
+}
+
+/**
+ * The prices of a `charge` tag (US-S11-01): one text for each part between ";", with the amount as
+ * written ("3 EUR;1.5 EUR @ students" gives "3 EUR" and "1.5 EUR (students)"). Null when there is no
+ * tag or a part of it cannot be read: showing only some of the prices could show the discount as the
+ * price.
+ */
+export function parseCharge(tag: string | null | undefined): string[] | null {
+  const parts = (cleanOsmCharge(tag) ?? "")
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+  const prices = parts.map(parseChargePart).filter((price) => price !== null);
+  return prices.length > 0 && prices.length === parts.length ? prices : null;
 }
 
 /**
