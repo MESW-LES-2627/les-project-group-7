@@ -1,10 +1,10 @@
 # Sprint 4 plan (Iteration 4)
 
-Group 7 · Iteration 4 (4 to 18 Dec 2026, same as the Iteration field on board #20). This is the last iteration: the final MVP release is on 18 Dec.
+Group 7 · Iteration 4 (4 to 18 Dec 2026, same as the Iteration field on board #20). This is the last iteration, and the final MVP release is on 18 Dec.
 
 Rules from the Iteration 3 retrospective: the plan is merged on day one with estimates and a tag, week 2 has no dependent task, the checkpoint is written down, the order of merges is below, and an admin sets required checks and one approval (N1).
 
-Rule kept from Iteration 3: **a story comes in only if all its tasks come in, and no epic is left half done.**
+Rule kept from Iteration 3: a story comes in only if all its tasks come in, and no epic is left half done.
 
 ## Calendar
 
@@ -35,7 +35,7 @@ E8 and D2 are the last MVP features. S9, S11 and S19 are Stretch and come in bec
 
 ## Issues, estimates and assignees (68 points)
 
-Estimates are a proposal: each person confirms their own at the planning. Size on the board: 1 to 2 points XS, 3 S, 5 M, 8 L.
+Estimates are a proposal, and each person confirms their own at the planning. Size on the board: 1 to 2 points XS, 3 S, 5 M, 8 L.
 
 | Assignee         | Issues                                                                                                                                      | Pts |
 | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------ | :-: |
@@ -72,7 +72,7 @@ A skeleton is the screen on fake data, with the API contract written in the issu
 ## Dependencies and order of merges
 
 - #209 waits for #208 (the screen starts on fake data). #75 waits for #74. #76 waits for #74 and #147. #49 and #51 wait for #48. #52 waits for #51. #203 waits for #201 and #202. #171 waits for #202.
-- #74 is merged before #75 (same person). #202 is merged before #171 starts: both change the reviews route and the stops route, and they have two owners. #49 is merged before #52 (both change the My places view, same owner). #147 is merged before #76 (both change the itinerary settings box).
+- #74 is merged before #75 (same person). #202 is merged before #171 starts, because both change the reviews route and the stops route, and they have two owners. #49 is merged before #52 (both change the My places view, same owner). #147 is merged before #76 (both change the itinerary settings box).
 
 ## Outside Iteration 4
 
@@ -80,5 +80,5 @@ A skeleton is the screen on fake data, with the API contract written in the issu
 
 ## Risk and cut line
 
-- At the checkpoint of Mon 14 Dec a late E8 or D2 task comes first, and Stretch stops: #171 goes back to the backlog whole, then S9, then S11.
+- At the checkpoint of Mon 14 Dec a late E8 or D2 task comes first, and Stretch stops. #171 goes back to the backlog whole, then S9, then S11.
 - #202 needs the migration on `dev` and `prod`, and then the backfill (a dry run first). It goes in the checklist of the pull request of Thu 17 Dec.

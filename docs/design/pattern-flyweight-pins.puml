@@ -1,0 +1,41 @@
+@startuml pattern-flyweight-pins
+title Flyweight: one icon object for every pin of the same type
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam class {
+  BackgroundColor #FFF8E1
+  BorderColor #666666
+}
+hide empty members
+
+class "getCategoryIcon(category)" as Factory <<FlyweightFactory>> {
+  -ICON_CACHE : Map<category, DivIcon>
+  +getCategoryIcon(category) : DivIcon
+}
+
+class "getNumberedIcon(category, order)" as Factory2 <<FlyweightFactory>> {
+  -NUMBERED_ICON_CACHE : Map<category:order, DivIcon>
+  +getNumberedIcon(category, order) : DivIcon
+}
+
+class "L.DivIcon" as Fly <<Flyweight>> {
+  intrinsic state:
+  colour and SVG of the type
+}
+
+class "Marker of a place" as Marker <<client>> {
+  extrinsic state:
+  position, popup, place
+}
+
+Marker ..> Factory : icon={getCategoryIcon(place.category)}
+Factory --> Fly : one per type (7),\nshared by all the pins of it
+Marker ..> Factory2 : the stops of the selected day\n(number from stopNumbers)
+Factory2 --> Fly : one per category and number
+Marker --> Fly : draws with it
+note bottom of Factory
+  MapClusterMarker does the same for the
+  numbered cluster badges (one icon per count).
+end note
+@enduml

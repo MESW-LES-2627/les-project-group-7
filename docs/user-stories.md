@@ -9,7 +9,7 @@ and the **Issues** under each MVP story follow the
 [templates/README.md](templates/README.md).
 
 This file is the draft that the GitHub issues are created from. Once the issues exist,
-**the issue is the source of truth** and this file is only the overview.
+the issue is the source of truth and this file is only the overview.
 
 ## How to read this file
 
@@ -155,7 +155,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
    - Move the reviews endpoint to the session user and remove the on-the-fly demo user creation, including the `name` line added for the new required column
    - Unit tests for the ownership rule
 2. **Login and logout API and UI** · covers AC1, AC2, AC3 · depends on: Session and write-endpoint guard
-   - Login with e-mail or username: the form picks the library call by the presence of "@", and shows the same error for any wrong credentials
+   - Login with e-mail or username. The form picks the library call by the presence of "@", and shows the same error for any wrong credentials
    - Logout with the library's sign-out
    - Login page, username in the header, log out button
    - Replace the demo user bar
@@ -201,7 +201,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 1. **Import the three MVP cities** · covers AC1, AC2, AC3, AC4, AC5 · depends on: none
    - Make the city a parameter of the script
    - Read opening hours and the `fee` tag from OpenStreetMap
-   - Remove the guessed price level: only `fee=no` gives `FREE`, all others stay unknown
+   - Remove the guessed price level, so only `fee=no` gives `FREE` and all others stay unknown
    - Remove the price levels from the curated Porto file and clean the databases
    - Unit tests for the tag-to-category and `fee=no` rules
 
@@ -237,7 +237,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 - The demo password goes in the README, not in the code of the app.
 - Every city needs enough places and reviews to rank well ([mvp.md](mvp.md) section 4).
-- The prototype seed breaks the one-review rule: it has 2 demo users and up to 9 reviews on one place. On the dev database 20 user and place pairs have more than one review (70 reviews). The unique constraint of US-C1-01 cannot be added until the seed has enough demo users and the databases are cleaned. Prod was seeded with the same script, so it is very likely the same (not checked).
+- The prototype seed breaks the one-review rule. It has 2 demo users and up to 9 reviews on one place. On the dev database 20 user and place pairs have more than one review (70 reviews). The unique constraint of US-C1-01 cannot be added until the seed has enough demo users and the databases are cleaned. Prod was seeded with the same script, so it is very likely the same (not checked).
 - The prototype seed also creates Lisbon, Madrid, Rome and London (4 landmarks each, on dev and prod). Remove them from the seed and decide what to do with the rows already in the databases (prod needs the team's approval).
 
 **Issues**
@@ -277,7 +277,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 **Out of scope**
 
 - Searching places outside the catalog (S18).
-- A search box for the city. It was built in #23 and removed on 20 Nov 2026: the catalog has three cities, so the buttons are enough, and the box took space above the filters.
+- A search box for the city. It was built in #23 and removed on 20 Nov 2026. The catalog has three cities, so the buttons are enough, and the box took space above the filters.
 
 **Issues**
 
@@ -328,7 +328,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Acceptance criteria**
 
-1. **Given** a place in the catalog, **when** I open its page, **then** I see name, type, address, description, average rating, number of reviews and price level.
+1. **Given** a place in the catalog, **when** I open its page, **then** I see name, type, address, description, average rating, number of reviews and price level (a place with a ticket price in OpenStreetMap shows that price instead of the level).
 2. **Given** the place has opening hours, **when** I open its page, **then** I see them in a readable form; **otherwise** I see "unknown".
 3. **Given** the place has reviews, **when** I open its page, **then** I see them newest first, with author, rating, price level and text.
 4. **Given** the place has no reviews, **when** I open its page, **then** I see "no reviews yet" and a way to write the first one.
@@ -337,6 +337,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 **Business rules**
 
 - The price level shown is the most common price level in the reviews (mode), except that a `fee=no` place stays `FREE` until at least 2 reviews give a paid price.
+- A place with a ticket price in OpenStreetMap shows that price and not the price level, so the page never says "Free" or "Price unknown" next to an amount (US-S11-01). Each review keeps its own price level.
 
 **Out of scope**
 
@@ -408,7 +409,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Business rules**
 
-- Ranking method (decided, ADR-008): the **weighted rating** (a Bayesian average). `score = (n / (n + m)) × average + (m / (n + m)) × C`, where `n` is the number of reviews of the place, `average` is its plain average, `m = 3` and `C = 4.0` are named constants. Round to 2 decimals. Places without reviews have no score and are ranked last. Ties are broken by number of reviews, then by name.
+- Ranking method (decided, ADR-008): the weighted rating (a Bayesian average). `score = (n / (n + m)) × average + (m / (n + m)) × C`, where `n` is the number of reviews of the place, `average` is its plain average, `m = 3` and `C = 4.0` are named constants. Round to 2 decimals. Places without reviews have no score and are ranked last. Ties are broken by number of reviews, then by name.
 - The same score is used everywhere a list is sorted by rating (US-B3-02). The plain average and the number of reviews are still displayed.
 - Unit tests with these cases: 1 review of 5 gives 4.25; 3 reviews of 5 give 4.50; 50 reviews averaging 4.8 give 4.75; a place without reviews has no score.
 
@@ -418,7 +419,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Notes**
 
-- **This weighted rating is the method we use to rank places.** A plain average would put one 5-star review above fifty reviews averaging 4.8. IMDb ranks its Top 250 this way. See ADR-008 in [design.md](design.md).
+- This weighted rating is the method we use to rank places. A plain average would put one 5-star review above fifty reviews averaging 4.8. IMDb ranks its Top 250 this way. See ADR-008 in [design.md](design.md).
 - The score is computed when ranking, from the stored `averageRating` and `reviewCount`. The schema does not change.
 
 **Issues**
@@ -451,7 +452,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 - Average rating = mean of all ratings, rounded to one decimal.
 - Place price level = most common price level in its reviews; ties go to the lower level. A place that is `FREE` (tagged `fee=no`) stays `FREE` until at least 2 reviews give a paid price, so one review cannot turn a free park into a paid one.
-- The review form has no preselected price level: the reviewer chooses one.
+- The review form has no preselected price level, so the reviewer chooses one.
 - A user can review a given place only once (to change an opinion the user edits the review). Different users can each review the same place.
 
 **Out of scope**
@@ -479,7 +480,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 1. **Given** I wrote a review, **when** I change its rating, price level or text, **then** the review is updated and the place's rating and price level are recalculated.
 2. **Given** I wrote a review, **when** I delete it, **then** it disappears and the place's rating and price level are recalculated.
-3. **Given** my review was the only review of the place, **when** I delete it, **then** the place shows "no reviews" and its rating is empty. Its price level is empty too, unless OpenStreetMap says the place is free: then it is FREE.
+3. **Given** my review was the only review of the place, **when** I delete it, **then** the place shows "no reviews" and its rating is empty. Its price level is empty too, unless OpenStreetMap says the place is free, which makes it FREE.
 4. **Given** a review written by someone else, **when** I look at it, **then** there are no edit or delete buttons.
 5. **Given** I delete my review of a place, **when** it is deleted, **then** the place stays in my visited list.
 
@@ -639,7 +640,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 **Business rules**
 
 - Number of days = number of dates from start to end, inclusive. Unit tested.
-- A trip is a name (1 to 100 characters), a city, a start date and an end date, and it belongs to the user who created it. Nothing else is asked: the budget level and the hour limits are optional settings of the itinerary (US-E4-01), and the types of place are an input of the generator (US-E8-01).
+- A trip is a name (1 to 100 characters), a city, a start date and an end date, and it belongs to the user who created it. Nothing else is asked. The budget level and the hour limits are optional settings of the itinerary (US-E4-01), and the types of place are an input of the generator (US-E8-01).
 - Every trip is created together with its days and one empty itinerary (mode `MANUAL`, no stops, no settings). The person then adds places by hand (US-E4-01) or generates the itinerary (US-E8-01).
 - A trip has at most 14 days (decided by the team).
 - The start date is today or later, where "today" is today in the time zone of the trip's city, not where the person is (each city has its time zone, `City.timezone`). All dates and times of a trip are local to its city. Unit tested with several time zones.
@@ -651,7 +652,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Notes**
 
-- The trip used to ask also for a budget level, preferred types and the hours of the day. Decided on 12 Nov 2026: the budget level and the hour limits are now optional settings of the itinerary, and the types are only an input of the generator. The columns moved with the migration `20261112110000_move_trip_settings_to_itinerary`.
+- The trip used to ask also for a budget level, preferred types and the hours of the day. It was decided on 12 Nov 2026 that the budget level and the hour limits are now optional settings of the itinerary, and that the types are only an input of the generator. The columns moved with the migration `20261112110000_move_trip_settings_to_itinerary`.
 
 **Issues**
 
@@ -691,7 +692,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Notes**
 
-- The budget level, the hour limits and the types of place are not part of the trip any more, so they are not edited here: the budget level and the hour limits are optional settings of the itinerary (US-E4-01), and the types are asked each time the itinerary is generated (US-E8-01). Changing them leaves the stops as they are.
+- The budget level, the hour limits and the types of place are not part of the trip any more, so they are not edited here. The budget level and the hour limits are optional settings of the itinerary (US-E4-01), and the types are asked each time the itinerary is generated (US-E8-01). Changing them leaves the stops as they are.
 
 **Issues**
 
@@ -749,24 +750,39 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 11. **Given** stops at 10:00 and 14:00, **when** I add a place at 12:00 or set the time of a stop to 12:00, **then** it goes between them.
 12. **Given** a stop with a time, **when** I move it past a stop with a later or earlier time, **then** I am told that the times keep their order and nothing changes.
 13. **Given** stops at 10:00 and 14:00 and a stop without a time, **when** I move the stop without a time between them, **then** it stays there.
+14. **Given** the days of a trip, **when** I open the planner, **then** each day is a column of a timetable, and a stop with a time is a block at that time as long as its duration. Stops that overlap stand side by side, and stops without a time are listed under "Without a time".
+15. **Given** a block, **when** I drag it to another time or day, **then** it is shown there at once, one request is sent, and the time is snapped to 15 minutes.
+16. **Given** a block, **when** I drag the handle of its bottom edge, **then** its duration changes in steps of 15 minutes, from 15 minutes to 12 hours, and is saved.
+17. **Given** a block, **when** I pick it up with the keyboard, **then** the arrows move it by 15 minutes or to the next or previous day, Space drops it, Escape cancels, and a screen reader is told where it is.
+18. **Given** a block, **when** I drop it on "Without a time", **then** the stop loses its time and keeps its day.
+19. **Given** a place that is closed at a time, or a time outside my hour limits, **when** I drop a block there, **then** the drop is accepted at any time of the grid and the block says the warning of US-E6-01 in its name.
+20. **Given** a stop, **when** its duration is set, **then** the duration is stored and shown after a reload, and a duration that is not a multiple of 15 or is outside 15 to 720 minutes is refused. A stop without a duration uses the default of its category.
+21. **Given** I added, moved, retimed, resized or removed a stop, **when** I press Undo, **then** that action is taken back, newest first, and the button is disabled when there is nothing to take back. A removed stop comes back in its place.
+22. **Given** the focus is not in a text field or a time select, **when** I press Ctrl+Z, **then** the last action is taken back.
+23. **Given** I removed a stop, **when** the message "removed" shows, **then** its Undo action brings that stop back, and it does nothing once a newer action has been made or the removal was already undone.
+24. **Given** the planner, **when** I press one of the three layout buttons (side by side, map below, map only), **then** the panes change (with the map below, the plan and the map are one under the other, with no divider), the page is the only thing that scrolls, the choice is kept for my next visit, and the search text, the map view and the open stop card stay.
+25. **Given** the plan and the map side by side, **when** I use the divider, **then** it can be focused for the arrow keys, the width of the two columns is kept and restored, and a pane dragged shut is never saved as a width.
+26. **Given** the plan and the map, **when** I drag the divider with the mouse, **then** the panes follow the pointer and the map fills its pane without grey tiles.
+27. **Given** a selected day, **when** I look at the map, **then** the pins of its stops show their order in the timetable, and the pins of other days have no number.
+28. **Given** a change to the stops, **when** I make it, **then** the screen shows the result before the server answers, and the requests are sent one after the other.
+29. **Given** a request fails, **when** the server answers, **then** the stops go back to the last saved ones, the actions queued after it are dropped and I see an error.
 
 **Business rules**
 
 - Positions in a day are 1, 2, 3 without gaps after any change. Unit tested.
 - A place appears at most once per trip.
 - The stops with a visit time are always in the order of their times; the stops without a time can be anywhere between them. A new stop without a time goes last. A new stop with a time goes right after the last stop with the same or an earlier time. A changed time moves the stop only if it breaks the order, and a move that would break it is refused. Unit tested.
-- Any visit time is allowed in a manual itinerary, as long as it is a time of the day (00:00 to 23:59). The hour limits and the budget level are the person's own settings: they only warn, they never block.
+- Any visit time is allowed in a manual itinerary, as long as it is a time of the day (00:00 to 23:59). The hour limits and the budget level are the person's own settings, so they only warn and never block.
 - The settings are `budgetLevel` (`€`, `€€` or `€€€`) and `dayStart` and `dayEnd` (HH:mm). All of them are optional, and empty means no limit. When both hours are set the start is before the end. Unit tested.
 - A trip has exactly one itinerary. It is created empty together with the trip (US-E1-01) and is `MANUAL` until the generator fills it (US-E8-01).
 
 **Out of scope**
 
-- Drag and drop (S7).
 - Different hour limits for different days.
 
 **Notes**
 
-- The budget level, the hour limits and the types of place used to be asked when the trip was created. The budget level and the hour limits are now optional settings of the itinerary. The types are not stored: they are only an input of the generator (US-E8-01).
+- The budget level, the hour limits and the types of place used to be asked when the trip was created. The budget level and the hour limits are now optional settings of the itinerary. The types are not stored, because they are only an input of the generator (US-E8-01).
 - UI suggestion for when the itinerary page is built: a small collapsed "Limits" box with the optional budget level and the two hours.
 
 **Issues**
@@ -923,25 +939,29 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 3. **Given** the trip has wishlist places in the city, **when** I generate, **then** all of them are included.
 4. **Given** the budget level I gave, **when** I generate, **then** the average price of the stops is at or near the level, and the plan shows the average (a warning if above).
 5. **Given** the city has too few cheap places, **when** I generate, **then** the days are still filled with the closest fit.
-6. **Given** a place with known opening hours, **when** I generate, **then** it is never given a visit time at which it is closed. A place with unknown hours can be given any time.
+6. **Given** a place with known opening hours, **when** I generate, **then** it is never given a visit time at which it is closed, and its visit starts at least 1 hour before it closes. A place with unknown hours, or with hours the check cannot read, can be given any time.
 7. **Given** the hour limits I gave, **when** I generate, **then** every stop, with its visit and the walk to it, falls inside them.
 8. **Given** a generated itinerary, **when** I edit it, **then** it behaves like a manual one.
 9. **Given** a trip already has stops, **when** I generate again, **then** I am asked before they are replaced.
-10. **Given** the Generate panel, **when** I open it, **then** the hour limits are filled in with 09:00 and 20:00 and all the types are chosen, and I can change them. The budget level has no default: while it is not chosen I cannot generate.
+10. **Given** the Generate panel, **when** I open it, **then** the hour limits are filled in with 09:00 and 22:00 and all the types are chosen, and I can change them. The budget level has no default, so while it is not chosen I cannot generate.
 11. **Given** hour limits that are not valid (the start is not before the end, or not a time of the day) or no type chosen, **when** I generate, **then** I see an error and nothing is generated.
 12. **Given** a generation, **when** it is done, **then** the itinerary is `GENERATED` and keeps the budget level and the hour limits as its settings. The types are not saved.
+13. **Given** restaurants are among the places, **when** a day is built, **then** a restaurant is only a lunch or a dinner, one of each at most per day, and never an extra stop between sights.
+14. **Given** a bar is among the places, **when** a day is built, **then** it starts no earlier than 17:00.
 
 **Business rules**
 
-- The budget level is required to generate. The hour limits and the types have a default (09:00 to 20:00 and all seven types, also `OTHER`) that the person can change. At least one type is needed.
+- The budget level is required to generate. The hour limits and the types have a default (09:00 to 22:00 and all seven types, also `OTHER`) that the person can change. At least one type is needed.
 - Picks the best-ranked places first; skips or replaces a pick that would push the running average above the budget level. Wishlist places are always included and count towards the average.
-- The first stop starts at the first hour limit (`dayStart`, 09:00 by default). A stop is placed only if its visit and the walk to it end by the second (`dayEnd`, 20:00 by default). This replaces the prototype's `maxHoursPerDay`.
-- Visit duration per category and the lunch time (for example 12:00 to 14:30) are named constants chosen by the team.
-- Lunch: one restaurant per day, starting between 12:00 and 14:30. Before lunch, a stop must end by 14:00, so a longer visit waits for the afternoon. If no restaurant fits, the day has no lunch. A restaurant is not an ordinary stop while a sight still fits. Among the restaurants that fit, the best budget tier wins (wishlist, then within the budget, then the cheapest over it), then the nearest to the last morning stop.
+- The first stop starts at the first hour limit (`dayStart`, 09:00 by default). A stop is placed only if its visit and the walk to it end by the second (`dayEnd`, 22:00 by default). This replaces the prototype's `maxHoursPerDay`.
+- Visit duration per category, the lunch time (12:00 to 14:30), the dinner time (19:00 to 21:00) and the first hour of a bar (17:00) are named constants chosen by the team.
+- Lunch: one restaurant per day, starting between 12:00 and 14:30. Before lunch, a stop must end by 14:00, so a longer visit waits for the afternoon. If no restaurant fits, the day has no lunch. Among the restaurants that fit, the best budget tier wins (wishlist, then within the budget, then the cheapest over it), then the nearest to the last morning stop.
 - A wishlist visit too long for the morning keeps that morning to 12:00, so lunch is early and the afternoon can hold it. Accepted limit of AC3: a wishlist visit longer than both the morning and the afternoon fits no day and is shown as left out (team decision, PR #211).
 - Wishlist places far apart: the generator always takes the nearest place next, and a wishlist place comes before any other whatever the distance. Six wishlist places spread over Porto gave a day with a walk of 122 minutes between two stops. Accepted limit of AC3: all of them are included, and the days can be hard to follow.
-- "Top-rated" (AC1) is the job of the caller (#76), not of the generator: it passes only the wishlist and the best 75 places by weighted rating. Inside the generator the distance decides and the rating breaks ties.
-- If a place is known to be closed at a time, the generator tries another time or another place. If hours are unknown it does not check.
+- A wishlist place that fits no day (a visit too long for the day, a restaurant beyond the one lunch and one dinner, a restaurant or bar that fits none of its times) is not placed. After the generation the person is told which ones, in a notice above the plan, so "all of them" in AC3 means all that can fit (#76).
+- "Top-rated" (AC1) is the job of the caller (#76), not of the generator. The caller passes only the wishlist and the best 75 places by weighted rating. Inside the generator the distance decides and the rating breaks ties.
+- A restaurant is only a lunch or a dinner, one of each at most per day. A bar starts at 17:00 at the earliest.
+- If a place is known to be closed at a time, the generator tries another time or another place. If hours are unknown it does not check. A visit starts at least 1 hour before the place closes; it does not have to end before closing. Opening hours the check cannot read count as unknown.
 - The same input gives the same result (deterministic). Unit tested.
 - The types are used only for that generation and are not saved. The budget level and the hour limits are saved as the settings of the itinerary. After a generation the itinerary is edited like a manual one and the generator is not involved any more.
 
@@ -957,7 +977,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Issues**
 
-1. **Generator rules: trip-average budget, wishlist, lunch** · covers AC2 to AC5 · depends on: Trip average (US-E6-02)
+1. **Generator rules: trip-average budget, wishlist, lunch** · covers AC2 to AC5, AC13 and AC14 · depends on: Trip average (US-E6-02)
    - Adjust `itinerary.ts` and its tests
 2. **Visit times inside the hour limits and opening hours** · covers AC1, AC6, AC7 · depends on: Generator rules, Opening-hours check with unit tests (US-E6-01), Trip creation API with its days and an empty itinerary (US-E1-01)
 3. **Generation input: budget level, hour limits and types, validated and saved** · covers AC10 to AC12 · depends on: Itinerary settings API (US-E4-01)
@@ -988,7 +1008,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 
 **Notes**
 
-- Done when a checklist for the pages has been run by the team once per release. Not a single feature issue: it is checked at each story's pull request.
+- Done when a checklist for the pages has been run by the team once per release. Not a single feature issue, because it is checked at each story's pull request.
 
 **Issues**
 
@@ -1049,7 +1069,7 @@ This file is the draft that the GitHub issues are created from. Once the issues 
 # Stretch stories
 
 Taken only if the MVP is done, in the order of [mvp.md](mvp.md) section 3. Each story is
-created as an epic **without issues**. When the team takes one, it is split into issues
+created as an epic without issues. When the team takes one, it is split into issues
 at sprint planning, with the same template.
 
 ## S1 Smart generator
@@ -1096,7 +1116,7 @@ at sprint planning, with the same template.
 
 **Business rules**
 
-- Each mode is independent: a missing time never hides the others. Only walking has a fallback (the estimate).
+- Each mode is independent, so a missing time never hides the others. Only walking has a fallback (the estimate).
 - Respect the service's usage policy and limits.
 
 **Notes**
@@ -1309,6 +1329,8 @@ at sprint planning, with the same template.
 **Business rules**
 
 - Parsing of the tag is unit tested; amounts are shown as given.
+- A tag is shown only when every price in it can be read as an amount with its currency (`5 EUR`, `3 EUR;1.5 EUR @ students`). Otherwise no price is shown, so a discount never appears as the only price.
+- On the place page the ticket price takes the place of the price level (US-B4-01).
 
 ## S12 Budget in euros per day
 
@@ -1348,7 +1370,7 @@ at sprint planning, with the same template.
 
 **Notes**
 
-- Needs a schema change: the city moves from the trip to the day.
+- Needs a schema change, because the city moves from the trip to the day.
 - The rule for the city of a place added to a stop changes here: it becomes the city of the day. With ADR-011 that is one new city rule in `city-rules.ts`, not a change in the routes (design.md, section 4.2).
 
 ## S14 Trip summary e-mail
@@ -1460,12 +1482,12 @@ at sprint planning, with the same template.
 
 **Business rules**
 
-- A discovered place is assigned to the nearest city that is in the catalog.
+- A discovered place is assigned to the city whose area holds it. A place outside the areas of the cities of the catalog is refused, so it is never saved in a city that it is not in (decided on 14 Dec 2026, #171).
 - Unique by OpenStreetMap id.
 
 **Notes**
 
 - Was MVP feature B7; moved to Stretch because it depends on the public Overpass servers and is not needed for the demo scenario.
-- Known bug in ADR-002: in the prototype a saved place always goes to Porto. This story fixes it (AC2).
-- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the rule for its city is passed in. This story adds the rule `nearestCity`. The first step is #171, which moves the two existing copies (reviews and stops) to that function; the Porto assignment disappears with it. What to do with a place that is far from every city is not decided yet.
+- Known bug in ADR-002, fixed in #197: a reviewed place goes to the city whose area holds it, not always to Porto. Decided on 14 Dec 2026: this is the rule of AC2. "The nearest city", the first wording, was dropped, because it would save a place of Lisbon in Porto, and the area of a city is also the rule of the stops (US-E4-01).
+- Design (ADR-011 in [design.md](design.md), section 4.2): a place found on the map is saved by one function, `saveDiscoveredPlace`, and the rule for its city is passed in (`cityOfTrip` for stops and `cityByArea` for reviews, in `city-rules.ts`). #171 built it and moved the two copies (reviews and stops) to that function. `nearestCity` was dropped (see the note above): `cityByArea` is the rule of this story.
 - Search by name outside the catalog is S18.

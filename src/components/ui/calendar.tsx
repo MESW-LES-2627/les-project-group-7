@@ -38,7 +38,10 @@ function Calendar({
           "inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500",
         selected:
           "[&>button]:bg-indigo-600 [&>button]:text-white [&>button:hover]:bg-indigo-700",
-        today: "[&>button]:font-bold [&>button]:text-indigo-700",
+        // Indigo 700 is not remapped for an arrow variant like this one, so the dark theme gets its own light indigo.
+        // The underline keeps "today" readable without the colour.
+        today:
+          "[&>button]:font-bold [&>button]:text-indigo-700 [&>button]:underline [&>button]:underline-offset-4 dark:[&>button]:text-indigo-300",
         outside: "[&>button]:text-slate-400",
         disabled: "[&>button]:opacity-40",
         ...classNames,

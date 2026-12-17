@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/guard";
 import { placeNewStop } from "@/domain/itinerary/stop-order";
+import { parseDurationMinutes } from "@/domain/itinerary/duration";
 import { parseVisitTime } from "@/domain/itinerary/visit-time";
-import { areaOfCity } from "@/domain/osm/city-areas";
+import { cityOfTrip } from "@/domain/osm/city-rules";
 import {
   parseDiscoveredPlace,
   type DiscoveredPlace,
 } from "@/domain/osm/discovered-place";
-import { osmIdFromDiscoveredPlaceId, osmPriceLevelOf } from "@/domain/osm/osm";
+import { findCatalogPlace, saveDiscoveredPlace } from "@/lib/discovered-places";
 import {
   loadItinerary,
   listStops,
@@ -63,7 +64,8 @@ export async function GET(
  * the stops after the new one move down). Needs a logged-in user
  * (401 without one, 403 for a request from another site) and a trip that is the user's.
  *
- * Body: `dayId`, `placeId` and, if wanted, `visitTime` ("HH:mm").
+ * Body: `dayId`, `placeId` and, if wanted, `visitTime` ("HH:mm") and
+ * `durationMinutes` (15 to 720, in steps of 15).
  *
  * Any place of the map can be added. A place of the catalog is found by its id. A place that the map
  * or the search found in OpenStreetMap and that is not in the catalog yet (its id is like
@@ -101,13 +103,15 @@ export async function POST(
     const dayId = typeof body.dayId === "string" ? body.dayId.trim() : "";
     const placeId = typeof body.placeId === "string" ? body.placeId.trim() : "";
     const visitTime = parseVisitTime(body.visitTime);
+    const duration = parseDurationMinutes(body.durationMinutes);
 
     const errors: Record<string, string> = {};
     if (dayId === "") errors.dayId = "Choose the day";
     if (placeId === "") errors.placeId = "Choose the place";
     if (!visitTime.ok) errors.visitTime = visitTime.error;
+    if (!duration.ok) errors.durationMinutes = duration.error;
 
-    if (Object.keys(errors).length > 0 || !visitTime.ok) {
+    if (Object.keys(errors).length > 0 || !visitTime.ok || !duration.ok) {
       const [firstError] = Object.values(errors);
       return NextResponse.json({ error: firstError, errors }, { status: 400 });
     }
@@ -121,20 +125,7 @@ export async function POST(
       }
 
       // The place of the catalog, by its id or, for a place of the map, by its OpenStreetMap id.
-      let place = await tx.place.findUnique({
-        where: { id: placeId },
-        select: { id: true, cityId: true },
-      });
-
-      if (place === null) {
-        const osmId = osmIdFromDiscoveredPlaceId(placeId);
-        if (osmId !== null) {
-          place = await tx.place.findUnique({
-            where: { osmId },
-            select: { id: true, cityId: true },
-          });
-        }
-      }
+      let place = await findCatalogPlace(tx, placeId);
 
       // A place of the map that the catalog does not have yet: its data is checked, and the place is
       // saved in the trip's city only after the stop itself is accepted, so a refusal saves nothing.
@@ -143,7 +134,7 @@ export async function POST(
         const parsed = parseDiscoveredPlace(
           placeId,
           body.place,
-          areaOfCity(state.layout.cityId)
+          cityOfTrip(state.layout.cityId)
         );
 
         if (!parsed.ok) {
@@ -165,16 +156,21 @@ export async function POST(
       }
 
       if (discovered !== null) {
-        place = await tx.place.create({
-          data: {
-            ...discovered,
-            // What OpenStreetMap says about the price (FREE or nothing): reviews never change it
-            osmPriceLevel: osmPriceLevelOf(discovered.priceLevel),
-            cityId: state.layout.cityId,
-            source: "LAZY_OSM",
-          },
-          select: { id: true, cityId: true },
-        });
+        place = await saveDiscoveredPlace(tx, discovered);
+
+        // Another request can have saved this place first, in another city: the stop is refused in
+        // the same way as a place of another city (AC6). Our insert was skipped then, so a refusal
+        // here still saves nothing new.
+        const again = placeNewStop(
+          state.stops,
+          state.layout,
+          place,
+          dayId,
+          visitTime.value
+        );
+        if (!again.ok) {
+          return { kind: "refused", failure: again } as const;
+        }
       }
 
       await savePlacements(tx, placed.changes);
@@ -186,6 +182,7 @@ export async function POST(
           placeId: place?.id ?? placeId,
           position: placed.position,
           visitTime: visitTime.value,
+          durationMinutes: duration.value,
         },
         select: STOP_SELECT,
       });

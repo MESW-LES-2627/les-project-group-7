@@ -7,6 +7,7 @@ import {
   setStopTime,
   type StopRuleFailure,
 } from "@/domain/itinerary/stop-order";
+import { parseDurationMinutes } from "@/domain/itinerary/duration";
 import { parseVisitTime } from "@/domain/itinerary/visit-time";
 import {
   loadItinerary,
@@ -31,7 +32,7 @@ const NOT_IN_ITINERARY: StopRuleFailure = {
 /**
  * PATCH /api/trips/[id]/stops/[stopId]
  *
- * Moves a stop and/or sets its visit time (US-E4-01, #60). Needs a logged-in user (401 without one,
+ * Moves a stop and/or sets its visit time or its duration (US-E4-01, #60). Needs a logged-in user (401 without one,
  * 403 for a request from another site) and a trip that is the user's.
  *
  * Body, at least one of:
@@ -42,6 +43,7 @@ const NOT_IN_ITINERARY: StopRuleFailure = {
  * - `visitTime`: "HH:mm", any time of the day (AC3, AC7, AC8). `null` clears it. The stop stays where it
  *   is unless the new time puts it out of the order of the times: then it goes to its place among the
  *   stops that have a time, after the last one with the same or an earlier time.
+ * - `durationMinutes`: 15 to 720, in steps of 15. `null` clears it. It never moves the stop.
  *
  * The stops that have a time always stay in the order of their times; the stops without a time can be
  * anywhere between them.
@@ -71,10 +73,14 @@ export async function PATCH(request: Request, { params }: Context) {
     const hasDay = "dayId" in body && body.dayId !== undefined;
     const hasPosition = "position" in body && body.position !== undefined;
     const hasTime = "visitTime" in body && body.visitTime !== undefined;
+    const hasDuration =
+      "durationMinutes" in body && body.durationMinutes !== undefined;
 
-    if (!hasDay && !hasPosition && !hasTime) {
+    if (!hasDay && !hasPosition && !hasTime && !hasDuration) {
       return NextResponse.json(
-        { error: "Send a day, a position or a visit time to change" },
+        {
+          error: "Send a day, a position, a visit time or a duration to change",
+        },
         { status: 400 }
       );
     }
@@ -88,6 +94,9 @@ export async function PATCH(request: Request, { params }: Context) {
 
     const visitTime = parseVisitTime(body.visitTime);
     if (hasTime && !visitTime.ok) errors.visitTime = visitTime.error;
+
+    const duration = parseDurationMinutes(body.durationMinutes);
+    if (hasDuration && !duration.ok) errors.durationMinutes = duration.error;
 
     if (Object.keys(errors).length > 0) {
       const [firstError] = Object.values(errors);
@@ -134,10 +143,14 @@ export async function PATCH(request: Request, { params }: Context) {
 
       await savePlacements(tx, decision.changes);
 
-      if (hasTime) {
+      if (hasTime || hasDuration) {
         await tx.itineraryStop.update({
           where: { id: stopId },
-          data: { visitTime: newTime },
+          data: {
+            ...(hasTime && { visitTime: newTime }),
+            ...(hasDuration &&
+              duration.ok && { durationMinutes: duration.value }),
+          },
         });
       }
 

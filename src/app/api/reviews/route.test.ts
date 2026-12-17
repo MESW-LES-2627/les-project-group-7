@@ -3,7 +3,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const {
   placeFindUnique,
   placeCreateMany,
+  placeFindFirstOrThrow,
   reviewFindUnique,
+  reviewFindMany,
   reviewCreate,
   transaction,
   requireUser,
@@ -12,7 +14,9 @@ const {
 } = vi.hoisted(() => ({
   placeFindUnique: vi.fn(),
   placeCreateMany: vi.fn(),
+  placeFindFirstOrThrow: vi.fn(),
   reviewFindUnique: vi.fn(),
+  reviewFindMany: vi.fn(),
   reviewCreate: vi.fn(),
   transaction: vi.fn(),
   requireUser: vi.fn(),
@@ -23,18 +27,21 @@ const {
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     place: { findUnique: placeFindUnique },
-    review: { findUnique: reviewFindUnique },
+    review: { findUnique: reviewFindUnique, findMany: reviewFindMany },
     $transaction: transaction,
   },
 }));
 vi.mock("@/lib/guard", () => ({ requireUser }));
 vi.mock("@/lib/place-stats", () => ({ refreshPlaceStats, markPlaceVisited }));
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 const tx = {
   review: { create: reviewCreate },
-  place: { createMany: placeCreateMany },
+  place: {
+    createMany: placeCreateMany,
+    findFirstOrThrow: placeFindFirstOrThrow,
+  },
 };
 
 const GOOD = { placeId: "p1", rating: 4, text: "Nice", priceLevel: "€€" };
@@ -160,6 +167,7 @@ describe("POST /api/reviews", () => {
     expect(response.status).toBe(201);
     expect(placeFindUnique).toHaveBeenNthCalledWith(2, {
       where: { osmId: "node/4242" },
+      select: { id: true, cityId: true },
     });
     expect(reviewCreate.mock.calls[0][0].data.placeId).toBe("p9");
     expect(refreshPlaceStats).toHaveBeenCalledWith(tx, "p9");
@@ -179,6 +187,11 @@ describe("POST /api/reviews", () => {
 
     beforeEach(() => {
       placeFindUnique.mockResolvedValue(null);
+      // The place as it is read back after the insert
+      placeFindFirstOrThrow.mockResolvedValue({
+        id: "osm-node-77",
+        cityId: "city-porto",
+      });
       reviewCreate.mockResolvedValue({ id: "r5", placeId: "osm-node-77" });
       refreshPlaceStats.mockResolvedValue({
         id: "osm-node-77",
@@ -215,6 +228,20 @@ describe("POST /api/reviews", () => {
       placeCreateMany.mockClear();
       await review(mapPlace, "osm-node-79");
       expect(savedPlace().osmCharge).toBeNull();
+    });
+
+    it("goes on the place that was saved when it has another id than the one looked up", async () => {
+      placeFindFirstOrThrow.mockResolvedValue({
+        id: "imported-77",
+        cityId: "city-porto",
+      });
+
+      const response = await review(mapPlace);
+
+      expect(response.status).toBe(201);
+      expect(reviewCreate.mock.calls[0][0].data.placeId).toBe("imported-77");
+      expect(markPlaceVisited.mock.calls[0][2]).toBe("imported-77");
+      expect(refreshPlaceStats.mock.calls[0][1]).toBe("imported-77");
     });
 
     it("is saved in the city it is in, not in Porto", async () => {
@@ -326,5 +353,49 @@ describe("POST /api/reviews", () => {
 
     expect(response.status).toBe(500);
     expect(transaction).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("GET /api/reviews", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  const get = (query: string) =>
+    GET(new Request(`http://x/api/reviews${query}`));
+
+  it("answers 400 when the place is not named, and reads nothing", async () => {
+    const response = await get("");
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toMatch(/placeId/);
+    expect(reviewFindMany).not.toHaveBeenCalled();
+  });
+
+  it("lists the reviews of the place, newest first, with the name of the author", async () => {
+    const user = { id: "u2", username: "rui" };
+    reviewFindMany.mockResolvedValue([
+      { id: "r2", user, _count: { helpfulVotes: 0 }, helpfulVotes: [] },
+    ]);
+
+    const response = await get("?placeId=p1");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([
+      { id: "r2", user, helpfulCount: 0, hasVoted: false },
+    ]);
+    expect(reviewFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { placeId: "p1" },
+        orderBy: { createdAt: "desc" },
+      })
+    );
+  });
+
+  it("answers 500 when the database fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    reviewFindMany.mockRejectedValue(new Error("down"));
+
+    const response = await get("?placeId=p1");
+
+    expect(response.status).toBe(500);
   });
 });
