@@ -281,12 +281,15 @@ end note
 
 class ItineraryStop #FFE3CC {
   visitTime [0..1]
+  durationMinutes [0..1]
   position
   /outsideOpeningHours
   /outsideHourLimits
   /travelTimeFromPreviousStop
 }
 note right of ItineraryStop
+  durationMinutes: 15 to 720 in steps of 15; without it,
+  the default of the place category is used.
   A place is a stop of a trip at most once. The stops
   with a visit time stay in the order of their times;
   a stop without a time can be anywhere.

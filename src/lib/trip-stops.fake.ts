@@ -11,6 +11,7 @@ export interface FakeStop {
   placeId: string;
   position: number;
   visitTime: string | null;
+  durationMinutes: number | null;
 }
 
 export interface FakePlace {
@@ -75,6 +76,7 @@ export function sampleData(stops: Partial<FakeStop>[] = []): FakeData {
       placeId: `p${index + 1}`,
       position: index + 1,
       visitTime: null,
+      durationMinutes: null,
       ...stop,
     })),
   };

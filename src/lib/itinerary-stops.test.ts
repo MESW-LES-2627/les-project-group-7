@@ -13,6 +13,7 @@ const stops = [
     placeId: "p1",
     position: 1,
     visitTime: null,
+    durationMinutes: null,
     place: {
       id: "p1",
       name: "Sé",

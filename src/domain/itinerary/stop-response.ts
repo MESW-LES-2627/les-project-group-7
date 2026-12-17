@@ -1,5 +1,5 @@
 /**
- * How a stop is sent to the browser (US-E4-01, #60): where it is (day and position), its visit time and
+ * How a stop is sent to the browser (US-E4-01, #60): where it is (day and position), its visit time, its duration and
  * the place, with what a day of the itinerary shows, so the page needs no second request for the
  * names. The Stops API and the trip page use this one function, so the stops always look the same.
  */
@@ -21,6 +21,7 @@ export interface StopRecord {
   placeId: string;
   position: number;
   visitTime: string | null;
+  durationMinutes: number | null;
   place: StopPlace;
 }
 
@@ -31,6 +32,7 @@ export function toStopResponse(stop: StopRecord) {
     placeId: stop.placeId,
     position: stop.position,
     visitTime: stop.visitTime,
+    durationMinutes: stop.durationMinutes,
     place: {
       id: stop.place.id,
       name: stop.place.name,
