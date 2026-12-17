@@ -15,6 +15,11 @@
       "actor_id": 2,
       "actor_type": "RepositoryRole",
       "bypass_mode": "always"
+    },
+    {
+      "actor_id": 83467159,
+      "actor_type": "User",
+      "bypass_mode": "always"
     }
   ],
   "rules": [

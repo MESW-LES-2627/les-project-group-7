@@ -32,6 +32,8 @@ role, which only the Product Owner holds, bypass them
 ([#205](https://github.com/MESW-LES-2627/les-project-group-7/issues/205)). Code from
 anyone goes through a pull request that a teammate approves.
 
+`GalaxyXYZ888` can also push changes of this Definition of Done straight to `dev`: the branch rules list that user as a bypass (always). GitHub cannot limit a bypass to some files, so it is an agreement of the team to use it only for this document, and any other change goes through a pull request.
+
 ---
 
 ## 2. Iteration Done

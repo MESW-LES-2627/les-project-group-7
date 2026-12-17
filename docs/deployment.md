@@ -275,9 +275,11 @@ Four rulesets in [.github/rulesets](../.github/rulesets): `dev.json`, `dev-prote
 
 The Maintain role, which only the Product Owner holds, can skip the approval, and on `dev` also the checks, so a direct push of planning or docs is possible there: always on `dev`, only through a pull request on `main`. It cannot skip the checks on `main`. See the [Definition of Done](definition-of-done.md).
 
+`GalaxyXYZ888` (Write role) is on the bypass list of `dev` too, as a single user, always, so the Definition of Done documentation can be changed with a direct push. GitHub cannot limit a bypass to some files, and it skips the approval and the checks of that ruleset, so using it only for the Definition of Done is an agreement of the team and not a rule of the repository. `dev-protect.json` has no bypass, so force pushes and deleting `dev` stay blocked for everyone.
+
 If the checks cannot run before a release (GitHub Actions blocked, or a broken service), an admin disables `main-checks.json` for the merge and turns it on again after.
 
-A repository admin imports them: Settings, Rules, Rulesets, New ruleset, Import a ruleset, then pick one file. Repeat for each file. The files use `actor_id: 2` for Maintain, taken from the GitHub Terraform provider docs, not from GitHub's own REST docs. After the import, check it: `gh api repos/MESW-LES-2627/les-project-group-7/rulesets/<id> --jq .bypass_actors` for `dev` and `main`, or open each one and read the bypass list. It must show the Maintain role. If it is a different one, pick Maintain in the list.
+A repository admin imports them: Settings, Rules, Rulesets, New ruleset, Import a ruleset, then pick one file. Repeat for each file. The files use `actor_id: 2` for Maintain, taken from the GitHub Terraform provider docs, not from GitHub's own REST docs. After the import, check it: `gh api repos/MESW-LES-2627/les-project-group-7/rulesets/<id> --jq .bypass_actors` for `dev` and `main`, or open each one and read the bypass list. It must show the Maintain role. If it is a different one, pick Maintain in the list. On `dev` it must also show the user `GalaxyXYZ888` (the file has the id of that account, `83467159`).
 
 Until an admin imports them, nothing blocks a merge or a push to these branches.
 
