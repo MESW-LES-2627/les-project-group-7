@@ -98,7 +98,9 @@ describe("PlaceExplorer: a pin of the map opens the reviews of its place", () =>
     expect((await screen.findByRole("dialog")).textContent).toContain(
       "Serralves"
     );
-    expect(fetchMock).toHaveBeenCalledWith("/api/reviews?placeId=serralves");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/reviews?placeId=serralves&sort=newest"
+    );
   });
 
   it("opens nothing for a pin that is not in the ranking", async () => {
