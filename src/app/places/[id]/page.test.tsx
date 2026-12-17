@@ -80,6 +80,8 @@ function review(id: string, iso: string, extra: Record<string, unknown> = {}) {
     text: "Lovely.",
     createdAt: new Date(iso),
     user: { username: "ana", displayUsername: "Ana" },
+    _count: { helpfulVotes: 0 },
+    helpfulVotes: [],
     ...extra,
   };
 }
@@ -778,5 +780,84 @@ describe("Where the place is on a map (#187)", () => {
       'href="https://www.openstreetmap.org/?mlat=41.1414&amp;mlon=-8.6156#map=17/41.1414/-8.6156"'
     );
     expect(html).toMatch(/target="_blank"[^>]*>.*Open in OpenStreetMap/);
+  });
+});
+
+describe("Most helpful review sorting (Task #209)", () => {
+  const reviews = () => [
+    review("r1", "2026-01-01", {
+      text: "Old review with most votes",
+      userId: "user-1",
+      _count: { helpfulVotes: 5 },
+    }),
+    review("r2", "2026-05-01", {
+      text: "Newest review with no votes",
+      userId: "user-2",
+      _count: { helpfulVotes: 0 },
+    }),
+    review("r3", "2026-03-01", {
+      text: "Review with two votes",
+      userId: "user-3",
+      _count: { helpfulVotes: 2 },
+    }),
+  ];
+
+  it("orders reviews by helpful votes descending", async () => {
+    findUnique.mockResolvedValue(mockPlace({ reviews: reviews() }));
+
+    const html = await renderPage("p1", { sort: "most_helpful" });
+
+    expect(html.indexOf("Old review with most votes")).toBeLessThan(
+      html.indexOf("Review with two votes")
+    );
+    expect(html.indexOf("Review with two votes")).toBeLessThan(
+      html.indexOf("Newest review with no votes")
+    );
+  });
+
+  it("keeps the own review first also when sorting by most helpful", async () => {
+    getSession.mockResolvedValue({ user: { id: "user-2", username: "ana" } });
+    findVisit.mockResolvedValue(null);
+    findUnique.mockResolvedValue(mockPlace({ reviews: reviews() }));
+
+    const html = await renderPage("p1", { sort: "most_helpful" });
+
+    expect(html.indexOf("Newest review with no votes")).toBeLessThan(
+      html.indexOf("Old review with most votes")
+    );
+  });
+
+  it("keeps newest ordering when most helpful is not selected", async () => {
+    findUnique.mockResolvedValue(mockPlace({ reviews: reviews() }));
+
+    const html = await renderPage();
+
+    expect(html.indexOf("Newest review with no votes")).toBeLessThan(
+      html.indexOf("Review with two votes")
+    );
+  });
+
+  it("preserves most helpful sorting when filtering by stars", async () => {
+    findUnique.mockResolvedValue(
+      mockPlace({
+        reviews: [
+          ...reviews(),
+          review("r4", "2026-04-01", {
+            rating: 5,
+            text: "Five star review",
+            _count: { helpfulVotes: 3 },
+          }),
+        ],
+      })
+    );
+
+    const html = await renderPage("p1", {
+      sort: "most_helpful",
+      stars: "5",
+    });
+
+    expect(html).toContain("Five star review");
+    expect(html).not.toContain("Old review with most votes");
+    expect(html).toContain("sort=most_helpful");
   });
 });

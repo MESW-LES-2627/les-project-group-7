@@ -23,6 +23,7 @@ import {
   Wine,
   MapPin,
   ExternalLink,
+  ThumbsUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PriceLevelField, RatingField } from "@/components/ReviewFields";
@@ -56,6 +57,8 @@ export interface ReviewItem {
   priceLevel?: string | null;
   text: string;
   createdAt: string;
+  helpfulCount?: number;
+  hasVoted?: boolean;
   user: {
     username: string;
   };
@@ -64,21 +67,32 @@ export interface ReviewItem {
 interface ReviewModalProps {
   place: PlaceItem | null;
   currentUsername: string | null;
+
   /**
    * Show the button that opens the page of the place. It is hidden on that page itself, where the
    * button would lead to the page the person is already on.
    */
   showPlaceLink?: boolean;
+
   reviews: ReviewItem[];
   isLoadingReviews: boolean;
   /** The reviews could not be loaded: the list says so, with a button to try again. */
   reviewsFailed?: boolean;
   onRetryReviews?: () => void;
+
   isSubmitting: boolean;
   submitSuccess: string | null;
   errorMessage: string | null;
+
   onClose: () => void;
   onSubmit: (rating: number, comment: string, priceLevel: PriceLevel) => void;
+
+  onHelpfulVote?: (reviewId: string) => void;
+  votingReviewId?: string | null;
+  voteError?: string | null;
+
+  reviewSort?: "newest" | "most_helpful";
+  onReviewSortChange?: (sort: "newest" | "most_helpful") => void;
 }
 
 export default function ReviewModal({
@@ -94,6 +108,11 @@ export default function ReviewModal({
   errorMessage,
   onClose,
   onSubmit,
+  onHelpfulVote,
+  votingReviewId = null,
+  voteError = null,
+  reviewSort = "newest",
+  onReviewSortChange,
 }: ReviewModalProps) {
   // No defaults: the reviewer chooses the rating and the price level, the form does not guess them
   const [rating, setRating] = useState<number | null>(null);
@@ -121,9 +140,15 @@ export default function ReviewModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
     if (isSubmitting) return;
 
-    const missing = reviewFormErrors({ rating, priceLevel, text: comment });
+    const missing = reviewFormErrors({
+      rating,
+      priceLevel,
+      text: comment,
+    });
+
     if (!rating || !priceLevel || Object.keys(missing).length > 0) {
       setShowErrors(true);
       // The focus goes to the first field that is missing, where its message is read
@@ -132,9 +157,11 @@ export default function ReviewModal({
         : missing.priceLevel
           ? "#review-price-level button"
           : "#review-comment";
+
       document.querySelector<HTMLElement>(first)?.focus();
       return;
     }
+
     onSubmit(rating, comment.trim(), priceLevel);
   };
 
@@ -160,9 +187,11 @@ export default function ReviewModal({
             >
               {categoryConfig.label}
             </span>
+
             <Badge variant="outline" className="text-xs">
               <PriceText level={place.priceLevel} />
             </Badge>
+
             {place.isVisited && (
               <Badge
                 variant="outline"
@@ -172,9 +201,11 @@ export default function ReviewModal({
               </Badge>
             )}
           </div>
+
           <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
             <div className="min-w-0">
               <DialogTitle className="text-base">{place.name}</DialogTitle>
+
               <DialogDescription className="mt-1 text-xs text-slate-500">
                 {place.address}
               </DialogDescription>
@@ -201,6 +232,7 @@ export default function ReviewModal({
           <Card className="mt-4 border-slate-200/80 bg-slate-50">
             <CardContent className="flex items-center gap-2 p-2.5 text-xs text-slate-700">
               <User className="h-4 w-4 shrink-0 text-indigo-600" />
+
               <span>
                 Posting as:{" "}
                 <strong className="text-slate-900">@{currentUsername}</strong>
@@ -257,6 +289,7 @@ export default function ReviewModal({
               <Label htmlFor="review-comment">
                 Review text <span className="text-rose-500">*</span>
               </Label>
+
               <Textarea
                 id="review-comment"
                 value={comment}
@@ -270,6 +303,7 @@ export default function ReviewModal({
                   errors.text ? "review-comment-error" : undefined
                 }
               />
+
               {errors.text && (
                 <p
                   id="review-comment-error"
@@ -300,6 +334,7 @@ export default function ReviewModal({
               >
                 Cancel
               </Button>
+
               <Button type="submit" disabled={isSubmitting} className="gap-1.5">
                 {isSubmitting ? (
                   "Posting…"
@@ -325,13 +360,48 @@ export default function ReviewModal({
 
         {/* Historical Reviews */}
         <Separator className="mt-6" />
+
         <div className="mt-5">
-          <h4 className="mb-3 flex items-center gap-1.5 text-xs font-bold text-slate-800">
-            <MessageSquare className="h-3.5 w-3.5 text-slate-500" />
-            Recent reviews
-            {/* No count while loading or after a failure: "(0)" would say there are none */}
-            {!isLoadingReviews && !reviewsFailed && ` (${reviews.length})`}
-          </h4>
+          {voteError && (
+            <p
+              role="alert"
+              className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+            >
+              {voteError}
+            </p>
+          )}
+
+          {/* Reviews heading and sort selector */}
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+              <MessageSquare className="h-3.5 w-3.5 text-slate-500" />
+              Recent reviews
+              {/* No count while loading or after a failure: "(0)" would say there are none */}
+              {!isLoadingReviews && !reviewsFailed && ` (${reviews.length})`}
+            </h4>
+
+            <div className="flex items-center gap-2">
+              <label htmlFor="review-sort" className="text-xs text-slate-600">
+                Sort by
+              </label>
+
+              <select
+                id="review-sort"
+                value={reviewSort}
+                onChange={(e) =>
+                  onReviewSortChange?.(
+                    e.target.value as "newest" | "most_helpful"
+                  )
+                }
+                disabled={!onReviewSortChange || isLoadingReviews}
+                className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-700"
+              >
+                <option value="newest">Newest</option>
+
+                <option value="most_helpful">Most helpful</option>
+              </select>
+            </div>
+          </div>
 
           {isLoadingReviews ? (
             <p role="status" className="text-xs text-slate-600">
@@ -340,6 +410,7 @@ export default function ReviewModal({
           ) : reviewsFailed ? (
             <div role="alert" className="text-xs">
               <p className="text-rose-700">The reviews could not be loaded.</p>
+
               {onRetryReviews && (
                 <Button
                   type="button"
@@ -362,6 +433,7 @@ export default function ReviewModal({
               // 192 px on a phone, 40% of the window from a tablet up; at its end it does not scroll the page (#187)
               className="max-h-48 space-y-2.5 overflow-y-auto overscroll-contain pr-1 md:max-h-[40dvh]"
             >
+              {/* The server gives the order chosen; the own review goes first in both */}
               {ownReviewsFirst(reviews, isOwnReview).map((review) => (
                 <Card key={review.id} className="border-slate-100 bg-slate-50">
                   <CardContent className="p-2.5 text-xs">
@@ -369,6 +441,7 @@ export default function ReviewModal({
                       <span className="min-w-0 break-all font-semibold text-slate-800">
                         @{review.user?.username || "anonymous"}
                       </span>
+
                       <div className="flex items-center gap-1.5">
                         {review.priceLevel && (
                           <Badge
@@ -378,17 +451,67 @@ export default function ReviewModal({
                             <PriceText level={review.priceLevel} />
                           </Badge>
                         )}
+
                         <span className="inline-flex items-center gap-0.5 font-bold text-amber-600">
                           <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
                           {review.rating}
                         </span>
                       </div>
                     </div>
+
                     {review.text && (
                       <p className="mt-1 break-words text-slate-600">
                         {review.text}
                       </p>
                     )}
+
+                    {/* Helpful vote button */}
+                    <div className="mt-2 flex items-center gap-2">
+                      {currentUsername ? (
+                        <Button
+                          type="button"
+                          variant={review.hasVoted ? "secondary" : "outline"}
+                          size="sm"
+                          className="h-7 gap-1.5 px-2 text-xs aria-disabled:opacity-50"
+                          onClick={() => onHelpfulVote?.(review.id)}
+                          disabled={isOwnReview(review) || !onHelpfulVote}
+                          // while a vote saves: a disabled button would drop the keyboard focus, and
+                          // the hook ignores the click
+                          aria-disabled={votingReviewId !== null || undefined}
+                          aria-pressed={Boolean(review.hasVoted)}
+                          aria-label={
+                            review.hasVoted
+                              ? `Remove helpful vote from review by ${review.user?.username || "anonymous"}`
+                              : `Mark review by ${review.user?.username || "anonymous"} as helpful`
+                          }
+                        >
+                          <ThumbsUp className="h-3.5 w-3.5" />
+                          Helpful ({review.helpfulCount ?? 0})
+                        </Button>
+                      ) : (
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="h-7 gap-1.5 px-2 text-xs"
+                        >
+                          <Link
+                            href="/login"
+                            title="Log in to vote"
+                            aria-label={`Log in to mark review by ${review.user?.username || "anonymous"} as helpful (${review.helpfulCount ?? 0})`}
+                          >
+                            <ThumbsUp className="h-3.5 w-3.5" />
+                            Helpful ({review.helpfulCount ?? 0})
+                          </Link>
+                        </Button>
+                      )}
+
+                      {isOwnReview(review) && (
+                        <span className="text-xs text-slate-500">
+                          Your review
+                        </span>
+                      )}
+                    </div>
                   </CardContent>
                 </Card>
               ))}

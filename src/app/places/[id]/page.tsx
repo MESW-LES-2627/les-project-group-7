@@ -21,6 +21,7 @@ import {
   openingHoursRows,
 } from "@/domain/osm/opening-hours-rows";
 import ReviewActions from "@/components/ReviewActions";
+import HelpfulVoteButton from "@/components/HelpfulVoteButton";
 import { placeLocation } from "@/domain/catalog/place-location";
 import PageLinks from "@/components/PageLinks";
 import { pageView } from "@/domain/catalog/pages";
@@ -57,6 +58,12 @@ export default async function PlacePage({
 }: PlacePageProps) {
   const { id } = await params;
   const query = (await searchParams) ?? {};
+  const session = await auth.api
+    .getSession({ headers: await headers() })
+    .catch((error) => {
+      console.error("getSession failed:", error);
+      return null;
+    });
 
   const place = await prisma.place.findUnique({
     where: { id },
@@ -64,7 +71,25 @@ export default async function PlacePage({
       city: { select: { id: true, name: true, country: true } },
       reviews: {
         include: {
-          user: { select: { username: true, displayUsername: true } },
+          user: {
+            select: {
+              username: true,
+              displayUsername: true,
+            },
+          },
+          _count: {
+            select: {
+              helpfulVotes: true,
+            },
+          },
+          helpfulVotes: {
+            where: {
+              userId: session?.user.id ?? "",
+            },
+            select: {
+              userId: true,
+            },
+          },
         },
       },
     },
@@ -73,13 +98,6 @@ export default async function PlacePage({
   if (!place) {
     notFound();
   }
-
-  const session = await auth.api
-    .getSession({ headers: await headers() })
-    .catch((error) => {
-      console.error("getSession failed:", error);
-      return null;
-    });
 
   const currentUsername = session
     ? (session.user.displayUsername ?? session.user.username ?? null)
@@ -115,9 +133,14 @@ export default async function PlacePage({
 
   // shortcut: all reviews of a place are loaded and sorted in memory, then cut into pages of 10 (#187); ask the
   // database for one page when a place passes ~100 reviews.
-  // The review of the logged-in user comes first, then the others, newest first
+  // The review of the logged-in user comes first, then the others: newest first, or the most helpful first
+  // and the newest first among equals (US-S9-01)
+  const reviewSort = query.sort === "most_helpful" ? "most_helpful" : "newest";
+  const byDate = newestFirst(place.reviews);
   const orderedReviews = ownReviewsFirst(
-    newestFirst(place.reviews),
+    reviewSort === "most_helpful"
+      ? byDate.sort((a, b) => b._count.helpfulVotes - a._count.helpfulVotes)
+      : byDate,
     (rev) => session !== null && rev.userId === session.user.id
   );
   // All reviews, or only the ones of the rating chosen in the address (#187)
@@ -143,11 +166,24 @@ export default async function PlacePage({
   );
   // The links land on the reviews, not on the top of the page; a rating keeps its pages, and choosing
   // one goes back to page 1
-  const reviewsHref = (rating: number | null, page = 1) => {
+
+  const reviewsHref = (rating: number | null, page = 1, sort = reviewSort) => {
     const params = new URLSearchParams();
-    if (rating !== null) params.set("stars", String(rating));
-    if (page > 1) params.set("page", String(page));
+
+    if (rating !== null) {
+      params.set("stars", String(rating));
+    }
+
+    if (sort === "most_helpful") {
+      params.set("sort", "most_helpful");
+    }
+
+    if (page > 1) {
+      params.set("page", String(page));
+    }
+
     const search = params.toString();
+
     return `/places/${place.id}${search ? `?${search}` : ""}#reviews`;
   };
   // The ticket price of OpenStreetMap, when the place has one that can be read (US-S11-01). It takes the
@@ -380,6 +416,36 @@ export default async function PlacePage({
             )}
           </div>
 
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-sm font-medium text-slate-700">
+              Sort reviews:
+            </span>
+
+            <a
+              href={reviewsHref(chosen, 1, "newest")}
+              aria-current={reviewSort === "newest" ? "page" : undefined}
+              className={`rounded-md border px-3 py-2 text-sm font-medium ${
+                reviewSort === "newest"
+                  ? "border-indigo-500 bg-indigo-600 text-white"
+                  : "border-slate-300 text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              Newest
+            </a>
+
+            <a
+              href={reviewsHref(chosen, 1, "most_helpful")}
+              aria-current={reviewSort === "most_helpful" ? "page" : undefined}
+              className={`rounded-md border px-3 py-2 text-sm font-medium ${
+                reviewSort === "most_helpful"
+                  ? "border-indigo-500 bg-indigo-600 text-white"
+                  : "border-slate-300 text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              Most helpful
+            </a>
+          </div>
+
           {/* The filter of the reviews, apart from the bars of the header (#187) */}
           <FilterLinks
             options={stars.map((entry) => ({
@@ -463,6 +529,14 @@ export default async function PlacePage({
                         {rev.text}
                       </p>
                     )}
+                    <HelpfulVoteButton
+                      reviewId={rev.id}
+                      author={author}
+                      initialCount={rev._count.helpfulVotes}
+                      initiallyVoted={rev.helpfulVotes.length > 0}
+                      canVote={session !== null}
+                      isOwnReview={isOwnReview}
+                    />
                   </li>
                 );
               })}

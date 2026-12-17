@@ -371,18 +371,23 @@ describe("GET /api/reviews", () => {
   });
 
   it("lists the reviews of the place, newest first, with the name of the author", async () => {
-    const reviews = [{ id: "r2", user: { id: "u2", username: "rui" } }];
-    reviewFindMany.mockResolvedValue(reviews);
+    const user = { id: "u2", username: "rui" };
+    reviewFindMany.mockResolvedValue([
+      { id: "r2", user, _count: { helpfulVotes: 0 }, helpfulVotes: [] },
+    ]);
 
     const response = await get("?placeId=p1");
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(reviews);
-    expect(reviewFindMany).toHaveBeenCalledWith({
-      where: { placeId: "p1" },
-      include: { user: { select: { id: true, username: true } } },
-      orderBy: { createdAt: "desc" },
-    });
+    expect(await response.json()).toEqual([
+      { id: "r2", user, helpfulCount: 0, hasVoted: false },
+    ]);
+    expect(reviewFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { placeId: "p1" },
+        orderBy: { createdAt: "desc" },
+      })
+    );
   });
 
   it("answers 500 when the database fails", async () => {
