@@ -21,6 +21,9 @@ const { savedPlaces, searchParams } = vi.hoisted(() => ({
 vi.mock("./SavedPlacesProvider", () => ({
   useSavedPlaces: () => savedPlaces.current,
 }));
+vi.mock("./SavedListsPanel", () => ({
+  default: () => <div data-testid="saved-lists" />,
+}));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => searchParams.current,
 }));
@@ -240,5 +243,16 @@ describe("Saved: taking a place off a list", () => {
 
     expect(remove().getAttribute("aria-disabled")).toBe("true");
     expect(toggle).not.toHaveBeenCalled();
+  });
+});
+
+describe("Saved: the custom lists (#49)", () => {
+  it("shows the lists in the Bookmarks section only, also when it has no places in the city", () => {
+    show([saved("louvre", "WISHLIST", PARIS)]);
+
+    expect(
+      within(section(/Bookmarks/)).getByTestId("saved-lists")
+    ).toBeTruthy();
+    expect(within(section(/Wishlist/)).queryByTestId("saved-lists")).toBeNull();
   });
 });

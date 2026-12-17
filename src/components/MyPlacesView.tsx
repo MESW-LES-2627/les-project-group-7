@@ -9,6 +9,7 @@ import { formatAverageRating } from "@/domain/catalog/place-details";
 import { chosenCityId, defaultCityId } from "@/domain/catalog/city-filter";
 import { placeLocation } from "@/domain/catalog/place-location";
 import FilterLinks from "./FilterLinks";
+import SavedListsPanel from "./SavedListsPanel";
 import {
   SAVED_PLACE_LABELS,
   SAVED_PLACE_TYPES,
@@ -112,6 +113,8 @@ export default function MyPlacesView() {
                   ({entries.length})
                 </span>
               </h2>
+
+              {type === "BOOKMARK" && <SavedListsPanel />}
 
               {entries.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
