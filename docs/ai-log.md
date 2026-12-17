@@ -205,6 +205,25 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
   ([#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237)). I used it for the tests that raised the
   coverage and its thresholds (#223, same pull request), and to review the frontend of the helpful votes
   ([#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238)) before approving it.
+- GalaxyXYZ888: I used Claude Code for the input of the generator and the Generate button with its replace confirmation
+  ([#213](https://github.com/MESW-LES-2627/les-project-group-7/pull/213),
+  [#216](https://github.com/MESW-LES-2627/les-project-group-7/pull/216)), the OpenStreetMap charge tag
+  ([#214](https://github.com/MESW-LES-2627/les-project-group-7/pull/214)), the ticket price on the place page
+  ([#241](https://github.com/MESW-LES-2627/les-project-group-7/pull/241)) and the retry of the migration step in the
+  deploy ([#227](https://github.com/MESW-LES-2627/les-project-group-7/pull/227)). I used it to review teammates' pull
+  requests, among them [#211](https://github.com/MESW-LES-2627/les-project-group-7/pull/211),
+  [#222](https://github.com/MESW-LES-2627/les-project-group-7/pull/222),
+  [#229](https://github.com/MESW-LES-2627/les-project-group-7/pull/229),
+  [#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231),
+  [#233](https://github.com/MESW-LES-2627/les-project-group-7/pull/233),
+  [#235](https://github.com/MESW-LES-2627/les-project-group-7/pull/235),
+  [#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237) and
+  [#244](https://github.com/MESW-LES-2627/les-project-group-7/pull/244), and to write fixes into
+  [#229](https://github.com/MESW-LES-2627/les-project-group-7/pull/229),
+  [#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231),
+  [#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237) and
+  [#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238). For every pull request that Claude Code helped
+  me review, I also reviewed it myself and tested it locally on my own machine.
 
 ### Problems we found in code written with AI
 
@@ -212,12 +231,23 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 | :------ | :-------------- | :-- |
 | The tests of the itinerary editor render the whole editor, so with the suite running in parallel 2 of 4 runs went past the default 5 s of a test. | Running `npm run test:coverage` four times in a row before the pull request. | A timeout of 20 s for those tests, and a check that the CI runs them in time. |
 | The `.puml` files of the diagrams were updated, but their PNG files were not: there was no PlantUML on the computer of the author. | Comparing the diagram files with the list of changed files before the pull request. | The `.puml` files are the source. The PNG files of `component-diagram`, `pattern-flyweight-pins` and `pattern-virtual-proxy-map` are generated again when PlantUML is available. |
+| The Generate panel said wishlist places are always included, but the ones that fit no day were dropped without a word ([#216](https://github.com/MESW-LES-2627/les-project-group-7/pull/216)). | A teammate's review. | The left-out places are listed and the panel text says so. |
+| A place with a ticket price still showed "Price unknown" next to it ([#241](https://github.com/MESW-LES-2627/les-project-group-7/pull/241)). | Opening the page before the pull request. | The label is not shown when there is a ticket price. |
 
 ### Problems found in pull requests by reviewing them with AI
 
 | Problem | How we found it | Fix |
 | :------ | :-------------- | :-- |
 | In the helpful vote button the count and "already voted" were copied from the props once, so after a vote the other buttons kept old counts and the "Most helpful" order stopped matching the numbers ([#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238)). | Reading the component with Claude Code and following what `router.refresh()` changes. | The state comes from the props, and only the vote in progress is kept in the component. |
+| The generator was never given the opening hours, so a plan for Porto visited Casa da Música at 09:00, before it opens at 09:30 ([#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231)). | Running the generator on the local Porto data. | The hours are passed to the generator, with a test. |
+| The generator ranked places by the plain average, so one 5-star review beat 4.7 stars from 20 ([#211](https://github.com/MESW-LES-2627/les-project-group-7/pull/211)). | Running the generator on the local Porto data. | Places are ranked by the weighted rating of ADR-008. |
+| Ctrl+Z pressed before a second move was saved took back the first move ([#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237)). | Trying the planner with 2 s added to each save. | Fixed in the same pull request before the merge. |
+
+### Problems with the AI tool itself
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| A "request changes" review was posted on [#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231) when [#233](https://github.com/MESW-LES-2627/les-project-group-7/pull/233) was meant. The tool did not notice that [#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231) had conflicts and that no review had been asked for. | The review showed on the wrong pull request. | It was dismissed. The number and title of the pull request are now confirmed before a review is posted. |
 
 ### How we checked the work
 
@@ -227,7 +257,11 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
   `src/app/api/auth/**` is left out.
 - The planner was used with the keyboard and with simulated events. Dragging with the mouse between days, the divider
   of the panes, the light theme and a narrow window were checked by hand afterwards.
+- Pull requests with code were reviewed on a local merge with `dev`, with the type check and the tests, and the pages
+  were tried in a browser with a local database.
+- The custom lists were tried again on the DEV site after the merges.
 
 ### Tools
 
 - Claude Sonnet (Anthropic)
+- Claude Code (Anthropic)
