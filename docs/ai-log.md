@@ -199,6 +199,20 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 
 ### What the team used it for
 
+- JorgeCaldas78: I used ChatGPT to help implement and test the helpful votes backend
+  ([#235](https://github.com/MESW-LES-2627/les-project-group-7/pull/235)) and frontend
+  ([#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238)).
+  During the frontend review, we found that vote counts and voting states could become
+  inconsistent between the review modal and the place page. I used ChatGPT to help analyse
+  and fix the synchronisation, including cases where stale server responses could overwrite
+  a confirmed vote. I checked the changes by reviewing the code, running targeted unit
+  tests and running the full test suite. I also used ChatGPT to update the release
+  documentation ([#245](https://github.com/MESW-LES-2627/les-project-group-7/pull/245))
+  and address documentation validation issues caused by differences between Windows
+  and Linux. I verified the changes using Prettier, documentation validation and the CI
+  results. For #207, I used ChatGPT to help organise the demo scenarios, prepare the
+  usability test tasks and document the results. I performed the functional tests
+  manually in DEV and collected feedback from a teammate.
 - joaopachecowork1: I used Claude Code for the planner usability pass (#236): the stored stop duration and its
   migration, the Undo rules and the `useItineraryStops` hook, the timetable, dragging, resizing and keyboard moves of
   stops, the resizable panes, ADR-013 and the diagrams
