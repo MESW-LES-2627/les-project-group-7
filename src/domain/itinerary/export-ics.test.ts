@@ -22,7 +22,7 @@ function stop(overrides: Partial<IcsStop> = {}): IcsStop {
 
 function input(stops: IcsStop[]): IcsInput {
   return {
-    trip: { id: "t1", name: "Porto weekend", cityName: "Porto" },
+    trip: { name: "Porto weekend" },
     days: [
       { id: "d1", date: "2026-12-20" },
       { id: "d2", date: "2026-12-21" },
@@ -54,7 +54,7 @@ describe("buildIcs", () => {
         "DTEND:20261220T113000",
         "SUMMARY:Livraria Lello",
         "LOCATION:Rua das Carmelitas 144\\, Porto",
-        "GEO:41.1469;-8.6149",
+        "GEO:41.146900;-8.614900",
         "END:VEVENT",
         "END:VCALENDAR",
       ])
@@ -170,6 +170,24 @@ describe("buildIcs", () => {
       expect(Buffer.byteLength(line)).toBeLessThanOrEqual(75);
     }
     expect(lines(ics)).toContain(`SUMMARY:${name}`);
+  });
+
+  it("writes the position without an exponent, which the format does not allow", () => {
+    const { ics } = buildIcs(
+      input([
+        stop({
+          place: {
+            name: "x",
+            category: "MONUMENT",
+            address: "x",
+            latitude: 1e-7,
+            longitude: -2,
+          },
+        }),
+      ])
+    );
+
+    expect(lines(ics)).toContain("GEO:0.000000;-2.000000");
   });
 
   it("is still a valid calendar when there is nothing to export", () => {

@@ -23,9 +23,7 @@ function call(tripId = "t1") {
 }
 
 const TRIP = {
-  id: "t1",
   name: "Porto weekend",
-  city: { name: "Porto" },
   days: [{ id: "d1", date: new Date("2026-12-20T00:00:00Z") }],
   itinerary: { id: "i1" },
 };

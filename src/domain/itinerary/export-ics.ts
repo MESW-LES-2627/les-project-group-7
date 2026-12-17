@@ -29,7 +29,7 @@ export interface IcsStop {
 }
 
 export interface IcsInput {
-  trip: { id: string; name: string; cityName: string };
+  trip: { name: string };
   /** The days of the trip with their date as "YYYY-MM-DD". */
   days: { id: string; date: string }[];
   stops: IcsStop[];
@@ -133,7 +133,7 @@ export function buildIcs({ trip, days, stops, now }: IcsInput): IcsResult {
       `DTEND:${localStamp(date, start + duration)}`,
       `SUMMARY:${escapeText(stop.place.name)}`,
       `LOCATION:${escapeText(stop.place.address)}`,
-      `GEO:${stop.place.latitude};${stop.place.longitude}`,
+      `GEO:${stop.place.latitude.toFixed(6)};${stop.place.longitude.toFixed(6)}`,
       "END:VEVENT"
     );
     exported += 1;

@@ -25,9 +25,7 @@ export async function GET(
     const trip = await prisma.trip.findFirst({
       where: { id, userId: guard.user.id },
       select: {
-        id: true,
         name: true,
-        city: { select: { name: true } },
         days: { select: { id: true, date: true } },
         itinerary: { select: { id: true } },
       },
@@ -38,7 +36,7 @@ export async function GET(
 
     const stops = await listStops(prisma, trip.itinerary.id);
     const { ics } = buildIcs({
-      trip: { id: trip.id, name: trip.name, cityName: trip.city.name },
+      trip: { name: trip.name },
       days: trip.days.map((day) => ({
         id: day.id,
         date: formatDateOnly(day.date),

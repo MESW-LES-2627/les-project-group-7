@@ -73,8 +73,8 @@ export default async function PrintTripPage({
         const dayStops = stops.filter((stop) => stop.dayId === day.id);
 
         return (
-          <section key={day.id} className="mb-6 break-inside-avoid">
-            <h2 className="mb-2 border-b border-slate-300 pb-1 text-lg font-semibold">
+          <section key={day.id} className="mb-6">
+            <h2 className="mb-2 break-after-avoid border-b border-slate-300 pb-1 text-lg font-semibold">
               {formatDayLabel(day.dayNumber, formatDateOnly(day.date))}
             </h2>
 
@@ -83,7 +83,10 @@ export default async function PrintTripPage({
             ) : (
               <ol className="space-y-2">
                 {dayStops.map((stop) => (
-                  <li key={stop.id} className="flex gap-4 text-sm">
+                  <li
+                    key={stop.id}
+                    className="flex break-inside-avoid gap-4 text-sm"
+                  >
                     <span className="w-24 shrink-0 font-medium tabular-nums">
                       {stop.visitTime ?? "No time"}
                     </span>
