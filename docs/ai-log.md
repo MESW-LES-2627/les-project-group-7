@@ -194,3 +194,40 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 - Claude Code (Anthropic)
 - ChatGPT (OpenAI)
 - Gemini (Google)
+
+## Iteration 4 (4 to 18 Dec 2026)
+
+### What the team used it for
+
+- joaopachecowork1: I used Claude Code for the planner usability pass (#236): the stored stop duration and its
+  migration, the Undo rules and the `useItineraryStops` hook, the timetable, dragging, resizing and keyboard moves of
+  stops, the resizable panes, ADR-013 and the diagrams
+  ([#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237)). I used it for the tests that raised the
+  coverage and its thresholds (#223, same pull request), and to review the frontend of the helpful votes
+  ([#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238)) before approving it.
+
+### Problems we found in code written with AI
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| The tests of the itinerary editor render the whole editor, so with the suite running in parallel 2 of 4 runs went past the default 5 s of a test. | Running `npm run test:coverage` four times in a row before the pull request. | A timeout of 20 s for those tests, and a check that the CI runs them in time. |
+| The `.puml` files of the diagrams were updated, but their PNG files were not: there was no PlantUML on the computer of the author. | Comparing the diagram files with the list of changed files before the pull request. | The `.puml` files are the source. The PNG files of `component-diagram`, `pattern-flyweight-pins` and `pattern-virtual-proxy-map` are generated again when PlantUML is available. |
+
+### Problems found in pull requests by reviewing them with AI
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| In the helpful vote button the count and "already voted" were copied from the props once, so after a vote the other buttons kept old counts and the "Most helpful" order stopped matching the numbers ([#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238)). | Reading the component with Claude Code and following what `router.refresh()` changes. | The state comes from the props, and only the vote in progress is kept in the component. |
+
+### How we checked the work
+
+- The checks of each pull request were run on a computer before the push: format, `lint:docs`, `tsc`, lint, knip,
+  `test:coverage` (1933 tests), `test:integration` and the build.
+- The coverage on `dev` is 98.10 / 96.07 / 95.17 / 98.10, with the thresholds at 97 / 95 / 94 / 97. Only
+  `src/app/api/auth/**` is left out.
+- The planner was used with the keyboard and with simulated events. Dragging with the mouse between days, the divider
+  of the panes, the light theme and a narrow window were checked by hand afterwards.
+
+### Tools
+
+- Claude Sonnet (Anthropic)
