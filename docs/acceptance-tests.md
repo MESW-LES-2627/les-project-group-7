@@ -145,10 +145,10 @@ is out of date, or when an MVP criterion has no test and is not marked as manual
 
 | AC | Criterion | Tests |
 | --- | --- | --- |
-| AC1 | Given a bookmarked place and a list, when I add it to the list, then the list shows it. | [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
-| AC2 | Given a place in two lists, when I remove it from one, then it stays in the other and in my bookmarks. | [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
-| AC3 | Given a place in lists, when I remove its bookmark, then it leaves all my lists. | [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
-| AC4 | Given a place that is not bookmarked, when I try to add it to a list, then it is bookmarked first (or I am told to bookmark it). | [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
+| AC1 | Given a bookmarked place and a list, when I add it to the list, then the list shows it. | [app/api/lists/[id]/entries/route.test.ts](../src/app/api/lists/[id]/entries/route.test.ts), [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
+| AC2 | Given a place in two lists, when I remove it from one, then it stays in the other and in my bookmarks. | [app/api/lists/[id]/entries/[placeId]/route.test.ts](../src/app/api/lists/[id]/entries/[placeId]/route.test.ts), [app/api/lists/[id]/entries/route.test.ts](../src/app/api/lists/[id]/entries/route.test.ts), [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
+| AC3 | Given a place in lists, when I remove its bookmark, then it leaves all my lists. | [app/api/saved-places/route.test.ts](../src/app/api/saved-places/route.test.ts), [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
+| AC4 | Given a place that is not bookmarked, when I try to add it to a list, then it is bookmarked first (or I am told to bookmark it). | [app/api/lists/[id]/entries/route.test.ts](../src/app/api/lists/[id]/entries/route.test.ts), [domain/saved-places/list-entries.test.ts](../src/domain/saved-places/list-entries.test.ts) |
 
 ## US-E1-01 Create a trip
 
