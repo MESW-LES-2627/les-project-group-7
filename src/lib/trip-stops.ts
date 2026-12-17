@@ -42,6 +42,7 @@ export const STOP_SELECT = {
   placeId: true,
   position: true,
   visitTime: true,
+  durationMinutes: true,
   place: {
     select: {
       id: true,
@@ -199,7 +200,7 @@ export function stopsResponse(
 /**
  * The answer for an error that was not expected. The changes of an itinerary wait for each other, so
  * this should be rare, but if the database still refuses one (a write conflict, a deadlock, or a
- * second save of the same new place) nothing was saved and the person can try again.
+ * unique index) nothing was saved and the person can try again.
  */
 export function stopsFailure(error: unknown, what: string): Response {
   const code = (error as { code?: unknown } | null)?.code;

@@ -1,21 +1,30 @@
 import { describe, it, expect } from "vitest";
 import { estimateWalkingMinutes, haversineDistanceKm } from "../catalog/geo";
 import {
+  BAR_START,
+  DINNER_END,
+  DINNER_START,
   generateItinerary,
   LUNCH_END,
   LUNCH_START,
   MORNING_END,
+  VISIT_MINUTES,
   type GeneratorConstraints,
   type PlaceCandidate,
 } from "./itinerary";
 
 const NINE = 9 * 60;
 const TWENTY = 20 * 60;
+const TWENTY_TWO = 22 * 60;
+
+// The dates of `n` days in a row from Monday 14 Dec 2026, at midnight UTC like Day.date
+const days = (n: number) =>
+  Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 11, 14 + i)));
 
 const constraints = (
   over: Partial<GeneratorConstraints> = {}
 ): GeneratorConstraints => ({
-  numberOfDays: 1,
+  dayDates: days(1),
   budgetLevel: "€€€",
   dayStartMinute: NINE,
   dayEndMinute: TWENTY,
@@ -88,7 +97,7 @@ describe("generateItinerary: day window", () => {
 
   it("moves what fits no day to excludedPlaces", () => {
     const result = generateItinerary(
-      constraints({ numberOfDays: 2, dayEndMinute: NINE + 180 }),
+      constraints({ dayDates: days(2), dayEndMinute: NINE + 180 }),
       [
         clerigos({ visitDurationMinutes: 120 }),
         lello({ visitDurationMinutes: 120 }),
@@ -109,15 +118,15 @@ describe("generateItinerary: day window", () => {
     expect(result.days[0].stops[0].visitDurationMinutes).toBe(90);
   });
 
-  it("returns empty days for no days or no places, and never throws", () => {
+  it("returns empty days for no days or no places", () => {
     expect(
-      generateItinerary(constraints({ numberOfDays: 0 }), [clerigos()])
+      generateItinerary(constraints({ dayDates: days(0) }), [clerigos()])
     ).toMatchObject({
       days: [],
       excludedPlaces: [{ id: "clerigos" }],
     });
 
-    const empty = generateItinerary(constraints({ numberOfDays: 2 }), []);
+    const empty = generateItinerary(constraints({ dayDates: days(2) }), []);
     expect(empty.days.map((d) => d.stops)).toEqual([[], []]);
     expect(empty.tripAverage.averageCostPoints).toBeNull();
   });
@@ -162,7 +171,7 @@ describe("generateItinerary: grouped by distance (AC2)", () => {
       });
 
     const result = generateItinerary(
-      constraints({ numberOfDays: 2, dayEndMinute: NINE + 180 }),
+      constraints({ dayDates: days(2), dayEndMinute: NINE + 180 }),
       [a(1, 5), b(1, 4.9), a(2, 4.8), b(2, 4.7), a(3, 4.6), b(3, 4.5)]
     );
 
@@ -417,7 +426,7 @@ describe("generateItinerary: lunch (AC2)", () => {
       )
     );
 
-    const result = generateItinerary(constraints({ numberOfDays: 3 }), [
+    const result = generateItinerary(constraints({ dayDates: days(3) }), [
       ...sights,
       place("long", 41.15, -8.61, {
         isWishlist: true,
@@ -484,18 +493,21 @@ describe("generateItinerary: lunch (AC2)", () => {
     expect(ids(result.days[0].stops)).toEqual(["a", "c", "d", "b"]);
   });
 
-  it("includes a wishlist restaurant even when it is not the lunch (AC3)", () => {
+  it("gives a second wishlist restaurant the dinner of the day (AC3, AC13)", () => {
     // Review 2, finding 1. Two wishlist restaurants and a day full of sights: one is the lunch, the
-    // other must still go in instead of a sight that is not on the wishlist.
+    // other must still go in instead of a sight that is not on the wishlist. It takes the dinner.
     const sights = Array.from({ length: 10 }, (_, n) =>
       place(`s${n}`, 41.15 + n * 0.0001, -8.611)
     );
 
-    const result = generateItinerary(constraints(), [
-      ...sights,
-      restaurant("wa", 41.1502, { isWishlist: true }),
-      restaurant("wb", 41.1504, { isWishlist: true }),
-    ]);
+    const result = generateItinerary(
+      constraints({ dayEndMinute: TWENTY_TWO }),
+      [
+        ...sights,
+        restaurant("wa", 41.1502, { isWishlist: true }),
+        restaurant("wb", 41.1504, { isWishlist: true }),
+      ]
+    );
 
     expect(ids(result.days[0].stops)).toEqual(
       expect.arrayContaining(["wa", "wb"])
@@ -523,7 +535,7 @@ describe("generateItinerary: lunch (AC2)", () => {
   it("has one lunch per day", () => {
     // The window ends at 14:30, so a day cannot reach the other area
     const result = generateItinerary(
-      constraints({ numberOfDays: 2, dayEndMinute: LUNCH_END }),
+      constraints({ dayDates: days(2), dayEndMinute: LUNCH_END }),
       [
         ...morning(41.15, "m", 5),
         ...morning(41.25, "n", 3),
@@ -551,7 +563,7 @@ describe("generateItinerary: deterministic", () => {
       place("r", 41.147, -8.615, { category: "RESTAURANT" }),
       place("w", 41.15, -8.62, { isWishlist: true, priceLevel: "€€€" }),
     ];
-    const c = constraints({ numberOfDays: 2, budgetLevel: "€€" });
+    const c = constraints({ dayDates: days(2), budgetLevel: "€€" });
 
     const forward = generateItinerary(c, places);
     const backward = generateItinerary(c, [...places].reverse());
@@ -570,5 +582,343 @@ describe("generateItinerary: weighted rating (ADR-008, review of PR #211)", () =
     ]);
 
     expect(ids(plan.days[0].stops)[0]).toBe("lello");
+  });
+});
+
+// @covers US-E8-01 AC6
+describe("opening hours (#75, AC6)", () => {
+  const MONDAY = days(1);
+  const visit = (openingHours: string, dayStartMinute = NINE) =>
+    generateItinerary(constraints({ dayStartMinute, dayDates: MONDAY }), [
+      clerigos({ openingHours }),
+    ]);
+
+  it("never gives a visit time at which the place is closed: one open only after the day ends is left out", () => {
+    const plan = visit("Mo-Su 21:00-23:00");
+
+    expect(plan.days[0].stops).toEqual([]);
+    expect(plan.excludedPlaces.map((p) => p.id)).toEqual(["clerigos"]);
+  });
+
+  it("waits for a place to open when no other place is open", () => {
+    const [stop] = visit("Mo-Su 15:00-19:00").days[0].stops;
+
+    expect(stop.startMinute).toBe(15 * 60);
+    expect(stop.visitTime).toBe("15:00");
+  });
+
+  it("does not wait when another place is open now", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({ openingHours: "Mo-Su 10:00-18:00", averageRating: 5 }),
+      lello({ averageRating: 4 }),
+    ]);
+
+    expect(ids(plan.days[0].stops)).toEqual(["lello", "clerigos"]);
+    expect(plan.days[0].stops[1].startMinute).toBeGreaterThanOrEqual(10 * 60);
+  });
+
+  it("gives lunch when the restaurant opens, inside the lunch window", () => {
+    const plan = generateItinerary(
+      constraints({ dayStartMinute: LUNCH_START, dayDates: MONDAY }),
+      [
+        clerigos({
+          category: "RESTAURANT",
+          openingHours: "Mo-Su 12:30-23:00",
+        }),
+      ]
+    );
+
+    expect(plan.days[0].stops[0]).toMatchObject({
+      isLunch: true,
+      visitTime: "12:30",
+    });
+  });
+
+  it("checks a visit that ends after midnight against the hours of the next day", () => {
+    const lateCafe = (openingHours: string) =>
+      generateItinerary(
+        constraints({
+          dayStartMinute: 23 * 60 + 30,
+          dayEndMinute: 24 * 60,
+          dayDates: MONDAY,
+        }),
+        [clerigos({ openingHours, visitDurationMinutes: 30 })]
+      ).days[0].stops;
+
+    // It closes at midnight, 30 minutes after the visit would start
+    expect(lateCafe("Mo-Su 18:00-24:00")).toEqual([]);
+    expect(lateCafe("Mo-Su 18:00-02:00")[0].visitTime).toBe("23:30");
+  });
+
+  it("starts a visit at least 1 hour before the place closes", () => {
+    expect(visit("Mo-Su 08:00-09:30").days[0].stops).toEqual([]);
+    expect(visit("Mo-Su 08:00-09:59").days[0].stops).toEqual([]);
+
+    const [stop] = visit("Mo-Su 08:00-10:00").days[0].stops;
+    expect(stop.startMinute).toBe(NINE);
+    expect(stop.visitTime).toBe("09:00");
+  });
+
+  it("waits for the place that opens first, not for the one that ranks best", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({ isWishlist: true, openingHours: "Mo-Su 17:00-20:00" }),
+      lello({ openingHours: "Mo-Su 15:00-16:30" }),
+    ]);
+
+    expect(ids(plan.days[0].stops)).toEqual(["lello", "clerigos"]);
+    expect(plan.days[0].stops[0].visitTime).toBe("15:00");
+    expect(plan.excludedPlaces).toEqual([]);
+  });
+
+  it("does not wait in the morning for a sight that opens after lunch time, so lunch keeps its place", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({ openingHours: "Mo-Su 13:00-18:00" }),
+      place("far-restaurant", 41.1728, -8.6146, {
+        category: "RESTAURANT",
+        visitDurationMinutes: 60,
+      }),
+    ]);
+
+    const [first, second] = plan.days[0].stops;
+    expect(first).toMatchObject({
+      isLunch: true,
+      visitTime: "12:00",
+    });
+    expect(second.place.id).toBe("clerigos");
+    expect(second.startMinute).toBeGreaterThanOrEqual(13 * 60);
+  });
+
+  it("refuses a visit that meets a break in the middle of its hour", () => {
+    const plan = visit("Mo-Su 09:00-09:30,09:45-18:00");
+
+    // 09:00 is open and 09:59 is open, but 09:30 to 09:45 is closed
+    expect(plan.days[0].stops[0].startMinute).toBeGreaterThanOrEqual(
+      9 * 60 + 45
+    );
+  });
+
+  it("gives lunch to a wishlist restaurant that opens inside the lunch window before an ordinary one that is open", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({
+        id: "wish",
+        name: "wish",
+        category: "RESTAURANT",
+        isWishlist: true,
+        openingHours: "Mo-Su 12:30-23:00",
+      }),
+      lello({ id: "plain", name: "plain", category: "RESTAURANT" }),
+    ]);
+
+    const lunch = plan.days[0].stops.find((stop) => stop.isLunch);
+    expect(lunch?.place.id).toBe("wish");
+    expect(lunch?.visitTime).toBe("12:30");
+  });
+
+  it("refuses an invalid date instead of ignoring the hours of that day", () => {
+    expect(() =>
+      generateItinerary(constraints({ dayDates: [new Date(NaN)] }), [
+        clerigos(),
+      ])
+    ).toThrow(/invalid date/);
+  });
+
+  it("keeps a wishlist place that opens late: a sight that would use up its time does not go first (AC3)", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({
+        id: "museum",
+        name: "museum",
+        isWishlist: true,
+        visitDurationMinutes: 120,
+        openingHours: "Mo-Su 18:00-20:00",
+      }),
+      lello({
+        visitDurationMinutes: 90,
+        openingHours: "Mo-Su 17:30-20:00",
+      }),
+    ]);
+
+    expect(ids(plan.days[0].stops)).toEqual(["museum"]);
+    expect(plan.excludedPlaces.map((p) => p.id)).toEqual(["lello"]);
+  });
+
+  it("gives lunch to a restaurant that is open at 12:00 before a better ranked one that opens at 14:00", () => {
+    const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({
+        id: "late",
+        name: "late",
+        category: "RESTAURANT",
+        averageRating: 5,
+        openingHours: "Mo-Su 14:00-23:00",
+      }),
+      lello({
+        id: "plain",
+        name: "plain",
+        category: "RESTAURANT",
+        averageRating: 3,
+      }),
+    ]);
+
+    const lunch = plan.days[0].stops.find((stop) => stop.isLunch);
+    expect(lunch?.place.id).toBe("plain");
+    expect(lunch?.visitTime).toBe("12:00");
+  });
+
+  it("tries the full quarter hours, so a place open for exactly one hour is found", () => {
+    const plan = generateItinerary(
+      constraints({ dayStartMinute: 9 * 60 + 7, dayDates: MONDAY }),
+      [
+        clerigos({
+          openingHours: "Mo-Su 10:00-11:00",
+          visitDurationMinutes: 30,
+        }),
+      ]
+    );
+
+    expect(plan.days[0].stops[0]?.visitTime).toBe("10:00");
+  });
+
+  it("reads the hours of the weekday of each day", () => {
+    const plan = generateItinerary(constraints({ dayDates: days(2) }), [
+      clerigos({ openingHours: "Tu-Su 09:00-18:00" }),
+    ]);
+
+    expect(plan.days[0].stops).toEqual([]);
+    expect(ids(plan.days[1].stops)).toEqual(["clerigos"]);
+  });
+
+  it("gives any time to a place whose hours are unknown or cannot be read", () => {
+    for (const openingHours of ["", "Jan-Mar Mo-Fr 10:00-12:00"]) {
+      expect(ids(visit(openingHours).days[0].stops)).toEqual(["clerigos"]);
+    }
+  });
+});
+
+// @covers US-E8-01 AC13 AC14
+describe("generateItinerary: dinner, restaurants and bars (AC13, AC14)", () => {
+  const day = constraints({ dayEndMinute: TWENTY_TWO });
+  const sights = (count: number) =>
+    Array.from({ length: count }, (_, n) =>
+      place(`s${n}`, 41.15 + n * 0.0001, -8.611, { averageRating: 4 })
+    );
+  const eatery = (id: string, over: Partial<PlaceCandidate> = {}) =>
+    place(id, 41.1505, -8.611, {
+      category: "RESTAURANT",
+      visitDurationMinutes: undefined,
+      ...over,
+    });
+  const bar = (id: string, over: Partial<PlaceCandidate> = {}) =>
+    place(id, 41.1506, -8.611, {
+      category: "BAR",
+      visitDurationMinutes: undefined,
+      ...over,
+    });
+
+  it("has one lunch and one dinner at most, and no restaurant between sights", () => {
+    const places = [
+      ...sights(8),
+      ...[1, 2, 3, 4, 5].map((n) => eatery(`r${n}`, { averageRating: 5 })),
+    ];
+
+    const stops = generateItinerary(day, places).days[0].stops;
+    const meals = stops.filter((s) => s.place.category === "RESTAURANT");
+
+    expect(meals).toHaveLength(2);
+    expect(meals.filter((s) => s.isLunch)).toHaveLength(1);
+    expect(meals.filter((s) => s.isDinner)).toHaveLength(1);
+  });
+
+  it("starts the lunch inside the lunch window and the dinner inside the dinner window", () => {
+    const stops = generateItinerary(day, [
+      ...sights(6),
+      eatery("a"),
+      eatery("b"),
+    ]).days[0].stops;
+    const lunch = stops.find((s) => s.isLunch);
+    const dinner = stops.find((s) => s.isDinner);
+
+    expect(lunch!.startMinute).toBeGreaterThanOrEqual(LUNCH_START);
+    expect(lunch!.startMinute).toBeLessThanOrEqual(LUNCH_END);
+    expect(dinner!.startMinute).toBeGreaterThanOrEqual(DINNER_START);
+    expect(dinner!.startMinute).toBeLessThanOrEqual(DINNER_END);
+  });
+
+  it("keeps the evening for the dinner even when there are sights enough to fill the day", () => {
+    const stops = generateItinerary(day, [
+      ...sights(30),
+      eatery("a"),
+      eatery("b"),
+    ]).days[0].stops;
+
+    expect(stops.filter((s) => s.isDinner)).toHaveLength(1);
+  });
+
+  it("has no dinner when the dinner would end after the end of the day", () => {
+    const stops = generateItinerary(constraints({ dayEndMinute: TWENTY }), [
+      ...sights(6),
+      eatery("a"),
+      eatery("b"),
+    ]).days[0].stops;
+
+    expect(stops.filter((s) => s.isDinner)).toHaveLength(0);
+    expect(stops.filter((s) => s.place.category === "RESTAURANT")).toHaveLength(
+      1
+    );
+  });
+
+  it("leaves out a wishlist restaurant that fits neither the lunch nor the dinner", () => {
+    const wishlist = ["w1", "w2", "w3"].map((id) =>
+      eatery(id, { isWishlist: true })
+    );
+    const result = generateItinerary(day, [...sights(6), ...wishlist]);
+
+    const planned = ids(result.days[0].stops).filter((id) =>
+      id.startsWith("w")
+    );
+    expect(planned).toHaveLength(2);
+    expect(
+      result.excludedPlaces.map((p) => p.id).filter((id) => id.startsWith("w"))
+    ).toHaveLength(1);
+  });
+
+  it("never starts a bar before 17:00, even when it is the only place", () => {
+    const stops = generateItinerary(day, [bar("b")]).days[0].stops;
+
+    expect(stops).toHaveLength(1);
+    expect(stops[0].startMinute).toBe(BAR_START);
+  });
+
+  it("puts the bars of a day after 17:00, as many as fit, and the sights before them", () => {
+    const stops = generateItinerary(constraints({ dayEndMinute: 23 * 60 }), [
+      ...sights(4),
+      bar("b1"),
+      bar("b2"),
+    ]).days[0].stops;
+    const bars = stops.filter((s) => s.place.category === "BAR");
+
+    expect(bars).toHaveLength(2);
+    for (const b of bars)
+      expect(b.startMinute).toBeGreaterThanOrEqual(BAR_START);
+  });
+
+  it("leaves out a wishlist bar when the day ends before it could start and finish", () => {
+    const result = generateItinerary(
+      constraints({ dayEndMinute: 17 * 60 + 30 }),
+      [...sights(3), bar("wb", { isWishlist: true })]
+    );
+
+    expect(result.excludedPlaces.map((p) => p.id)).toContain("wb");
+    expect(ids(result.days[0].stops)).not.toContain("wb");
+  });
+
+  it("uses the visit minutes of the categories", () => {
+    expect(VISIT_MINUTES).toEqual({
+      RESTAURANT: 90,
+      MUSEUM: 90,
+      MONUMENT: 60,
+      PARK: 60,
+      BAR: 60,
+      CAFE: 45,
+      OTHER: 45,
+    });
   });
 });

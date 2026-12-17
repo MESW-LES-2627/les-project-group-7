@@ -67,11 +67,24 @@ jobs:
 
       # Uses the DIRECT (non-pooled) connection string of the right database.
       # On prod: take the Neon snapshot or a pg_dump BEFORE merging into main.
+      # A Neon database that was asleep can need longer than Prisma waits (5 s) to wake up, and the first
+      # try fails with P1001 (13 Dec 2026, deploy of #211). That error, and only that one, is tried once
+      # more after 30 seconds; a failing migration is not repeated.
       - name: Apply database migrations
         if: hashFiles('prisma/schema.prisma') != ''
         env:
           DATABASE_URL: ${{ env.MIGRATE_URL }}
-        run: npx prisma migrate deploy
+        run: |
+          set -o pipefail
+          if ! npx prisma migrate deploy 2>&1 | tee "$RUNNER_TEMP/migrate.log"; then
+            if grep -q "P1001" "$RUNNER_TEMP/migrate.log"; then
+              echo "::warning::The database did not answer (P1001), probably waking up. Trying once more in 30 seconds."
+              sleep 30
+              npx prisma migrate deploy
+            else
+              exit 1
+            fi
+          fi
 
       # US-S11-01 (#202): fills Place.osmCharge for the places already in the database, from OpenStreetMap.
       # --if-empty makes it run once per database (it does nothing once a place has a charge) and again on

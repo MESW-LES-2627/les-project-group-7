@@ -1,0 +1,39 @@
+@startuml pattern-memento-explore
+title Memento: the home page saves its state and gets it back on Back
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #555555
+skinparam class {
+  BackgroundColor #FFF8E1
+  BorderColor #666666
+}
+hide empty members
+
+class "PlaceExplorer" as Orig <<Originator>> {
+  city, search, filters, page,
+  view mode, map centre and zoom
+  +restores its state from the memento
+}
+
+class "ExploreMemory" as Mem <<Memento>> {
+  center, zoom, cityId, searchQuery,
+  filters, currentPage, viewMode, scrollY
+}
+
+class "explore-memory.ts" as Care <<Caretaker>> {
+  -memory : Partial<ExploreMemory>
+  +rememberExplore(change)
+  +recallExplore() : copy of the memory
+  +forgetExplore()
+  +cameBackByHistory() : boolean
+}
+
+Orig ..> Care : rememberExplore(...)\nafter each change
+Orig ..> Care : recallExplore()\nwhen it opens
+Care o--> Mem : holds one
+note right of Care
+  The copy comes from structuredClone, so the page cannot
+  change the stored snapshot. The snapshot lives in the memory
+  of the page: a refresh or a new tab starts fresh.
+end note
+@enduml

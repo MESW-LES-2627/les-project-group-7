@@ -61,7 +61,7 @@ iteration: the order is decided at each sprint planning.
 | E5 | Nearby suggestions | While planning a stop, see the best-ranked places nearby (for example lunch after a landmark) |
 | E6 | Plan warnings | Get a warning when a visit time is outside the place's opening hours (only where hours are known) or outside the hour limits the user set, and, when a budget level is set, see the trip's average price level next to it, with a warning when it is above |
 | E7 | Travel-time estimate | See "≈ N min walk" between consecutive stops, estimated from straight-line distance |
-| E8 | Basic generator | Press "Generate itinerary" and give a budget level (required), hour limits and the types of place: per day, top-rated places of the chosen types, grouped by distance, with a lunch place near the morning stop. Each stop gets a visit time inside the hour limits, and a place whose opening hours are known is never given a time when it is closed (places with unknown hours can go anywhere). It keeps the trip's average price at or near the budget level (see section 4) and always includes the user's wishlist places. The result can be edited like a manual one |
+| E8 | Basic generator | Press "Generate itinerary" and give a budget level (required), hour limits and the types of place: per day, top-rated places of the chosen types, grouped by distance, with a lunch place near the morning stop and a dinner place in the evening (a restaurant is only a lunch or a dinner, bars start from 17:00). Each stop gets a visit time inside the hour limits, and a place whose opening hours are known is never given a time when it is closed (places with unknown hours can go anywhere). It keeps the trip's average price at or near the budget level (see section 4) and always includes the user's wishlist places. The result can be edited like a manual one |
 
 ### Platform
 
@@ -120,7 +120,7 @@ so that its user story can name it (see [user-stories.md](user-stories.md)).
   A place's price level is the most common (mode) price level given in its reviews, except that a
   free place (`fee=no`) stays free until at least 2 reviews give a paid price. The price that
   OpenStreetMap gives (free or nothing) is kept apart from the reviews, so when a review is edited or
-  deleted the price level is calculated again from it: a place tagged free gets its FREE back when
+  deleted the price level is calculated again from it. A place tagged free gets its FREE back when
   the paid reviews are gone, and a place that is not tagged free has no price when its last review
   is deleted.
 - **Ranking:** places are ranked by a **weighted rating**, not by the plain average, so that
@@ -132,7 +132,7 @@ so that its user story can name it (see [user-stories.md](user-stories.md)).
   limits and they only warn: in a manual itinerary a visit time outside them is accepted and
   shows a warning. The only hard limit is the day itself, so a visit time is any time from
   00:00 to 23:59. When both are set, the start is before the end. The generator keeps every
-  stop inside them (the Generate panel suggests 09:00 to 20:00).
+  stop inside them (the Generate panel suggests 09:00 to 22:00).
 - **Order of the stops:** a stop is added at the end of its day and can be moved anywhere,
   to another day too. One rule protects the visit times: the stops that have a time stay in the
   order of their times, whatever stops without a time are between them. A new stop with a time
@@ -147,10 +147,10 @@ so that its user story can name it (see [user-stories.md](user-stories.md)).
 - **Trip dates and length:** a trip is a name, a city and dates. It has one day for each date
   from its start date to its end date, both included, and at most **14 days**. The start date is
   today or later, and the end date is not before the start date. Every trip is created together
-  with an **empty itinerary** (exactly one, with no stops and no settings): the person then adds
+  with an **empty itinerary** (exactly one, with no stops and no settings), and the person then adds
   places by hand or generates the itinerary.
 - **Time zone:** the dates and the times of a trip (the hour limits, the visit times) are local
-  to the **city of the trip**, whatever the time zone of the person: someone in Australia who plans
+  to the **city of the trip**, whatever the time zone of the person. Someone in Australia who plans
   a trip in the US enters US dates and times, and "today" is today in the US city. Each city has
   its time zone (`Europe/Lisbon` for Porto, `Europe/Paris`, `Europe/Berlin`). The hour limits
   are wall-clock times of the city, so the change to summer time never moves them; only the length
@@ -168,10 +168,10 @@ so that its user story can name it (see [user-stories.md](user-stories.md)).
     are always included and count towards the average, so the other stops adjust.
   - It is soft: if a city has too few cheap places the generator still fills the
     days with the closest fit, and the plan shows the average as a warning.
-  - It is an optional setting of the itinerary. In a manual itinerary it can be empty: the
+  - It is an optional setting of the itinerary. In a manual itinerary it can be empty, and then the
     average is shown and there is nothing to compare, so no warning. To generate, it is required.
 - **Generating:** to generate, the person gives a budget level (required), the hour limits
-  (09:00 to 20:00 suggested) and at least one type of place (all seven suggested, also
+  (09:00 to 22:00 suggested) and at least one type of place (all seven suggested, also
   `OTHER`). The types are used only for that generation and are not saved. The budget level
   and the hour limits are saved as the settings of the itinerary. Generating again asks first,
   because it replaces the stops. After a generation the itinerary is edited like a manual

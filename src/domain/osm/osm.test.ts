@@ -4,10 +4,10 @@ import {
   mapOsmCategory,
   mapOsmPriceLevel,
   osmPriceLevelOf,
-  parseCharge,
   openingHoursFromTags,
   osmChargeFromTags,
   cleanOsmCharge,
+  parseCharge,
   OSM_CHARGE_MAX_LENGTH,
   nominatimLookupIds,
   chargesFromNominatimLookup,
@@ -463,69 +463,51 @@ describe("osmPriceLevelOf", () => {
   });
 });
 
-describe("parseCharge (US-S11-01, #96)", () => {
-  it("parses a valid amount and keeps it as given", () => {
-    expect(parseCharge("5 EUR")).toEqual([{ amount: "5 EUR" }]);
-    expect(parseCharge("12.50 EUR")).toEqual([{ amount: "12.50 EUR" }]);
-    expect(parseCharge("12,50 EUR")).toEqual([{ amount: "12,50 EUR" }]);
-    expect(parseCharge("€5")).toEqual([{ amount: "€5" }]);
-    expect(parseCharge("5 €")).toEqual([{ amount: "5 €" }]);
-    expect(parseCharge("$10")).toEqual([{ amount: "$10" }]);
-    expect(parseCharge("8.50 GBP")).toEqual([{ amount: "8.50 GBP" }]);
-    expect(parseCharge("5-10 EUR")).toEqual([{ amount: "5-10 EUR" }]);
-    expect(parseCharge("  5   EUR  ")).toEqual([{ amount: "5 EUR" }]);
+describe("parseCharge (US-S11-01)", () => {
+  it.each([
+    ["5 EUR", "5 EUR"],
+    ["5.00 EUR", "5.00 EUR"],
+    ["13,5 €", "13,5 €"],
+    ["€5", "€5"],
+    ["EUR 5", "EUR 5"],
+    ["3.50-5.00 EUR", "3.50-5.00 EUR"],
+    ["12 EUR/person", "12 EUR/person"],
+  ])("shows the amount of %j as written", (tag, price) => {
+    expect(parseCharge(tag)).toEqual([price]);
   });
 
-  it("parses unit and condition qualifiers on a valid amount", () => {
-    expect(parseCharge("2 EUR/hour")).toEqual([
-      { amount: "2 EUR", unit: "hour" },
+  it("gives every amount of a tag with several", () => {
+    expect(parseCharge("3 EUR;1.5 EUR @ students; ")).toEqual([
+      "3 EUR",
+      "1.5 EUR (students)",
     ]);
-    expect(parseCharge("5 EUR @ adults")).toEqual([
-      { amount: "5 EUR", condition: "adults" },
+    expect(parseCharge("full:16 EUR;discount:0 EUR")).toEqual([
+      "full: 16 EUR",
+      "discount: 0 EUR",
     ]);
-    expect(parseCharge("2.50 EUR / person @ students/seniors")).toEqual([
-      { amount: "2.50 EUR", unit: "person", condition: "students/seniors" },
-    ]);
+    expect(parseCharge("2 EUR @ (age<12)")).toEqual(["2 EUR (age<12)"]);
   });
 
-  it("parses several semicolon-separated amounts in order", () => {
-    expect(parseCharge("3 EUR;1.5 EUR @ students")).toEqual([
-      { amount: "3 EUR" },
-      { amount: "1.5 EUR", condition: "students" },
-    ]);
-    expect(
-      parseCharge("10 EUR @ adults; 5 EUR @ children; 0 EUR @ age < 6;")
-    ).toEqual([
-      { amount: "10 EUR", condition: "adults" },
-      { amount: "5 EUR", condition: "children" },
-      { amount: "0 EUR", condition: "age < 6" },
-    ]);
-  });
-
-  it("returns no price for an empty or missing tag", () => {
-    for (const tag of [undefined, null, "", "   ", ";", " ; ; "]) {
-      expect(parseCharge(tag)).toEqual([]);
+  it("gives no price for an empty tag", () => {
+    for (const tag of [null, undefined, "", "   ", ";"]) {
+      expect(parseCharge(tag)).toBeNull();
     }
   });
 
-  it("returns no price for an unreadable tag", () => {
+  it("gives no price for a tag it cannot read", () => {
     for (const tag of [
-      "free entrance",
-      "donation",
       "yes",
       "5",
+      "donation",
       "EUR",
-      "-5 EUR",
-      "5 minutes",
-      "5.5.5 EUR",
-      "5 EUR @",
-      "@ students",
-      "5 EUR/",
-      "5 EUR/!!!",
-      "5 EUR/a/b",
-      "5 EUR; free entrance",
+      "5 euros for adults",
+      "5 EUR @ students @ weekend",
     ]) {
-      expect(parseCharge(tag), tag).toEqual([]);
+      expect(parseCharge(tag)).toBeNull();
     }
+  });
+
+  it("gives no price when only some parts can be read, so a discount is never shown alone", () => {
+    expect(parseCharge("ask at the door;2 EUR @ students")).toBeNull();
   });
 });

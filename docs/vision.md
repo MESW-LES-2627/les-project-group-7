@@ -39,8 +39,7 @@ in the [MVP](mvp.md). Each idea is tagged:
 
 ## 4. Principles
 
-1. **Rankings drive plans.** Reviews are not decoration, they decide what the
-   generator suggests.
+1. **Rankings drive plans.** Reviews decide what the generator suggests.
 2. **The user stays in control.** A generated plan is a starting point that can be
    edited freely.
 3. **Plans respect reality.** Opening hours, distances and budget shape the plan.
@@ -110,7 +109,7 @@ in the [MVP](mvp.md). Each idea is tagged:
 | Create a trip with a city and dates; it starts with an empty itinerary and one empty day for each date | MVP |
 | Days created automatically from the dates and kept in sync when they change | MVP |
 | Build an itinerary manually: assign places to days, set visit times, with an optional budget level and hour limits that only warn | MVP |
-| **Basic itinerary generator**: per day, top-rated places of the chosen types, grouped by distance, with a lunch place near the morning stop. The user gives a budget level, hour limits and types. Stops get visit times inside the hour limits and avoid the times when a place is known to be closed. It keeps the trip's average price near the chosen budget level and always includes the wishlist places | MVP |
+| **Basic itinerary generator**: per day, top-rated places of the chosen types, grouped by distance, with a lunch place near the morning stop and a dinner place in the evening. The user gives a budget level, hour limits and types. Stops get visit times inside the hour limits and avoid the times when a place is known to be closed. It keeps the trip's average price near the chosen budget level and always includes the wishlist places | MVP |
 | Suggest the best-ranked places nearby (for example lunch after the Eiffel Tower) | MVP |
 | Warn when a planned visit time is outside the place's opening hours or the user's hour limits, and show the trip's average price level against the budget level (when one is set) | MVP |
 | Estimated travel time between stops ("≈ 12 min walk", from straight-line distance) | MVP |
@@ -176,7 +175,7 @@ in the [MVP](mvp.md). Each idea is tagged:
 
 Even in the dream version, the app is **not** a booking engine, a payment
 platform or a general social network. Those would pull the product away from its
-core: *trustworthy rankings that build good plans*.
+core of *trustworthy rankings that build good plans*.
 
 ## 8. What success looks like
 

@@ -5,7 +5,6 @@
  */
 
 import { MapContainer, Marker, TileLayer } from "react-leaflet";
-import "leaflet/dist/leaflet.css";
 import { getCategoryIcon } from "./map-pins";
 
 /** Opens on the street of the place. */
