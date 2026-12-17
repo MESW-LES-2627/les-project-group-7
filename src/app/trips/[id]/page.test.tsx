@@ -64,6 +64,7 @@ function mockStop(id: string, dayId: string, position: number, name: string) {
     placeId: `p-${id}`,
     position,
     visitTime: position === 1 ? "10:00" : null,
+    durationMinutes: null,
     place: {
       id: `p-${id}`,
       name,
@@ -97,10 +98,15 @@ describe("TripPage", () => {
     expect(html).toContain("3 days");
     expect(html).toContain("Delete trip");
     expect(html).toContain("Edit trip");
-    const tabs = [
-      ...html.matchAll(/role="tab"[^>]*aria-label="(Day \d+), 0 places"/g),
+    // the header of each day in the timetable is a button that chooses the day
+    const headers = [
+      ...html.matchAll(/<button[^>]*aria-label="(Day \d+), 0 places"/g),
     ];
-    expect(tabs.map((match) => match[1])).toEqual(["Day 1", "Day 2", "Day 3"]);
+    expect(headers.map((match) => match[1])).toEqual([
+      "Day 1",
+      "Day 2",
+      "Day 3",
+    ]);
     expect(html).toContain("Nothing planned for Tue 1 Dec 2026 yet.");
   });
 
@@ -116,14 +122,8 @@ describe("TripPage", () => {
     expect(html.indexOf("Serralves")).toBeLessThan(
       html.indexOf("Casa da Música")
     );
-    // The time is in the server HTML, in 24 hours: hour 10, minute 00
-    expect(html).toMatch(
-      /stop-time-s1-label stop-time-s1-hour"><span[^>]*>10<\/span>/
-    );
-    expect(html).toMatch(
-      /stop-time-s1-label stop-time-s1-minute-name"><span[^>]*>00<\/span>/
-    );
-    expect(html).toContain("Remove Serralves");
+    // The time is in the server HTML, in 24 hours, in the block of the stop (its fields are in its popover)
+    expect(html).toMatch(/aria-label="Serralves, 10:00 to \d\d:\d\d"/);
     expect(html).toContain("Done");
     expect(html).toMatch(
       /href="\/trips"[^>]*>(<svg.*?<\/svg>)?Back to My trips/

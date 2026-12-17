@@ -42,6 +42,7 @@ export const STOP_SELECT = {
   placeId: true,
   position: true,
   visitTime: true,
+  durationMinutes: true,
   place: {
     select: {
       id: true,

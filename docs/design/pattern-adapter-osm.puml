@@ -13,12 +13,14 @@ package "Clients" {
   class "import-osm, backfill scripts" as C1 <<client>>
   class "GET /api/osm, /api/osm/search" as C2 <<client>>
   class "POST /api/reviews, POST /api/trips/[id]/stops" as C3 <<client>>
+  class "Place page /places/[id]" as C4 <<client>>
 }
 
 class "src/domain/osm/osm.ts" as Adapter <<Adapter>> {
   +mapOsmCategory(tags): PlaceCategory
   +mapOsmPriceLevel(tags): PriceLevel | null
   +osmChargeFromTags(tags): string | null
+  +parseCharge(tag): string[] | null
   +openingHoursFromTags(tags): string | null
   +parseNominatimResult(raw): OsmSearchResult | null
   +placeFromNominatim(raw): ImportedPlace | null
@@ -43,6 +45,7 @@ package "Target (what the domain speaks)" {
 
 C1 ..> Adapter
 C2 ..> Adapter
+C4 ..> Adapter
 C3 ..> Adapter2
 Adapter2 ..> Adapter
 Adapter ..> Tags : reads

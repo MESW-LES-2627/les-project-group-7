@@ -328,7 +328,7 @@ the issue is the source of truth and this file is only the overview.
 
 **Acceptance criteria**
 
-1. **Given** a place in the catalog, **when** I open its page, **then** I see name, type, address, description, average rating, number of reviews and price level.
+1. **Given** a place in the catalog, **when** I open its page, **then** I see name, type, address, description, average rating, number of reviews and price level (a place with a ticket price in OpenStreetMap shows that price instead of the level).
 2. **Given** the place has opening hours, **when** I open its page, **then** I see them in a readable form; **otherwise** I see "unknown".
 3. **Given** the place has reviews, **when** I open its page, **then** I see them newest first, with author, rating, price level and text.
 4. **Given** the place has no reviews, **when** I open its page, **then** I see "no reviews yet" and a way to write the first one.
@@ -337,6 +337,7 @@ the issue is the source of truth and this file is only the overview.
 **Business rules**
 
 - The price level shown is the most common price level in the reviews (mode), except that a `fee=no` place stays `FREE` until at least 2 reviews give a paid price.
+- A place with a ticket price in OpenStreetMap shows that price and not the price level, so the page never says "Free" or "Price unknown" next to an amount (US-S11-01). Each review keeps its own price level.
 
 **Out of scope**
 
@@ -749,6 +750,22 @@ the issue is the source of truth and this file is only the overview.
 11. **Given** stops at 10:00 and 14:00, **when** I add a place at 12:00 or set the time of a stop to 12:00, **then** it goes between them.
 12. **Given** a stop with a time, **when** I move it past a stop with a later or earlier time, **then** I am told that the times keep their order and nothing changes.
 13. **Given** stops at 10:00 and 14:00 and a stop without a time, **when** I move the stop without a time between them, **then** it stays there.
+14. **Given** the days of a trip, **when** I open the planner, **then** each day is a column of a timetable, and a stop with a time is a block at that time as long as its duration. Stops that overlap stand side by side, and stops without a time are listed under "Without a time".
+15. **Given** a block, **when** I drag it to another time or day, **then** it is shown there at once, one request is sent, and the time is snapped to 15 minutes.
+16. **Given** a block, **when** I drag the handle of its bottom edge, **then** its duration changes in steps of 15 minutes, from 15 minutes to 12 hours, and is saved.
+17. **Given** a block, **when** I pick it up with the keyboard, **then** the arrows move it by 15 minutes or to the next or previous day, Space drops it, Escape cancels, and a screen reader is told where it is.
+18. **Given** a block, **when** I drop it on "Without a time", **then** the stop loses its time and keeps its day.
+19. **Given** a place that is closed at a time, or a time outside my hour limits, **when** I drop a block there, **then** the drop is accepted at any time of the grid and the block says the warning of US-E6-01 in its name.
+20. **Given** a stop, **when** its duration is set, **then** the duration is stored and shown after a reload, and a duration that is not a multiple of 15 or is outside 15 to 720 minutes is refused. A stop without a duration uses the default of its category.
+21. **Given** I added, moved, retimed, resized or removed a stop, **when** I press Undo, **then** that action is taken back, newest first, and the button is disabled when there is nothing to take back. A removed stop comes back in its place.
+22. **Given** the focus is not in a text field or a time select, **when** I press Ctrl+Z, **then** the last action is taken back.
+23. **Given** I removed a stop, **when** the message "removed" shows, **then** its Undo action brings that stop back, and it does nothing once a newer action has been made or the removal was already undone.
+24. **Given** the planner, **when** I press one of the three layout buttons (side by side, map below, map only), **then** the panes change (with the map below, the plan and the map are one under the other, with no divider), the page is the only thing that scrolls, the choice is kept for my next visit, and the search text, the map view and the open stop card stay.
+25. **Given** the plan and the map side by side, **when** I use the divider, **then** it can be focused for the arrow keys, the width of the two columns is kept and restored, and a pane dragged shut is never saved as a width.
+26. **Given** the plan and the map, **when** I drag the divider with the mouse, **then** the panes follow the pointer and the map fills its pane without grey tiles.
+27. **Given** a selected day, **when** I look at the map, **then** the pins of its stops show their order in the timetable, and the pins of other days have no number.
+28. **Given** a change to the stops, **when** I make it, **then** the screen shows the result before the server answers, and the requests are sent one after the other.
+29. **Given** a request fails, **when** the server answers, **then** the stops go back to the last saved ones, the actions queued after it are dropped and I see an error.
 
 **Business rules**
 
@@ -761,7 +778,6 @@ the issue is the source of truth and this file is only the overview.
 
 **Out of scope**
 
-- Drag and drop (S7).
 - Different hour limits for different days.
 
 **Notes**
@@ -1313,6 +1329,8 @@ at sprint planning, with the same template.
 **Business rules**
 
 - Parsing of the tag is unit tested; amounts are shown as given.
+- A tag is shown only when every price in it can be read as an amount with its currency (`5 EUR`, `3 EUR;1.5 EUR @ students`). Otherwise no price is shown, so a discount never appears as the only price.
+- On the place page the ticket price takes the place of the price level (US-B4-01).
 
 ## S12 Budget in euros per day
 

@@ -24,7 +24,7 @@ legend right
   |<#F5F5F5> User |
   |<#FFFFFF> Shared enumerations (PriceLevel, PlaceCategory) |
   |<#FFF3C4> Place (with City, Visit, DiscoveredPlace) |
-  |<#D6ECFA> Review |
+  |<#D6ECFA> Review (with HelpfulVote) |
   |<#DDF3DD> Saved places |
   |<#CDEFEF> List |
   |<#FFE3CC> Trip (with Day, Itinerary, ItineraryStop) |
@@ -172,6 +172,17 @@ note right of Review
   posted (a review written before that may have none).
 end note
 
+class HelpfulVote #D6ECFA {
+  createdAt
+}
+
+note right of HelpfulVote
+  A user can mark another user's review as helpful.
+  Each user can vote at most once per review.
+  A user cannot vote on their own review.
+  Removing a vote deletes the HelpfulVote.
+end note
+
 class Visit #FFF3C4 {
   visitedAt
 }
@@ -270,12 +281,15 @@ end note
 
 class ItineraryStop #FFE3CC {
   visitTime [0..1]
+  durationMinutes [0..1]
   position
   /outsideOpeningHours
   /outsideHourLimits
   /travelTimeFromPreviousStop
 }
 note right of ItineraryStop
+  durationMinutes: 15 to 720 in steps of 15; without it,
+  the default of the place category is used.
   A place is a stop of a trip at most once. The stops
   with a visit time stay in the order of their times;
   a stop without a time can be anywhere.
@@ -311,6 +325,8 @@ class PublishedStop <<post-MVP>> #EBDDF7 {
 ' --- User / Place / Review ---
 User "1" -- "*" Review : writes >
 Place "1" -- "*" Review : has >
+User "1" -- "*" HelpfulVote : casts >
+Review "1" -- "*" HelpfulVote : receives >
 User "1" -- "*" Visit : makes >
 Place "1" -- "*" Visit : is visited in >
 City "1" -- "*" Place : contains >

@@ -25,6 +25,8 @@ const MANUAL: Record<string, string> = {
     "The import is a script run by hand; it needs OpenStreetMap to be down.",
   "US-B2-01:AC4": "Run the seed twice on a database by hand.",
   "US-B5-01:AC1": "The map is Leaflet; it needs a real browser.",
+  "US-E4-01:AC26":
+    "Dragging the divider needs a real pointer and real layout; the keyboard and the sizes are tested (AC25).",
   "US-E6-02:AC5":
     "The trip page works the average out again on every render; checked on dev.",
   "US-P3-01:AC1":

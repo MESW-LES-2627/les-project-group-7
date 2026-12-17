@@ -63,7 +63,7 @@ beforeEach(() => {
   requireUser.mockResolvedValue({ ok: true, user: { id: "u1" } });
 });
 
-// @covers US-E4-01 AC2 AC3 AC4 AC7 AC8
+// @covers US-E4-01 AC2 AC3 AC4 AC7 AC8 AC16 AC20
 describe("PATCH /api/trips/[id]/stops/[stopId]: move (AC2)", () => {
   it("moves a stop within its day and keeps the positions 1, 2, 3", async () => {
     const response = await patch({ position: 3 }, "s1");
@@ -220,6 +220,63 @@ describe("PATCH /api/trips/[id]/stops/[stopId]: visit time (AC3)", () => {
     expect(response.status).toBe(400);
     expect(data.stops[0].visitTime).toBeNull();
     expect(dayOrder(data, "d1")).toEqual(["s1", "s2", "s3"]);
+  });
+});
+
+describe("PATCH /api/trips/[id]/stops/[stopId]: duration", () => {
+  it("sets the duration alone and shows it in the answer", async () => {
+    const response = await patch({ durationMinutes: 90 }, "s1");
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).stop.durationMinutes).toBe(90);
+    expect(data.stops[0].durationMinutes).toBe(90);
+  });
+
+  it("clears the duration with null", async () => {
+    data.stops[0].durationMinutes = 90;
+
+    const response = await patch({ durationMinutes: null }, "s1");
+
+    expect(response.status).toBe(200);
+    expect(data.stops[0].durationMinutes).toBeNull();
+  });
+
+  it("refuses a duration that is not a step of 15 minutes from 15 to 720", async () => {
+    for (const durationMinutes of [20, "x", 0, 735]) {
+      const response = await patch({ durationMinutes }, "s1");
+
+      expect(response.status).toBe(400);
+      expect((await response.json()).errors.durationMinutes).toBeDefined();
+    }
+    expect(data.stops[0].durationMinutes).toBeNull();
+  });
+
+  it("changes the day, the time and the duration in one request", async () => {
+    const response = await patch(
+      { dayId: "d2", visitTime: "10:00", durationMinutes: 45 },
+      "s1"
+    );
+
+    expect(response.status).toBe(200);
+    expect(data.stops[0]).toMatchObject({
+      dayId: "d2",
+      visitTime: "10:00",
+      durationMinutes: 45,
+    });
+  });
+
+  it("changes nothing when the move is refused", async () => {
+    const response = await patch({ position: 9, durationMinutes: 45 }, "s1");
+
+    expect(response.status).toBe(400);
+    expect(data.stops[0].durationMinutes).toBeNull();
+  });
+
+  it("answers 404 for the trip of another user", async () => {
+    const response = await patch({ durationMinutes: 90 }, "s1", "other");
+
+    expect(response.status).toBe(404);
+    expect(data.stops[0].durationMinutes).toBeNull();
   });
 });
 
@@ -478,6 +535,7 @@ describe("PATCH /api/trips/[id]/stops/[stopId]: the stops with a time keep the o
         placeId: "p4",
         position: 1,
         visitTime: "09:00",
+        durationMinutes: null,
       },
       {
         id: "x2",
@@ -486,6 +544,7 @@ describe("PATCH /api/trips/[id]/stops/[stopId]: the stops with a time keep the o
         placeId: "far",
         position: 2,
         visitTime: "13:00",
+        durationMinutes: null,
       }
     );
 
@@ -505,6 +564,7 @@ describe("PATCH /api/trips/[id]/stops/[stopId]: the stops with a time keep the o
       placeId: "p4",
       position: 1,
       visitTime: "09:00",
+      durationMinutes: null,
     });
 
     await patch({ dayId: "d2" }, "s3");

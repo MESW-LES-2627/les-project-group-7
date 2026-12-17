@@ -3,7 +3,13 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import MyPlacesView from "./MyPlacesView";
 import type { SavedPlace } from "@/domain/saved-places/saved-places";
 
@@ -193,5 +199,82 @@ describe("Saved: Add to list (#52)", () => {
         name: /^Add to list/,
       })
     ).toBeNull();
+  });
+});
+
+describe("Saved: before the list is ready", () => {
+  function showState(state: Record<string, unknown>) {
+    savedPlaces.current = state;
+    return render(<MyPlacesView />);
+  }
+
+  it("shows nothing when nobody is logged in, and nothing before the provider is there", () => {
+    expect(showState({ status: "logged-out" }).container.innerHTML).toBe("");
+    cleanup();
+
+    savedPlaces.current = null;
+    expect(render(<MyPlacesView />).container.innerHTML).toBe("");
+  });
+
+  it("says the places are loading", () => {
+    showState({ status: "loading" });
+
+    expect(screen.getByRole("status").textContent).toBe(
+      "Loading your saved places…"
+    );
+  });
+
+  it("says the places could not be loaded and tries again when asked", () => {
+    const reload = vi.fn();
+    showState({ status: "error", reload });
+
+    expect(
+      screen.getByText("Your saved places could not be loaded.")
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Saved: taking a place off a list", () => {
+  function showWith(isPending: boolean) {
+    const toggle = vi.fn();
+    searchParams.current = new URLSearchParams();
+    savedPlaces.current = {
+      status: "ready",
+      saved: [saved("serralves", "BOOKMARK", PORTO)],
+      isPending: () => isPending,
+      toggle,
+      reload: vi.fn(),
+    };
+    render(<MyPlacesView />);
+    return toggle;
+  }
+
+  const remove = () =>
+    within(section(/Bookmarks/)).getByRole("button", {
+      name: /^Remove .*: Place serralves$/,
+    });
+
+  it("removes that place from that list, and moves the focus to the heading of the list", () => {
+    const toggle = showWith(false);
+
+    fireEvent.click(remove());
+
+    expect(toggle).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "serralves" }),
+      "BOOKMARK"
+    );
+    expect(document.activeElement?.id).toBe("saved-bookmark-heading");
+  });
+
+  it("does nothing while the last change of that place is still on its way", () => {
+    const toggle = showWith(true);
+
+    fireEvent.click(remove());
+
+    expect(remove().getAttribute("aria-disabled")).toBe("true");
+    expect(toggle).not.toHaveBeenCalled();
   });
 });
