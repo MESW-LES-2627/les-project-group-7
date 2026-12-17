@@ -42,6 +42,8 @@ class savedListsReducer <<domain, pure>> {
 
 class "lib/saved-lists" as ListsApi {
   +fetchLists(), createList(name)
+  +renameList(id, name), deleteList(id)
+  +fetchListEntries(listId)
   +addListEntry(listId, placeId)
   +removeListEntry(listId, placeId)
 }

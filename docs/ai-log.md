@@ -256,7 +256,7 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 - The coverage on `dev` is 98.10 / 96.07 / 95.17 / 98.10, with the thresholds at 97 / 95 / 94 / 97. Only
   `src/app/api/auth/**` is left out.
 - The planner was used with the keyboard and with simulated events. Dragging with the mouse between days, the divider
-  of the panes, the light theme and a narrow window were checked by hand afterwards.
+  of the panes, the light theme and a narrow window were not checked by hand (see #237).
 - Pull requests with code were reviewed on a local merge with `dev`, with the type check and the tests, and the pages
   were tried in a browser with a local database.
 - The custom lists were tried again on the DEV site after the merges.

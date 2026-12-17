@@ -93,7 +93,7 @@ class Place #FFF3C4 {
   longitude
   openingHours [0..1]
   osmPriceLevel : FREE [0..1]
-  ticketPrice [0..1]
+  osmCharge [0..1]
   /priceLevel : PriceLevel [0..1]
   /averageRating
   /reviewCount
@@ -109,7 +109,7 @@ note right of Place
   /averageRating and /reviewCount: from its reviews.
   /ratingScore: weighted rating used to rank places, so
   that one review cannot outrank many (ADR-008).
-  ticketPrice: the charge tag as OpenStreetMap writes it
+  osmCharge: the charge tag as OpenStreetMap writes it
   ("5 EUR", "3 EUR;1.5 EUR @ students"), kept as text and
   shown as given. Empty when the place has no charge tag.
 end note

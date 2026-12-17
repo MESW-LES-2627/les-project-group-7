@@ -51,7 +51,7 @@ the team confirms it in the retrospective meeting and changes what it does not a
 
 - 3 of the 23 pull requests have no approval from a teammate: #231, #233 and #239.
 - The required checks and the approval are still not applied on GitHub. The rulesets are files of the repository (#233),
-  and #205 is open, so for the second iteration a merge without approval or a push to `dev` is possible.
+  and #205 is open, so for the third iteration in a row a merge without approval or a push to `dev` is possible.
 
 ## Reflection
 
@@ -77,9 +77,8 @@ were finished by someone other than the assignee: the Lists API (#48) in #244, a
 place page (#201, #203) in #241. The two members also have the most work outside the stories: the CI, the tests, the
 documentation, the rulesets and the planner.
 
-We are not complaining about anyone's effort, and we do not know every reason behind these numbers. The other members may
-have had other courses, deadlines or work that GitHub does not show. Still, the project depended on two people more than
-the plan said. The plan gave them 32 of 68 points and spread the rest over three people. When a task of a third person
+We do not know every reason behind these numbers: the other members may have had other courses, deadlines or work that
+GitHub does not show. Still, the project depended on two people more than the plan said. The plan gave them 32 of 68 points and spread the rest over three people. When a task of a third person
 was late, the two members took it, which probably made the last week fuller for them.
 
 ### Working in a professional way with a small active team
