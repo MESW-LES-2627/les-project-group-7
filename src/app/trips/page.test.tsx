@@ -34,6 +34,7 @@ beforeEach(() => {
   ]);
 });
 
+// @covers US-E1-01 AC6
 describe("MyTripsPage (AC6)", () => {
   it("renders the list of trips belonging to the user", async () => {
     findMany.mockResolvedValue([

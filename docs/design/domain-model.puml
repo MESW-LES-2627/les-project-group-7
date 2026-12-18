@@ -2,8 +2,8 @@
 title Domain model – place reviews and trip planning (the problem)
 skinparam classAttributeIconSize 0
 skinparam shadowing false
-skinparam nodesep 40
-skinparam ranksep 60
+skinparam nodesep 25
+skinparam ranksep 40
 skinparam ArrowColor #555555
 skinparam ClassBorderColor #666666
 hide empty members
@@ -19,11 +19,12 @@ legend right
   | <<value object>> | Has no identity of its own, defined only by its values |
   | <<enumeration>> | Fixed set of allowed values, shared by several classes |
   | <<post-MVP>> | Designed, not in the MVP |
+  | Dashed arrow <<become>> | The same thing at a later time: a DiscoveredPlace is saved as a Place |
   **Box colours = aggregates**
   |<#F5F5F5> User |
   |<#FFFFFF> Shared enumerations (PriceLevel, PlaceCategory) |
   |<#FFF3C4> Place (with City, Visit, DiscoveredPlace) |
-  |<#D6ECFA> Review |
+  |<#D6ECFA> Review (with HelpfulVote) |
   |<#DDF3DD> Saved places |
   |<#CDEFEF> List |
   |<#FFE3CC> Trip (with Day, Itinerary, ItineraryStop) |
@@ -91,6 +92,8 @@ class Place #FFF3C4 {
   latitude
   longitude
   openingHours [0..1]
+  osmPriceLevel : FREE [0..1]
+  osmCharge [0..1]
   /priceLevel : PriceLevel [0..1]
   /averageRating
   /reviewCount
@@ -100,11 +103,15 @@ note right of Place
   /priceLevel: free if OpenStreetMap says no fee, and it
   stays free until 2 reviews give a paid price; otherwise
   the most common level in its reviews. What OpenStreetMap
-  says is kept apart and no review changes it: when the
-  reviews no longer give a price, the place goes back to it.
+  says is kept apart in osmPriceLevel (FREE, or nothing) and no
+  review changes it: when the reviews no longer give a price,
+  the place goes back to it.
   /averageRating and /reviewCount: from its reviews.
   /ratingScore: weighted rating used to rank places, so
   that one review cannot outrank many (ADR-008).
+  osmCharge: the charge tag as OpenStreetMap writes it
+  ("5 EUR", "3 EUR;1.5 EUR @ students"), kept as text and
+  shown as given. Empty when the place has no charge tag.
 end note
 
 class DiscoveredPlace <<value object>> #FFF3C4 {
@@ -165,6 +172,17 @@ note right of Review
   posted (a review written before that may have none).
 end note
 
+class HelpfulVote #D6ECFA {
+  createdAt
+}
+
+note right of HelpfulVote
+  A user can mark another user's review as helpful.
+  Each user can vote at most once per review.
+  A user cannot vote on their own review.
+  Removing a vote deletes the HelpfulVote.
+end note
+
 class Visit #FFF3C4 {
   visitedAt
 }
@@ -184,12 +202,15 @@ note right of SavedPlace
 end note
 
 class SavedList #CDEFEF {
-  name
+  name : 1..60 characters
 }
 note right of SavedList
+  A user has no two lists with the same name.
   A list holds bookmarked places only.
   Removing a bookmark removes the place
   from the lists. A place can be in several lists.
+  (The schema keeps a list entry as a link to the
+  Place: see section 2.2 of the report.)
 end note
 
 class Trip #FFE3CC {
@@ -219,7 +240,7 @@ end note
 
 class Itinerary #FFE3CC {
   mode : MANUAL | GENERATED
-  budgetLevel : € | €€ | €€€ [0..1]
+  budgetLevel : PriceLevel [0..1]
   dayStart : HH:mm [0..1]
   dayEnd : HH:mm [0..1]
   /averageCostPoints
@@ -232,20 +253,44 @@ note right of Itinerary
   The only hard limit of a visit time is the day
   (00:00 to 23:59).
   To generate, the budget level is required, and the
-  types of place are asked: they are not saved.
+  types of place are asked: they are not saved (see
+  GenerationRequest). The hour limits start at 09:00
+  and 22:00. A generation replaces the stops, after a
+  question when there are some, and sets the mode to
+  GENERATED and saves the budget level and the hours.
+  A generated day: sights in the morning, one lunch
+  (12:00 to 14:30), sights, one dinner (19:00 to 21:00),
+  then bars (from 17:00). A restaurant is only a lunch
+  or a dinner. The wishlist places come first.
   /averageCostPoints: mean of the cost points of its
   stops with a known price. Over budget when it is
   above the budget level, if one is set.
 end note
 
+class GenerationRequest <<value object>> #FFE3CC {
+  budgetLevel : PriceLevel
+  dayStart : HH:mm
+  dayEnd : HH:mm
+  types : PlaceCategory [1..*]
+}
+note right of GenerationRequest
+  What the person gives to Generate itinerary. It is
+  checked before anything is done and is not stored:
+  the budget level and the hours become the settings
+  of the Itinerary, the types are used once.
+end note
+
 class ItineraryStop #FFE3CC {
   visitTime [0..1]
+  durationMinutes [0..1]
   position
   /outsideOpeningHours
   /outsideHourLimits
   /travelTimeFromPreviousStop
 }
 note right of ItineraryStop
+  durationMinutes: 15 to 720 in steps of 15; without it,
+  the default of the place category is used.
   A place is a stop of a trip at most once. The stops
   with a visit time stay in the order of their times;
   a stop without a time can be anywhere.
@@ -281,11 +326,13 @@ class PublishedStop <<post-MVP>> #EBDDF7 {
 ' --- User / Place / Review ---
 User "1" -- "*" Review : writes >
 Place "1" -- "*" Review : has >
+User "1" -- "*" HelpfulVote : casts >
+Review "1" -- "*" HelpfulVote : receives >
 User "1" -- "*" Visit : makes >
 Place "1" -- "*" Visit : is visited in >
 City "1" -- "*" Place : contains >
-DiscoveredPlace ..> Place : becomes >
-DiscoveredPlace ..> City : is placed in >
+DiscoveredPlace ..> Place : <<become>>
+DiscoveredPlace "*" -- "1" City : is in >
 NearbySuggestion "*" -- "1" Place : suggests >
 NearbySuggestion "*" -- "1" ItineraryStop : near >
 PlaceSuggestion "*" -- "1" User : suggested by >
@@ -305,6 +352,7 @@ Trip "*" -- "1" City : goes to >
 Trip *-- "*" Day : is divided into >
 Trip *-- "1" Itinerary : has >
 Itinerary *-- "*" ItineraryStop : schedules >
+GenerationRequest ..> Itinerary : fills >
 ItineraryStop "*" -- "1" Day : on >
 ItineraryStop "*" -- "1" Place : visits >
 Reminder "*" -- "1" ItineraryStop : reminds of >

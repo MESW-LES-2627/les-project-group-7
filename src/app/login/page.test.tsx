@@ -16,6 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+// @covers US-A1-02 AC1 AC2
 describe("Login page (#187)", () => {
   it("marks both fields as wrong and links them to the message when the login fails (AC3, AC5)", async () => {
     vi.stubGlobal(

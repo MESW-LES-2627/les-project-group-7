@@ -58,6 +58,7 @@ model User {
   accounts        Account[]
 
   reviews      Review[]
+  helpfulVotes HelpfulVote[]
   visits       Visit[]
   savedPlaces  SavedPlace[]
   savedLists   SavedList[]
@@ -91,6 +92,7 @@ model Place {
   openingHours  String?       // OSM opening_hours string; null when OpenStreetMap has none (unknown)
   priceLevel    String?       // "FREE" | "€" | "€€" | "€€€" (the mode of the reviews; FREE if OSM fee=no, until 2 reviews give a paid price)
   osmPriceLevel String?       // "FREE" if OpenStreetMap tags the place fee=no, else null. Set by the import and when a place is saved from the map, never by a review: it is what priceLevel goes back to when the reviews no longer say otherwise
+  osmCharge     String?       // The text of the OpenStreetMap charge tag ("5 EUR", "3 EUR;1.5 EUR @ students"), as written. Null when the place has none. Set by the import and when a place is saved from the map
   averageRating Float?        // 1.0 .. 5.0
   reviewCount   Int           @default(0)
   source        String        @default("IMPORTED") // "IMPORTED" | "SUGGESTED" | "LAZY_OSM"
@@ -121,9 +123,24 @@ model Review {
 
   placeId    String
   place      Place    @relation(fields: [placeId], references: [id], onDelete: Cascade)
+  helpfulVotes HelpfulVote[]
 
   // A user reviews a place only once (US-C1-01): the database refuses a second review
   @@unique([userId, placeId])
+}
+
+model HelpfulVote {
+  id        String   @id @default(uuid())
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  reviewId  String
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, reviewId])
+  @@index([reviewId])
 }
 
 model Visit {
@@ -163,6 +180,8 @@ model SavedList {
   user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   entries   ListEntry[]
+
+  @@unique([userId, name])
 }
 
 model ListEntry {
@@ -228,6 +247,7 @@ model Itinerary {
 model ItineraryStop {
   id           String    @id @default(uuid())
   visitTime    String?   // "HH:mm"
+  durationMinutes Int?      // 15 to 720 in steps of 15; empty: the default of the place category
   position     Int       // 1, 2, 3 within the Day
   reminderSent Boolean   @default(false)
 

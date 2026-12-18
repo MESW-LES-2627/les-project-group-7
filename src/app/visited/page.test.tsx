@@ -93,6 +93,7 @@ beforeEach(() => {
   findCities.mockResolvedValue([]);
 });
 
+// @covers US-C3-01 AC1 AC2 AC4
 describe("History page, the places visited (Task #43, renamed in #187)", () => {
   it("redirects unauthenticated users to login", async () => {
     getSession.mockResolvedValue(null);

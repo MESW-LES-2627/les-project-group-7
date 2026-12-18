@@ -2,7 +2,7 @@
 
 Group 7 · MESW LES 2026-27
 
-This glossary defines the canonical ubiquitous language for the place review and itinerary planning platform. All code, database schemas (`schema.prisma`), API endpoints, and team communications must strictly adhere to these definitions. The names match the [EventStorming board and domain model](design.md). Items marked _post-MVP_ are designed but not built in the MVP (see [mvp.md](mvp.md)).
+This glossary defines the ubiquitous language for the place review and itinerary planning platform. All code, database schemas (`schema.prisma`), API endpoints, and team communications must follow these definitions. The names match the [EventStorming board and domain model](design.md). Items marked _post-MVP_ are designed but not built in the MVP (see [mvp.md](mvp.md)).
 
 ---
 
@@ -11,12 +11,12 @@ This glossary defines the canonical ubiquitous language for the place review and
 ### Place
 
 - **Definition:** A physical location or establishment of interest (restaurant, museum, monument, park) loaded from OpenStreetMap by the import and seed scripts, discovered live on the map and saved when first reviewed or first added to a trip (Stretch, built in the tracer bullet), or suggested by users (post-MVP, Dream).
-- **Key Attributes:** `id`, `osmId`, `name`, `description`, `category` (PlaceCategory), `address`, `latitude`, `longitude`, `openingHours`, `priceLevel` (`FREE` | `€` | `€€` | `€€€`, may be unknown), `osmPriceLevel` (`FREE` or empty: what OpenStreetMap says about the price, never changed by a review), `averageRating`, `reviewCount`, `source` (`IMPORTED` | `LAZY_OSM` | `SUGGESTED`). Its cost points (0..3) are derived from `priceLevel`.
+- **Key Attributes:** `id`, `osmId`, `name`, `description`, `category` (PlaceCategory), `address`, `latitude`, `longitude`, `openingHours`, `priceLevel` (`FREE` | `€` | `€€` | `€€€`, may be unknown), `osmPriceLevel` (`FREE` or empty: what OpenStreetMap says about the price, never changed by a review), `osmCharge` (the ticket price as the OpenStreetMap `charge` tag writes it, may be empty), `averageRating`, `reviewCount`, `source` (`IMPORTED` | `LAZY_OSM` | `SUGGESTED`). Its cost points (0..3) are derived from `priceLevel`.
 - **Invariants & Policies:**
   - `averageRating` is a floating-point average [1.0, 5.0] calculated from all associated `Review` records.
-  - `priceLevel`: places tagged `fee=no` in OpenStreetMap (parks, viewpoints, public landmarks) are `FREE` (0 cost points). OpenStreetMap has no other price data, so for every other place the `priceLevel` is the most common (mode) price level given in its reviews. A `FREE` place stays `FREE` until at least 2 reviews give a paid price (`PAID_REVIEWS_TO_LEAVE_FREE`, one review is not enough). A place with neither is **unknown**.
+  - `priceLevel`: places tagged `fee=no` in OpenStreetMap (parks, viewpoints, public landmarks) are `FREE` (0 cost points). `osmCharge` (the ticket price text) is shown on the place page but never sets `priceLevel`. Every place not tagged `fee=no` takes the most common (mode) price level given in its reviews. A `FREE` place stays `FREE` until at least 2 reviews give a paid price (`PAID_REVIEWS_TO_LEAVE_FREE`, one review is not enough). A place with neither is unknown.
   - `osmPriceLevel` is what OpenStreetMap says: `FREE` for a place tagged `fee=no`, empty for every other place. It is set by the import, the seed and when a place is saved from the map, and no review changes it. It is the starting point of `priceLevel`: every time a review is posted, edited or deleted, `priceLevel` is calculated again from `osmPriceLevel` and the reviews that exist then. So deleting the only review of a place tagged free gives `FREE` back, a place that OpenStreetMap does not tag free has no price when its last review is deleted, and a review that said `FREE` and is edited to `€€€` changes the place to `€€€`.
-  - **A place enters the catalog in one of three ways** (see ADR-002): the _Import places_ command and the seed script (`source = IMPORTED`), on-the-fly saving when a user posts the first review for a place discovered live on the map, or adds it to a trip (Stretch, `source = LAZY_OSM`), or an approved suggestion (post-MVP, `source = SUGGESTED`). In the committed MVP only the first one is used.
+  - A place enters the catalog in one of three ways (see ADR-002): the _Import places_ command and the seed script (`source = IMPORTED`), on-the-fly saving when a user posts the first review for a place discovered live on the map, or adds it to a trip (Stretch, `source = LAZY_OSM`), or an approved suggestion (post-MVP, `source = SUGGESTED`). In the committed MVP only the first one is used.
   - The place saved on the fly is created inside _Post review_ or inside _Edit itinerary_ (adding a stop). In _Post review_ it is assigned to the city whose area holds its position, and a place outside Porto, Paris and Berlin is refused (since #197; the nearest city of S19 is not built). In _Edit itinerary_ it is assigned to the city of the trip, and only if its position is inside the area of that city (see _ItineraryStop_); a place outside it is refused.
   - The map and the search call OpenStreetMap live (Stretch) to _discover_ places (see _Live Discovery_ in section 7). A discovered place is not in the catalog, and cannot be rated or planned, until it is saved.
 
@@ -27,7 +27,7 @@ This glossary defines the canonical ubiquitous language for the place review and
 ### City
 
 - **Definition:** The geographical boundary containing places and serving as the destination for a trip.
-- **Key Attributes:** `id`, `name`, `country`, `latitude`, `longitude`, `timezone` (the IANA name of the city's time zone, for example `Europe/Lisbon`: the dates and times of a trip are local to it).
+- **Key Attributes:** `id`, `name`, `country`, `latitude`, `longitude`, `timezone` (the IANA name of the city's time zone, for example `Europe/Lisbon`; the dates and times of a trip are local to it).
 
 ### PlaceCategory
 
@@ -42,11 +42,22 @@ This glossary defines the canonical ubiquitous language for the place review and
 - **Definition:** User-authored evaluation of an experience at a specific `Place`.
 - **Key Attributes:** `id`, `userId`, `placeId`, `rating` (integer 1..5), `priceLevel` (how expensive it was, `FREE` | `€` | `€€` | `€€€`; required when a review is posted; a review written before the form required it may have none), `text`, `createdAt`, `updatedAt`.
 - **Lifecycle & Rules:**
-  - **A review needs a rating, a price level and a text.** The form has no preselected rating or price level, and Submit stays disabled until the reviewer has chosen both and written at least one character (spaces alone do not count). The endpoint answers 400, naming the fields, and saves nothing when one is missing or invalid.
+  - A review needs a rating, a price level and a text. The form has no preselected rating or price level, and Submit stays disabled until the reviewer has chosen both and written at least one character (spaces alone do not count). The endpoint answers 400, naming the fields, and saves nothing when one is missing or invalid.
   - Posting a review triggers two policies on `Place`: **Mark place visited** and **Recalculate rating and price level**.
   - Editing or deleting a review triggers **Recalculate rating and price level**.
-  - **A user can review a given place only once.** To change an opinion the user edits the review, and after deleting it can post a new one. Different users can each review the same place. The reviews endpoint answers 409 to a second review, the review dialog shows a notice and no form, and a unique index on the user and the place is the guarantee. The migration that added it deletes the older repeated reviews first and keeps the oldest.
-  - Deleting a review does **not** delete the corresponding `Visit`.
+  - A user can review a given place only once. To change an opinion the user edits the review, and after deleting it can post a new one. Different users can each review the same place. The reviews endpoint answers 409 to a second review, the review dialog shows a notice and no form, and a unique index on the user and the place is the guarantee. The migration that added it deletes the older repeated reviews first and keeps the oldest.
+  - Deleting a review does not delete the corresponding `Visit`.
+
+### HelpfulVote (Stretch, implemented)
+
+- **Definition:** A vote indicating that a user found another user's review helpful.
+- **Key Attributes:** `id`, `userId`, `reviewId`, `createdAt`.
+- **Rules:**
+  - Only authenticated users can add or remove a helpful vote.
+  - A user cannot vote on their own review.
+  - One unique vote per `(User, Review)` pair.
+  - Votes are deleted when the associated user or review is deleted.
+  - Reviews display the helpful vote count and can be sorted by most helpful.
 
 ### Visit
 
@@ -59,7 +70,7 @@ This glossary defines the canonical ubiquitous language for the place review and
 
 ### Rating Score (Weighted Rating)
 
-- **Definition:** The number used to **rank** places, instead of the plain `averageRating`, so that one review cannot outrank many (see ADR-008). It is a Bayesian average: `score = (n / (n + m)) × averageRating + (m / (n + m)) × C`, with `n` = `reviewCount`, `m = 6` and `C = 4.0` (named constants), rounded to 2 decimals.
+- **Definition:** The number used to rank places, instead of the plain `averageRating`, so that one review cannot outrank many (see ADR-008). It is a Bayesian average: `score = (n / (n + m)) × averageRating + (m / (n + m)) × C`, with `n` = `reviewCount`, `m = 6` and `C = 4.0` (named constants), rounded to 2 decimals.
 - **Rules:**
   - A place with no reviews has no score and is ranked after all rated places.
   - Ties are broken by `reviewCount`, then by name.
@@ -82,11 +93,12 @@ This glossary defines the canonical ubiquitous language for the place review and
 
 ### SavedList (aggregate: List)
 
-- **Definition:** A user-defined named collection of **bookmarked** places (e.g., "Best Bakeries in Porto", "Architecture Tour"). MVP.
+- **Definition:** A user-defined named collection of bookmarked places (e.g., "Best Bakeries in Porto", "Architecture Tour"). MVP.
 - **Key Attributes:** `id`, `userId`, `name`, `createdAt`.
+- **Name rule:** 1 to 60 characters, spaces at the ends removed. A user has no two lists with the same name (a unique index on the user and the name). Capital letters count, so "Cafés" and "cafés" are two names.
 - **ListEntry:**
   - Join entity linking `SavedList` to a `Place` with `addedAt` (in the schema it references `Place`, not `SavedPlace`).
-  - **Consistency Rule:** a list only holds bookmarked places. When a bookmark is removed, a policy removes that place from all the user's lists. One place can be in several lists. The application enforces this rule, not the database: in the schema `ListEntry` references `Place`.
+  - **Consistency Rule:** a list only holds bookmarked places. When a bookmark is removed, a policy removes that place from all the user's lists. One place can be in several lists. The application enforces this rule, not the database, because in the schema `ListEntry` references `Place`.
 - **Commands:** _Create list_, _Change list_ (rename or delete), _Add or remove place_.
 
 ---
@@ -124,16 +136,17 @@ This glossary defines the canonical ubiquitous language for the place review and
 - **Settings (all optional, soft):**
   - `budgetLevel`, `dayStart` and `dayEnd` can each be empty, and empty means no limit. They never block anything, they only produce warnings: the trip's average price above the budget level, and a visit time outside the hour limits.
   - The hour limits are times from 00:00 to 23:59, and when both are set `dayStart` is before `dayEnd`. The only hard limit of a visit time is the day itself, so any time of the day is accepted in a manual itinerary.
-  - To generate, the budget level is required. The hour limits (09:00 to 20:00 suggested) and the types of place (all seven suggested, also `OTHER`, at least one) are asked at the same time. The types are used only for that generation and are not saved. The budget level and the hour limits are saved as the settings of the itinerary.
+  - To generate, the budget level is required. The hour limits (09:00 to 22:00 suggested) and the types of place (all seven suggested, also `OTHER`, at least one) are asked at the same time. The types are used only for that generation and are not saved. The budget level and the hour limits are saved as the settings of the itinerary.
 
 ### ItineraryStop
 
 - **Definition:** A planned visit to a `Place` assigned to a specific `Day` in an `Itinerary`.
-- **Key Attributes:** `id`, `itineraryId`, `dayId`, `placeId`, `visitTime` (HH:mm, optional), `position` (integer order within the day, 1, 2, 3 without gaps). The schema also has a `reminderSent` flag, kept as a placeholder until the _Reminder_ aggregate (Stretch) exists.
+- **Key Attributes:** `id`, `itineraryId`, `dayId`, `placeId`, `visitTime` (HH:mm, optional), `durationMinutes` (optional), `position` (integer order within the day, 1, 2, 3 without gaps). The schema also has a `reminderSent` flag, kept as a placeholder until the _Reminder_ aggregate (Stretch) exists.
 - **Rules:**
+  - `durationMinutes` must be between 15 and 720 minutes, in steps of 15 minutes. When no duration is specified, the default duration of the place category is used, with a fallback of 60 minutes.
   - A stop calculates `isOutsideOpeningHours()` against `Place.openingHours` when `visitTime` is specified, and the plan raises a _Plan warning_ when it is outside (only where hours are known).
   - The walking time between consecutive stops of the same `Day` is estimated from the straight-line distance, with a street detour of 1.3 and a speed of 4.5 km/h, and shown as "≈ N min walk".
-  - **Order of the stops of a day:** the order is the person's. A new stop goes last, and any stop can be moved to another position or to another `Day`. One rule protects the visit times: the stops that have a `visitTime` always stay in the order of their times, and the stops without one can be anywhere between them. A new stop with a time goes right after the last stop with the same or an earlier time (or before the first stop with a time, if all are later). Setting or changing a time moves the stop only if the order would break, and clearing it moves nothing. Moving a stop with a time past a stop with a later or an earlier time is refused (`TIME_ORDER`): the time has to change first. The rule is in `stop-order.ts` and is unit tested.
+  - **Order of the stops of a day:** the order is the person's. A new stop goes last, and any stop can be moved to another position or to another `Day`. One rule protects the visit times: the stops that have a `visitTime` always stay in the order of their times, and the stops without one can be anywhere between them. A new stop with a time goes right after the last stop with the same or an earlier time (or before the first stop with a time, if all are later). Setting or changing a time moves the stop only if the order would break, and clearing it moves nothing. Moving a stop with a time past a stop with a later or an earlier time is refused (`TIME_ORDER`), so the time has to change first. The rule is in `stop-order.ts` and is unit tested.
   - **Places in a trip:** a `Place` is a stop of a trip at most once, on any day, and has to be a place of the trip's `City`. A place discovered on the map that is not in the catalog yet is saved in the catalog, in the city of the trip, when it is first added, and only if its position is inside the area of that city (`city-areas.ts`, the same areas as the import of the places). A place outside the area is refused and nothing is saved.
 
 ---
@@ -142,29 +155,30 @@ This glossary defines the canonical ubiquitous language for the place review and
 
 ### Cost Points Scale
 
-Places map to numeric **cost points** for algorithmic evaluation:
+Places map to numeric cost points for algorithmic evaluation:
 
 - `FREE` = 0 points (parks, viewpoints, public monuments tagged `fee=no` in OpenStreetMap)
 - `€` = 1 point (budget / inexpensive)
 - `€€` = 2 points (moderate)
 - `€€€` = 3 points (expensive)
-- **Unknown** = no `fee=no` tag and no price in reviews. It is shown as "price unknown" and **not counted** in any average.
+- Unknown = no `fee=no` tag and no price in reviews. It is shown as "price unknown" and not counted in any average.
 
 ### Target Average Budget Heuristic (Soft Filter)
 
-The trip's `budgetLevel` is a **soft target for the average cost points of the whole trip**. It is not a limit per day or per place, and it is not an amount in euros:
+The trip's `budgetLevel` is a soft target for the average cost points of the whole trip. It is not a limit per day or per place, and it is not an amount in euros:
 
-- A `€` budget trip targets an average of about **1.0**.
-- A `€€` budget trip targets an average of about **2.0**.
-- A `€€€` budget trip targets an average of about **3.0**.
+- A `€` budget trip targets an average of about 1.0.
+- A `€€` budget trip targets an average of about 2.0.
+- A `€€€` budget trip targets an average of about 3.0.
 - The trip's average is the mean of the cost points of its stops that have a known price. The planner shows it next to the budget level, when one is set, and warns when it is above.
 
 ### Generator Rules with Cost Points:
 
-1. **Wishlist Priority:** Wishlist places are always included, count toward the trip's average, and the remaining stops adapt around them.
+1. **Wishlist Priority:** Wishlist places come first (one that fits no day is listed to the person after the generation), count toward the trip's average, and the remaining stops adapt around them.
 2. **Compensation:** Free places (0 cost points) pull the trip's average down, allowing higher-rated `€€` or `€€€` stops (e.g. a nice dinner) while keeping the average near the budget level.
 3. **Soft Degradation / Fallback:** If the trip cannot meet the target because the city lacks cheaper options, the generator selects the closest fit rather than leaving an empty slot, and the plan shows the average as a warning.
-4. **Hour Limits and Opening Hours:** Every generated stop gets a visit time inside the hour limits given for the generation (`dayStart` and `dayEnd`, 09:00 to 20:00 suggested). A place whose `openingHours` are known is never given a time when it is closed; a place with unknown hours can be given any time.
+4. **Hour Limits and Opening Hours:** Every generated stop gets a visit time inside the hour limits given for the generation (`dayStart` and `dayEnd`, 09:00 to 22:00 suggested). A place whose `openingHours` are known is never given a time when it is closed, and its visit starts at least 1 hour before it closes; a place with unknown hours, or with hours the check cannot read, can be given any time.
+5. **Meals and Bars:** A restaurant is only a lunch (starting between 12:00 and 14:30) or a dinner (starting between 19:00 and 21:00), one of each at most per day, and never an extra stop. A bar starts at 17:00 at the earliest.
 
 ---
 
@@ -180,7 +194,7 @@ The trip's `budgetLevel` is a **soft target for the average cost points of the w
 
 ### Viewport Culling & Canvas Rendering
 
-- **Definition:** Performance optimization reducing DOM overhead for hundreds of geographic points.
+- **Definition:** A performance optimization that reduces DOM overhead for hundreds of geographic points.
 - **Behavior:** Only places lying within the active map viewport (with a 15% safety buffer) are mounted to Leaflet, rendered using HTML5 Canvas (`preferCanvas={true}`) for smooth 60fps panning and zooming.
 
 ---
@@ -191,14 +205,14 @@ The trip's `budgetLevel` is a **soft target for the average cost points of the w
 
 - **Definition:** Choosing a city, browsing its places, filtering by type, price level and rating, and sorting by rating. It runs on our own PostgreSQL data only.
 - **Behavior:**
-  - **City choice:** one button for each city (with its number of places) and "All Cities". There is no city search box: the catalog has three cities. Choosing a city lists only its places and flies the map to zoom 13, so the whole city is in view.
+  - **City choice:** one button for each city (with its number of places) and "All Cities". There is no city search box because the catalog has three cities. Choosing a city lists only its places and flies the map to zoom 13, so the whole city is in view.
   - **Place search:** a place matches when its name or address contains the text, with the same rule (case, accents, `ß`). The list, the map pins and the search popup use the same rule.
   - **Choosing a place in the search popup** does not open the review dialog: the map flies to the place (zoom 16) and its name fills the search box. Its pin stays visible whatever the filters say, until the user types again, chooses another place or city, or rates it. Rating stays reachable from the pin.
-  - **Filters and order:** type, price level and minimum rating combine with AND. The list is always sorted by rating score (there is no sort control yet) and shows every matching place of the city, in pages, wherever the map is: moving the map does not change the ranking.
+  - **Filters and order:** type, price level and minimum rating combine with AND. The list is always sorted by rating score (there is no sort control yet) and shows every matching place of the city, in pages, wherever the map is, and moving the map does not change the ranking.
 
 ### Place Page (MVP)
 
-- **Definition:** The page `/places/[id]` of a place of the catalog: name, type, address with city and country, description (or a placeholder), average rating, number of reviews, price level (or "Price unknown"), opening hours and its reviews, newest first, with author, rating, date, price level and text. A place without reviews says "No reviews yet" and offers "Write the first review". The opening hours are the OpenStreetMap `opening_hours` text written out for reading (`Mo-Fr 09:00-18:00` becomes "Monday–Friday: 09:00–18:00", `24/7` becomes "Open 24 hours, every day"), or "Unknown" when the place has none; a rule that the formatter does not recognise is shown as it was written, never guessed. An unknown id shows a not-found page.
+- **Definition:** The page `/places/[id]` of a place of the catalog: name, type, address with city and country, description (or a placeholder), average rating, number of reviews, the ticket price of OpenStreetMap or, when there is none that can be read, the price level (or "Price unknown"), opening hours and its reviews, with author, rating, date, price level, text and helpful vote count. Reviews support pagination, filtering by star rating and sorting by newest or most helpful. A place without reviews says "No reviews yet" and offers "Write the first review". The opening hours are the OpenStreetMap `opening_hours` text written out for reading (`Mo-Fr 09:00-18:00` becomes "Monday–Friday: 09:00–18:00", `24/7` becomes "Open 24 hours, every day"), or "Unknown" when the place has none; a rule that the formatter does not recognise is shown as it was written, never guessed. An unknown id shows a not-found page.
 - **Behavior:** the names in the ranking table and the cards link to it. A place discovered live and not yet saved has no page, so it is not linked. The OpenStreetMap attribution is shown on the page.
 
 ### Live Discovery (Stretch, built in the tracer bullet)
@@ -217,7 +231,7 @@ The trip's `budgetLevel` is a **soft target for the average cost points of the w
 
 ### Honest Symbolic Category Representation & Ranking DataTable
 
-- **Definition:** Visual identity and ranking architecture ensuring zero misleading visuals by replacing external stock photography with canonical Lucide symbols and a rating-ordered ranking DataTable.
+- **Definition:** Visual identity and ranking table that avoid misleading visuals. Lucide symbols replace external stock photography, and a ranking DataTable orders the places by rating.
 - **Behavior:**
   - Categorical metadata defined in `src/domain/catalog/categories.ts` assigns dedicated icons, pastel backgrounds, and labels to every `PlaceCategory`.
   - Places are presented in a Letterboxd/TripAdvisor-style ranking table ordered by rating score (the weighted rating, see _Rating Score_ and ADR-008) descending, with direct toggles to symbolic card grid views.
@@ -239,7 +253,7 @@ The trip's `budgetLevel` is a **soft target for the average cost points of the w
 
 ### PublishedItinerary and ItineraryBookmark (Stretch)
 
-- **Definition:** A published itinerary is a **copy** of a trip's itinerary that can be shared with a link (`shareToken`), so it survives the deletion of the original trip. An `ItineraryBookmark` is another user's bookmark of it. Aggregate: _Published itinerary_.
+- **Definition:** A published itinerary is a copy of a trip's itinerary that can be shared with a link (`shareToken`), so it survives the deletion of the original trip. An `ItineraryBookmark` is another user's bookmark of it. Aggregate: _Published itinerary_.
 
 ### Reminder (Stretch)
 

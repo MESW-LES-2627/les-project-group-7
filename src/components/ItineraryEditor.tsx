@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import {
   ChevronDown,
   ChevronLeft,
@@ -20,9 +21,10 @@ import {
   Plus,
   Star,
   Trash2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { TimePicker } from "@/components/ui/time-picker";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import ItinerarySettingsBox from "@/components/ItinerarySettingsBox";
@@ -40,7 +42,6 @@ import {
 } from "@/domain/catalog/place-details";
 import {
   ALREADY_PLANNED_MESSAGE,
-  addStopBody,
   mapCenter,
   moveOption,
   stopMapPins,
@@ -50,22 +51,31 @@ import {
   type AddablePlace,
   type EditorDay,
   type EditorStop,
+  type MoveBody,
   type StopMove,
 } from "@/domain/itinerary/itinerary-editor";
 import { discoveredPlaceId } from "@/domain/osm/osm";
 import { formatDayLabel } from "@/domain/trips/trip-labels";
-import {
-  addStop,
-  fetchStops,
-  removeStop,
-  updateStop,
-  type UpdateStopBody,
-} from "@/lib/itinerary-stops";
+import { useItineraryStops } from "@/hooks/useItineraryStops";
+import type { UndoEntry } from "@/domain/itinerary/undo-stack";
+import type { OpenPinRequest } from "@/lib/open-pin";
 import type { PlaceItem } from "@/types/place";
 import type { OsmSearchResult } from "@/types/search";
+import { stopNumbers } from "@/domain/itinerary/timetable";
 import { calculateTripAverage } from "@/domain/itinerary/trip-average";
-import { openingStatus } from "@/domain/osm/opening-hours";
-import { isOutsideHourLimits } from "@/domain/itinerary/hour-limits";
+import GeneratePanel from "@/components/GeneratePanel";
+import UndoButton from "@/components/UndoButton";
+import { LayoutToggle } from "@/components/LayoutToggle";
+import { PlannerPanes } from "@/components/PlannerPanes";
+import { usePlannerLayout } from "@/hooks/usePlannerLayout";
+import { Toaster } from "@/components/ui/sonner";
+import StopCard from "@/components/StopCard";
+import Timetable from "@/components/Timetable";
+import { stopWarnings } from "@/domain/itinerary/stop-warnings";
+import {
+  DEFAULT_DAY_END,
+  DEFAULT_DAY_START,
+} from "@/domain/itinerary/generation-input";
 import {
   isBudgetLevel,
   type ItinerarySettings,
@@ -85,7 +95,7 @@ interface ItineraryEditorProps {
 
 const SEARCH_INPUT_ID = "itinerary-place-search";
 
-type FinderTab = "search" | "saved" | "map" | "nearby";
+type FinderTab = "saved" | "map" | "nearby";
 
 const addButtonId = (dayId: string) => `add-to-day-${dayId}`;
 
@@ -98,6 +108,7 @@ function toAddable(place: PlaceItem): AddablePlace {
     address: place.address,
     category: place.category,
     priceLevel: place.priceLevel,
+    osmCharge: place.osmCharge,
   };
 }
 
@@ -127,7 +138,9 @@ export default function ItineraryEditor({
   dayEnd = null,
 }: ItineraryEditorProps) {
   const router = useRouter();
-  const [stops, setStops] = useState(initialStops);
+  const itinerary = useItineraryStops(tripId, initialStops);
+  const { layout, choose } = usePlannerLayout();
+  const { stops } = itinerary;
   // A budget is only €, €€ or €€€ (US-E4-01); anything else counts as not set.
   const initialBudget = isBudgetLevel(budgetLevel) ? budgetLevel : null;
   const [limits, setLimits] = useState<ItinerarySettings>({
@@ -144,13 +157,19 @@ export default function ItineraryEditor({
   );
   const [timeDrafts, setTimeDrafts] = useState<Record<string, string>>({});
   const [leaving, setLeaving] = useState(false);
-  const [busy, setBusy] = useState(false);
+  // Saving never locks the page: only a second add and the time field being saved wait for their answer.
+  const [addsSaving, setAddsSaving] = useState(0);
+  const [timesSaving, setTimesSaving] = useState<string[]>([]);
+  const busy = itinerary.pending > 0;
+  const adding = addsSaving > 0;
   // The error is shown next to what failed: in the plan (a stop) or in the finder (adding a place).
   const [error, setError] = useState<{
     message: string;
     area: "plan" | "find";
   } | null>(null);
   const [status, setStatus] = useState("");
+  // The wishlist places the last generation could not fit in any day (US-E8-01, AC3).
+  const [leftOut, setLeftOut] = useState<{ id: string; name: string }[]>([]);
 
   // The page opens on the first day that has stops: a trip planned from Day 2 on should not open on an empty day.
   const [targetDayId, setTargetDayId] = useState(
@@ -163,6 +182,12 @@ export default function ItineraryEditor({
   const [addTime, setAddTime] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [finder, setFinder] = useState<FinderTab>("map");
+  // A place the person asked to see on the map (the Open in map button of Saved): the map flies there and
+  // opens its pin, like the Map button of the home page (#187).
+  const [mapFocus, setMapFocus] = useState<{
+    center: [number, number];
+    request: OpenPinRequest;
+  } | null>(null);
   const [nearbyStopId, setNearbyStopId] = useState<string | null>(null);
   const hasSavedPlaces = useSavedPlaces() !== null;
 
@@ -182,10 +207,9 @@ export default function ItineraryEditor({
     setLimits({ budgetLevel: initialBudget, dayStart, dayEnd });
   }, [initialBudget, dayStart, dayEnd]);
 
-  // The page reads the stops again when something else changes the trip (router.refresh): take them, and
-  // forget the unsaved times of stops that are gone.
+  // The page reads the stops again when something else changes the trip (router.refresh): forget the
+  // unsaved times of stops that are gone.
   useEffect(() => {
-    setStops(initialStops);
     setTimeDrafts((drafts) =>
       Object.fromEntries(
         Object.entries(drafts).filter(([id]) =>
@@ -195,72 +219,73 @@ export default function ItineraryEditor({
     );
   }, [initialStops]);
 
+  // The error comes from the stops hook; it is shown next to what failed (an add in the finder).
+  useEffect(() => {
+    const failed = itinerary.error;
+    if (failed) {
+      setError({
+        message: failed.message,
+        area: failed.kind === "add" ? "find" : "plan",
+      });
+    }
+  }, [itinerary.error]);
+
   // Moves the focus after an action, once the controls are enabled again: a button that was disabled while
   // saving loses the focus, and a keyboard user would have to tab from the top of the page again.
   useEffect(() => {
-    if (focusTarget && !busy) {
+    if (focusTarget && !adding) {
       document.getElementById(focusTarget)?.focus();
       setFocusTarget(null);
     }
-  }, [focusTarget, busy]);
+  }, [focusTarget, adding]);
 
+  // The page warns before it is left while a change is being saved or a typed time is not saved.
   useEffect(() => {
-    if (unsavedTimes.length === 0) return;
+    if (!busy && unsavedTimes.length === 0) return;
 
     function warn(event: BeforeUnloadEvent) {
       event.preventDefault();
     }
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [unsavedTimes.length]);
+  }, [busy, unsavedTimes.length]);
   const dayLabel = (dayId: string) => {
     const day = days.find((item) => item.id === dayId);
     return day ? `Day ${day.dayNumber}` : "the day";
   };
 
-  async function run(
-    action: () => Promise<
-      | { ok: true; stops?: EditorStop[] }
-      | { ok: false; message: string; reload: boolean }
-    >,
+  // Starts an action and says what happened when the server has saved it. The page does not wait for it.
+  function track(
+    start: () => Promise<boolean>,
     done: string,
     onSuccess?: () => void,
-    area: "plan" | "find" = "plan"
-  ): Promise<boolean> {
-    setBusy(true);
+    isAdd = false
+  ) {
     setError(null);
     setStatus("");
+    if (isAdd) setAddsSaving((count) => count + 1);
 
-    const result = await action();
-
-    if (result.ok) {
-      if (result.stops) setStops(result.stops);
-      onSuccess?.();
-      setStatus(done);
-    } else {
-      setError({ message: result.message, area });
-      if (result.reload) {
-        const fresh = await fetchStops(tripId);
-        if (fresh.ok) setStops(fresh.stops);
+    void start().then((saved) => {
+      if (isAdd) setAddsSaving((count) => count - 1);
+      if (saved) {
+        onSuccess?.();
+        setStatus(done);
       }
-    }
-
-    setBusy(false);
-    return result.ok;
+    });
   }
 
   function add(place: AddablePlace) {
     if (!activeDayId) return;
 
-    void run(
-      () => addStop(tripId, addStopBody(activeDayId, place, addTime || null)),
+    track(
+      () => itinerary.add(place, activeDayId, addTime || null),
       `${place.name} was added to ${dayLabel(activeDayId)}.`,
       () => {
         setSearchQuery("");
         setAddTime("");
         setFocusTarget(SEARCH_INPUT_ID);
       },
-      "find"
+      true
     );
   }
 
@@ -274,12 +299,11 @@ export default function ItineraryEditor({
     const place = cityPlaces.find((item) => item.id === placeId);
     if (!place || !nearbyStop) return;
 
-    void run(
-      () =>
-        addStop(tripId, addStopBody(nearbyStop.dayId, toAddable(place), null)),
+    track(
+      () => itinerary.add(toAddable(place), nearbyStop.dayId, null),
       `${place.name} was added to ${dayLabel(nearbyStop.dayId)}.`,
       () => setFocusTarget(NEARBY_TYPE_FILTER_ID),
-      "find"
+      true
     );
   }
 
@@ -316,12 +340,21 @@ export default function ItineraryEditor({
   // "Add a place" in a day: the search opens in the panel next to the plan, with the focus in its box.
   function openSearch() {
     setError(null);
-    setFinder("search");
+    setMapFocus(null);
+    setFinder("map");
     setFocusTarget(SEARCH_INPUT_ID);
   }
 
-  function change(stop: EditorStop, body: UpdateStopBody, done: string) {
-    return run(() => updateStop(tripId, stop.id, body), done);
+  function showOnMap(placeId: string) {
+    const place = cityPlaces.find((item) => item.id === placeId);
+    if (!place) return;
+
+    setError(null);
+    setMapFocus({
+      center: [place.latitude, place.longitude],
+      request: { placeId, at: Date.now() },
+    });
+    setFinder("map");
   }
 
   function forgetDraft(stopId: string) {
@@ -336,18 +369,36 @@ export default function ItineraryEditor({
     }
   }
 
+  // The field shows the new time at once and is closed to changes until it is saved; on a refusal it goes
+  // back to the saved one.
   async function saveTime(stop: EditorStop, value: string): Promise<boolean> {
     const visitTime = value === "" ? null : value;
-    const ok = await change(
-      stop,
-      { visitTime },
-      visitTime
-        ? `${stop.place.name} is at ${visitTime}.`
-        : `${stop.place.name} has no time now.`
-    );
-    // On success the field shows the new saved time; on a refusal it goes back to the saved one.
+    setError(null);
+    setStatus("");
+    setTimesSaving((ids) => [...ids, stop.id]);
     forgetDraft(stop.id);
-    return ok;
+
+    const saved = await itinerary.setTime(stop.id, visitTime);
+
+    setTimesSaving((ids) => ids.filter((id) => id !== stop.id));
+    if (saved) {
+      setStatus(
+        visitTime
+          ? `${stop.place.name} is at ${visitTime}.`
+          : `${stop.place.name} has no time now.`
+      );
+    }
+    return saved;
+  }
+
+  // The x beside a time: a saved time is removed at once (the stop has no time and stays where it is), a time
+  // that was only typed is dropped.
+  function clearTime(stop: EditorStop) {
+    if (stop.visitTime) {
+      void saveTime(stop, "");
+    } else {
+      forgetDraft(stop.id);
+    }
   }
 
   async function saveTrip() {
@@ -355,33 +406,101 @@ export default function ItineraryEditor({
       if (!(await saveTime(stop, timeDrafts[stop.id] ?? ""))) return;
     }
 
+    // Leave only when every queued save has answered, and none failed (the error is shown instead).
     setLeaving(true);
+    if (!(await itinerary.settled())) {
+      setLeaving(false);
+      return;
+    }
+
     router.push("/trips");
     router.refresh();
   }
 
+  const removalMessage = useRef<{
+    id: string | number;
+    entry: UndoEntry;
+  } | null>(null);
+  const { top } = itinerary;
+  useEffect(() => {
+    const shown = removalMessage.current;
+    if (shown && shown.entry !== top) {
+      toast.dismiss(shown.id);
+      removalMessage.current = null;
+    }
+  }, [top]);
+
+  // A block dragged, resized or dropped on Without a time: one request, one Undo.
+  function reschedule(
+    id: string,
+    to: Parameters<typeof itinerary.reschedule>[1],
+    now: string
+  ) {
+    const name = stops.find((stop) => stop.id === id)?.place.name;
+    track(() => itinerary.reschedule(id, to), `${name}: ${now}.`);
+  }
+
   function remove(stop: EditorStop) {
-    void run(
-      () => removeStop(tripId, stop.id),
+    forgetDraft(stop.id);
+    setFocusTarget(addButtonId(stop.dayId));
+    track(
+      () => itinerary.remove(stop.id),
       `${stop.place.name} was removed from ${dayLabel(stop.dayId)}.`,
       () => {
-        forgetDraft(stop.id);
-        setFocusTarget(addButtonId(stop.dayId));
-        setStops((current) =>
-          current
-            .filter((item) => item.id !== stop.id)
-            .map((item) =>
-              item.dayId === stop.dayId && item.position > stop.position
-                ? { ...item, position: item.position - 1 }
-                : item
-            )
-        );
+        // The message can only take back its own removal, and goes when anything else is on top.
+        const entry = itinerary.topEntry();
+        if (entry?.kind !== "remove" || entry.stop.id !== stop.id) return;
+        const id = toast(`${stop.place.name} removed.`, {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              if (itinerary.topEntry() === entry) itinerary.undo(entry);
+            },
+          },
+        });
+        // The effect below may not have seen the new top yet: drop the older message here.
+        if (removalMessage.current) toast.dismiss(removalMessage.current.id);
+        removalMessage.current = { id, entry };
       }
     );
   }
 
+  // A generation replaced the stops and saved the budget level and the hour limits (US-E8-01): show them.
+  function generated(result: {
+    stops: EditorStop[];
+    settings: ItinerarySettings;
+    leftOut: { id: string; name: string }[];
+  }) {
+    itinerary.reset(result.stops);
+    setLeftOut(result.leftOut);
+    setLimits(result.settings);
+    setTimeDrafts({});
+    setError(null);
+    setStatus(
+      result.stops.length === 1
+        ? "Itinerary generated: 1 stop."
+        : `Itinerary generated: ${result.stops.length} stops.`
+    );
+    setTargetDayId(
+      (
+        days.find((day) =>
+          result.stops.some((stop) => stop.dayId === day.id)
+        ) ?? days[0]
+      )?.id ?? ""
+    );
+  }
+
+  // A place that was left out and has since been added by hand is not left out any more.
+  const stillLeftOut = leftOut.filter(
+    (place) => !stops.some((stop) => stop.place.id === place.id)
+  );
+
   const selectedDay = days.find((day) => day.id === activeDayId);
+  const dateOf = (dayId: string) =>
+    days.find((day) => day.id === dayId)?.date ?? "";
   const dayStops = (selectedDay && byDay.get(selectedDay.id)) ?? [];
+  // The pins of the selected day show the order of its stops, like the timetable
+  const numbers = stopNumbers(dayStops);
   const longDate = selectedDay
     ? formatDayLabel(selectedDay.dayNumber, selectedDay.date).split(" — ")[1]
     : "";
@@ -389,9 +508,8 @@ export default function ItineraryEditor({
   const nearbyStop = stops.find((stop) => stop.id === nearbyStopId);
   const shownFinder = finder === "nearby" && !nearbyStop ? "map" : finder;
   const finderTabs: { id: FinderTab; label: string }[] = [
-    { id: "search", label: "Search" },
     ...(hasSavedPlaces ? [{ id: "saved" as const, label: "Saved" }] : []),
-    { id: "map", label: "Map" },
+    { id: "map", label: "Search and map" },
     ...(nearbyStop ? [{ id: "nearby" as const, label: "Nearby" }] : []),
   ];
 
@@ -420,20 +538,44 @@ export default function ItineraryEditor({
           )}
         </p>
 
-        <Button
-          onClick={() => void saveTrip()}
-          onMouseDown={(event) => event.preventDefault()}
-          disabled={busy || leaving}
-        >
-          {error ? "Leave anyway" : "Done"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <UndoButton canUndo={itinerary.canUndo} onUndo={itinerary.undo} />
+          <LayoutToggle value={layout} onChange={choose} />
+          <GeneratePanel
+            tripId={tripId}
+            stopCount={stops.length}
+            disabled={busy || leaving}
+            onGenerated={generated}
+          />
+          <Button
+            onClick={() => void saveTrip()}
+            onMouseDown={(event) => event.preventDefault()}
+            disabled={leaving}
+          >
+            {error ? "Leave anyway" : "Done"}
+          </Button>
+        </div>
       </div>
+
+      <Toaster />
 
       <p role="status" aria-live="polite" className="sr-only">
         {busy ? "Saving…" : status}
       </p>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+      {stillLeftOut.length > 0 && (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+        >
+          {stillLeftOut.length === 1
+            ? "1 wishlist place did not fit any day and was left out: "
+            : `${stillLeftOut.length} wishlist places did not fit any day and were left out: `}
+          {stillLeftOut.map((place) => place.name).join(", ")}.
+        </p>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section
           aria-label="Trip price summary"
           className="rounded-2xl border border-slate-200 bg-white p-4"
@@ -484,242 +626,275 @@ export default function ItineraryEditor({
       </div>
 
       {/* The plan leads and the places to pick from support it. On a phone the panel goes under the plan. */}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start">
-        <section aria-label="Plan" className="min-w-0 space-y-3">
-          <TabStrip
-            label="Days of the trip"
-            idPrefix="day"
-            value={activeDayId}
-            onChange={(id) => {
-              setError(null);
-              setTargetDayId(id);
-            }}
-            className="flex flex-wrap gap-1.5"
-            tabs={days.map((day) => {
-              const count = byDay.get(day.id)?.length ?? 0;
-              return {
-                id: day.id,
-                ariaLabel: `Day ${day.dayNumber}, ${count === 1 ? "1 place" : `${count} places`}`,
-                label: (
-                  <>
-                    Day {day.dayNumber}
-                    {count > 0 && (
-                      <span
-                        aria-hidden
-                        className="ml-1.5 text-xs font-normal opacity-70"
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </>
-                ),
-              };
-            })}
-          />
+      <PlannerPanes
+        layout={layout}
+        plan={
+          <section aria-label="Plan" className="min-w-0 space-y-3">
+            {error?.area === "plan" && <ErrorBanner message={error.message} />}
 
-          {error?.area === "plan" && <ErrorBanner message={error.message} />}
+            {selectedDay && (
+              <div className="rounded-2xl border border-slate-200 bg-white">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+                  <div className="min-w-0">
+                    <h2 className="font-semibold leading-tight">{longDate}</h2>
+                    <p className="text-xs text-slate-500">
+                      Day {selectedDay.dayNumber} of {days.length} · {cityName}
+                    </p>
+                  </div>
+                  <Button
+                    id={addButtonId(selectedDay.id)}
+                    variant="outline"
+                    size="sm"
+                    onClick={openSearch}
+                    aria-label={`Add a place to Day ${selectedDay.dayNumber}`}
+                  >
+                    <Plus />
+                    Add a place
+                  </Button>
+                </div>
 
-          {selectedDay && (
+                {dayStops.length === 0 && (
+                  <div className="px-4 py-8 text-center">
+                    <p className="font-medium text-slate-800">
+                      Nothing planned for {longDate} yet.
+                    </p>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Pick a place on the map
+                      {hasSavedPlaces ? ", from your saved places," : ""} or
+                      search for one.
+                    </p>
+                  </div>
+                )}
+
+                <Timetable
+                  days={days}
+                  stops={stops}
+                  limits={{
+                    start: limits.dayStart ?? DEFAULT_DAY_START,
+                    end: limits.dayEnd ?? DEFAULT_DAY_END,
+                  }}
+                  activeDayId={activeDayId}
+                  onSelectDay={(id) => {
+                    setError(null);
+                    setTargetDayId(id);
+                  }}
+                  onMove={(id, to) =>
+                    reschedule(
+                      id,
+                      to,
+                      `moved to ${to.visitTime} on ${dayLabel(to.dayId)}`
+                    )
+                  }
+                  onResize={(id, durationMinutes) =>
+                    reschedule(
+                      id,
+                      { durationMinutes },
+                      `length set to ${durationMinutes} minutes`
+                    )
+                  }
+                  onClearTime={(id) =>
+                    reschedule(id, { visitTime: null }, "no time now")
+                  }
+                  warningsOf={(stop) =>
+                    stopWarnings(
+                      stop,
+                      dateOf(stop.dayId),
+                      limits.dayStart,
+                      limits.dayEnd
+                    )
+                  }
+                  renderStop={(stop, close) => {
+                    const sameDay = byDay.get(stop.dayId) ?? [];
+                    const index = sameDay.indexOf(stop);
+                    return (
+                      <StopCard
+                        stop={stop}
+                        number={
+                          stopNumbers(sameDay).get(stop.placeId) ?? index + 1
+                        }
+                        walkingMinutes={
+                          index < 1
+                            ? null
+                            : walkingMinutesBetweenStops(
+                                sameDay[index - 1],
+                                stop
+                              )
+                        }
+                        visitDate={dateOf(stop.dayId)}
+                        dayStart={limits.dayStart}
+                        dayEnd={limits.dayEnd}
+                        catalogPlace={cityPlaces.find(
+                          (place) => place.id === stop.placeId
+                        )}
+                        timeSaving={timesSaving.includes(stop.id)}
+                        moves={MOVES.map((item) => ({
+                          ...item,
+                          option: moveOption(days, stops, stop.id, item.move),
+                        }))}
+                        onMove={(body, label) =>
+                          track(
+                            () => itinerary.move(stop.id, body),
+                            `${stop.place.name}: ${label.toLowerCase()}.`
+                          )
+                        }
+                        timeValue={timeDrafts[stop.id] ?? stop.visitTime ?? ""}
+                        onTimeChange={(value) => typeTime(stop, value)}
+                        onTimeSave={() =>
+                          void saveTime(stop, timeDrafts[stop.id] ?? "")
+                        }
+                        onTimeClear={() => clearTime(stop)}
+                        onRemove={() => remove(stop)}
+                        onNearby={() => {
+                          close();
+                          openNearby(stop);
+                        }}
+                      />
+                    );
+                  }}
+                />
+              </div>
+            )}
+          </section>
+        }
+        side={
+          <section
+            aria-label="Find places"
+            className="flex min-w-0 flex-col gap-3 lg:h-full"
+          >
+            {error?.area === "find" && <ErrorBanner message={error.message} />}
+
+            <TabStrip
+              label="Where to find places"
+              idPrefix="finder"
+              value={shownFinder}
+              onChange={(id) => {
+                setError(null);
+                setMapFocus(null);
+                setFinder(id as FinderTab);
+              }}
+              className="flex gap-1.5"
+              tabs={finderTabs}
+            />
+
             <div
               role="tabpanel"
-              id="day-panel"
-              aria-labelledby={`day-tab-${selectedDay.id}`}
-              className="rounded-2xl border border-slate-200 bg-white"
+              id="finder-panel"
+              aria-labelledby={`finder-tab-${shownFinder}`}
+              // The map tab fills what is left of the pane. The lists of places may be longer than the pane.
+              className={`flex flex-col lg:min-h-0 lg:flex-1 ${shownFinder === "map" ? "" : "lg:overflow-y-auto"}`}
             >
-              <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-                <div className="min-w-0">
-                  <h2 className="font-semibold leading-tight">{longDate}</h2>
-                  <p className="text-xs text-slate-500">
-                    Day {selectedDay.dayNumber} of {days.length} · {cityName}
-                  </p>
-                </div>
-                <Button
-                  id={addButtonId(selectedDay.id)}
-                  variant="outline"
-                  size="sm"
-                  onClick={openSearch}
-                  disabled={busy}
-                  aria-label={`Add a place to Day ${selectedDay.dayNumber}`}
-                >
-                  <Plus />
-                  Add a place
-                </Button>
-              </div>
+              {shownFinder === "saved" && (
+                <PlannerSavedPlaces
+                  cityName={cityName}
+                  cityPlaceIds={new Set(cityPlaces.map((place) => place.id))}
+                  plannedIds={new Set(stops.map((stop) => stop.placeId))}
+                  dayLabel={dayLabel(activeDayId)}
+                  disabled={adding || !activeDayId}
+                  onAdd={addSavedPlace}
+                  onShowOnMap={showOnMap}
+                />
+              )}
 
-              {dayStops.length === 0 ? (
-                <div className="px-4 py-8 text-center">
-                  <p className="font-medium text-slate-800">
-                    Nothing planned for {longDate} yet.
-                  </p>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Pick a place on the map
-                    {hasSavedPlaces ? ", from your saved places," : ""} or
-                    search for one.
-                  </p>
-                </div>
-              ) : (
-                <ol className="px-4">
-                  {dayStops.map((stop, index) => (
-                    <StopCard
-                      key={stop.id}
-                      stop={stop}
-                      walkingMinutes={
-                        index === 0
-                          ? null
-                          : walkingMinutesBetweenStops(
-                              dayStops[index - 1],
-                              stop
-                            )
-                      }
-                      visitDate={selectedDay.date}
-                      dayStart={limits.dayStart}
-                      dayEnd={limits.dayEnd}
-                      catalogPlace={cityPlaces.find(
-                        (place) => place.id === stop.placeId
+              {shownFinder === "nearby" && nearbyStop && (
+                // One type filter per stop: the panel of another stop starts with All types.
+                <NearbySuggestions
+                  key={nearbyStop.id}
+                  originName={nearbyStop.place.name}
+                  origin={nearbyStop.place}
+                  places={cityPlaces}
+                  plannedIds={new Set(stops.map((stop) => stop.placeId))}
+                  dayLabel={dayLabel(nearbyStop.dayId)}
+                  disabled={adding}
+                  onAdd={addNearby}
+                />
+              )}
+
+              {shownFinder === "map" && (
+                <div className="flex flex-col gap-3 lg:min-h-0 lg:flex-1">
+                  {/* The search is above the map: a result is added to the day, like a pin of the map */}
+                  <div className="relative z-10 space-y-2 rounded-2xl border border-slate-200 bg-white p-3">
+                    <p className="text-sm text-slate-600">
+                      Adding to{" "}
+                      <span className="font-medium text-slate-900">
+                        {selectedDay
+                          ? `Day ${selectedDay.dayNumber}`
+                          : "the day"}
+                      </span>
+                      , {longDate}. Without a time, the place goes at the end of
+                      the day.
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                      <div className="space-y-1">
+                        <Label htmlFor={SEARCH_INPUT_ID}>Place</Label>
+                        <PlaceSearchAutocomplete
+                          inputId={SEARCH_INPUT_ID}
+                          searchQuery={searchQuery}
+                          onSearchChange={setSearchQuery}
+                          localPlaces={cityPlaces}
+                          cityName={cityName}
+                          onSelectLocalPlace={addLocalPlace}
+                          onSelectOsmPlace={addOsmPlace}
+                          disabled={adding}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label
+                          id="add-place-time-label"
+                          htmlFor="add-place-time"
+                        >
+                          Visit time (optional)
+                        </Label>
+                        <TimePicker
+                          id="add-place-time"
+                          labelId="add-place-time-label"
+                          value={addTime}
+                          onChange={setAddTime}
+                          disabled={adding}
+                          className="sm:w-40"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="relative z-0 flex flex-col gap-2 lg:min-h-0 lg:flex-1">
+                    {/* The map takes what is left of its pane; the pane has a height of its own in every layout */}
+                    <MapWrapper
+                      heightClassName="h-[440px] lg:h-auto lg:min-h-[24rem] lg:flex-1"
+                      // Only the pins of the day get a copy: the others keep their object, so the memo of
+                      // a pin holds and the map does not redraw every marker on each render of the editor
+                      places={pins.map((pin) =>
+                        numbers.has(pin.id)
+                          ? { ...pin, number: numbers.get(pin.id) }
+                          : pin
                       )}
-                      busy={busy}
-                      moves={MOVES.map((item) => ({
-                        ...item,
-                        option: moveOption(days, stops, stop.id, item.move),
-                      }))}
-                      onMove={(body, label) =>
-                        void change(
-                          stop,
-                          body,
-                          `${stop.place.name}: ${label.toLowerCase()}.`
-                        )
+                      center={center}
+                      zoom={13}
+                      selectedCenter={mapFocus?.center ?? null}
+                      openPin={mapFocus?.request ?? null}
+                      keepOpenedPin
+                      addAction={
+                        activeDayId
+                          ? {
+                              label: `Add to ${dayLabel(activeDayId)}`,
+                              disabled: adding,
+                              onAdd: addFromMap,
+                            }
+                          : undefined
                       }
-                      timeValue={timeDrafts[stop.id] ?? stop.visitTime ?? ""}
-                      onTimeChange={(value) => typeTime(stop, value)}
-                      onTimeSave={() =>
-                        void saveTime(stop, timeDrafts[stop.id] ?? "")
-                      }
-                      onRemove={() => remove(stop)}
-                      onNearby={() => openNearby(stop)}
                     />
-                  ))}
-                </ol>
+                    <p className="text-sm text-slate-500">
+                      Click a pin to add the place to {dayLabel(activeDayId)}.{" "}
+                      {plannedCount === 1
+                        ? "1 place is planned."
+                        : `${plannedCount} places are planned.`}
+                    </p>
+                  </div>
+                </div>
               )}
             </div>
-          )}
-        </section>
-
-        <section
-          aria-label="Find places"
-          className="min-w-0 space-y-3 lg:sticky lg:top-4"
-        >
-          {error?.area === "find" && <ErrorBanner message={error.message} />}
-
-          <TabStrip
-            label="Where to find places"
-            idPrefix="finder"
-            value={shownFinder}
-            onChange={(id) => {
-              setError(null);
-              setFinder(id as FinderTab);
-            }}
-            className="flex gap-1.5"
-            tabs={finderTabs}
-          />
-
-          <div
-            role="tabpanel"
-            id="finder-panel"
-            aria-labelledby={`finder-tab-${shownFinder}`}
-          >
-            {shownFinder === "search" && (
-              <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-                <p className="text-sm text-slate-600">
-                  Adding to{" "}
-                  <span className="font-medium text-slate-900">
-                    {selectedDay ? `Day ${selectedDay.dayNumber}` : "the day"}
-                  </span>
-                  , {longDate}.
-                </p>
-                <div className="space-y-1">
-                  <Label htmlFor={SEARCH_INPUT_ID}>Place</Label>
-                  <PlaceSearchAutocomplete
-                    inputId={SEARCH_INPUT_ID}
-                    searchQuery={searchQuery}
-                    onSearchChange={setSearchQuery}
-                    localPlaces={cityPlaces}
-                    cityName={cityName}
-                    onSelectLocalPlace={addLocalPlace}
-                    onSelectOsmPlace={addOsmPlace}
-                    disabled={busy}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="add-place-time">Visit time (optional)</Label>
-                  <Input
-                    id="add-place-time"
-                    type="time"
-                    value={addTime}
-                    onChange={(event) => setAddTime(event.target.value)}
-                    disabled={busy}
-                    className="sm:w-32"
-                  />
-                </div>
-                <p className="text-xs text-slate-500">
-                  Without a time, the place goes at the end of the day.
-                </p>
-              </div>
-            )}
-
-            {shownFinder === "saved" && (
-              <PlannerSavedPlaces
-                cityName={cityName}
-                cityPlaceIds={new Set(cityPlaces.map((place) => place.id))}
-                plannedIds={new Set(stops.map((stop) => stop.placeId))}
-                dayLabel={dayLabel(activeDayId)}
-                disabled={busy || !activeDayId}
-                onAdd={addSavedPlace}
-              />
-            )}
-
-            {shownFinder === "nearby" && nearbyStop && (
-              // One type filter per stop: the panel of another stop starts with All types.
-              <NearbySuggestions
-                key={nearbyStop.id}
-                originName={nearbyStop.place.name}
-                origin={nearbyStop.place}
-                places={cityPlaces}
-                plannedIds={new Set(stops.map((stop) => stop.placeId))}
-                dayLabel={dayLabel(nearbyStop.dayId)}
-                disabled={busy}
-                onAdd={addNearby}
-              />
-            )}
-
-            {shownFinder === "map" && (
-              <div className="space-y-2">
-                {/* Beside the days (from 1024 px) the map reaches the bottom of the screen, never below 440 px (#187) */}
-                <MapWrapper
-                  heightClassName="h-[440px] lg:h-[calc(100dvh-20.5rem)] lg:min-h-[440px]"
-                  places={pins}
-                  center={center}
-                  zoom={13}
-                  addAction={
-                    activeDayId
-                      ? {
-                          label: `Add to ${dayLabel(activeDayId)}`,
-                          disabled: busy,
-                          onAdd: addFromMap,
-                        }
-                      : undefined
-                  }
-                />
-                <p className="text-sm text-slate-500">
-                  Click a pin to add the place to {dayLabel(activeDayId)}.{" "}
-                  {plannedCount === 1
-                    ? "1 place is planned."
-                    : `${plannedCount} places are planned.`}
-                </p>
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
+          </section>
+        }
+      />
     </div>
   );
 }
@@ -802,311 +977,5 @@ function TabStrip({
         );
       })}
     </div>
-  );
-}
-
-interface StopCardProps {
-  stop: EditorStop;
-  walkingMinutes: number | null;
-  visitDate: string;
-  dayStart: string | null;
-  dayEnd: string | null;
-  busy: boolean;
-  moves: {
-    move: StopMove;
-    label: string;
-    Icon: typeof ChevronUp;
-    option: ReturnType<typeof moveOption>;
-  }[];
-  onMove: (body: UpdateStopBody, label: string) => void;
-  timeValue: string;
-  onTimeChange: (value: string) => void;
-  onTimeSave: () => void;
-  onRemove: () => void;
-  onNearby: () => void;
-  // The catalog place of the stop; a place found on OpenStreetMap is not there, so it has no rating or page.
-  catalogPlace?: PlaceItem;
-}
-
-function StopCard({
-  stop,
-  walkingMinutes,
-  visitDate,
-  dayStart,
-  dayEnd,
-  busy,
-  moves,
-  onMove,
-  timeValue,
-  onTimeChange,
-  onTimeSave,
-  onRemove,
-  onNearby,
-  catalogPlace,
-}: StopCardProps) {
-  const config = getCategoryConfig(stop.place.category);
-  const timeId = `stop-time-${stop.id}`;
-  const removeId = `remove-${stop.id}`;
-  // Removing asks first: a stray click must not delete a stop, and there is no undo.
-  const [confirming, setConfirming] = useState(false);
-  const returnFocus = useRef(false);
-
-  // The question goes away with Cancel, Escape, or another change starting, and the focus goes back to the
-  // trash button once it is enabled again (a refused removal keeps the stop, a removal that worked has none).
-  useEffect(() => {
-    if (busy) setConfirming(false);
-  }, [busy]);
-  useEffect(() => {
-    if (!confirming && !busy && returnFocus.current) {
-      returnFocus.current = false;
-      document.getElementById(removeId)?.focus();
-    }
-  }, [confirming, busy, removeId]);
-
-  const savedTime = stop.visitTime;
-
-  const opening = savedTime
-    ? openingStatus(
-        stop.place.openingHours,
-        new Date(`${visitDate}T00:00:00Z`),
-        savedTime
-      )
-    : null;
-
-  const outsidePersonalHours = isOutsideHourLimits(dayStart, dayEnd, savedTime);
-
-  return (
-    <li className="grid grid-cols-[5.25rem_minmax(0,1fr)] gap-x-3 border-b border-slate-100 py-3.5 last:border-b-0">
-      {walkingMinutes !== null && (
-        <p className="col-start-2 mb-2 text-xs text-slate-600">
-          <span aria-hidden="true">
-            {walkingEstimateLabel(walkingMinutes).visible}
-          </span>
-          <span className="sr-only">
-            {walkingEstimateLabel(walkingMinutes).spoken}
-          </span>
-        </p>
-      )}
-      <div className="col-start-1 pt-0.5">
-        <label htmlFor={timeId} className="sr-only">
-          Visit time of {stop.place.name}
-        </label>
-        <TimeField
-          id={timeId}
-          value={timeValue}
-          changed={timeValue !== (stop.visitTime ?? "")}
-          disabled={busy}
-          onChange={onTimeChange}
-          onSave={onTimeSave}
-        />
-      </div>
-
-      <div className="min-w-0">
-        <div className="flex items-start gap-2">
-          <span
-            aria-hidden
-            className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600"
-          >
-            {stop.position}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium" title={stop.place.name}>
-              {stop.place.name}
-            </p>
-            <p className="truncate text-xs text-slate-600">
-              <span className={config.textColor}>{config.label}</span>
-              {stop.place.address && ` · ${stop.place.address}`}
-            </p>
-
-            <p className="mt-1 text-xs text-slate-600">
-              {isPriceLevel(stop.place.priceLevel)
-                ? `Price: ${formatPriceLevel(stop.place.priceLevel)}`
-                : "Price unknown"}
-            </p>
-
-            {opening === "outside" && (
-              <p role="status" className="mt-1 text-xs text-amber-700">
-                Warning: visit is outside the place&apos;s opening hours.
-              </p>
-            )}
-
-            {opening === "unknown" && (
-              <p className="mt-1 text-xs text-slate-500">
-                Opening hours unknown.
-              </p>
-            )}
-
-            {outsidePersonalHours && (
-              <p role="status" className="mt-1 text-xs text-amber-700">
-                Warning: visit is outside your preferred daily hours.
-              </p>
-            )}
-
-            {catalogPlace && (
-              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-600">
-                <Star
-                  aria-hidden
-                  className="h-3 w-3 fill-amber-500 text-amber-500"
-                />
-                {formatAverageRating(catalogPlace.averageRating)} ·{" "}
-                {formatReviewCount(catalogPlace.reviewCount)}
-                <a
-                  href={`/places/${catalogPlace.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Details and reviews of ${stop.place.name} (opens in a new tab)`}
-                  className="ml-auto inline-flex items-center gap-0.5 rounded text-indigo-600 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-2"
-                >
-                  Details
-                  <ExternalLink aria-hidden className="h-3 w-3" />
-                </a>
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1">
-          <div className="flex gap-0.5">
-            {moves.map(({ move, label, Icon, option }) => {
-              const unavailable = busy || !option.available;
-              const reason = option.available ? null : option.reason;
-              const reasonId = `move-reason-${stop.id}-${move}`;
-
-              return (
-                <Button
-                  key={move}
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 w-7 px-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
-                  aria-label={`${label}: ${stop.place.name}`}
-                  title={reason ?? label}
-                  // aria-disabled, not disabled: the button keeps the focus while the change is saved and
-                  // when the stop reaches the end of its day, and the reason can be read
-                  aria-disabled={unavailable}
-                  aria-describedby={reason ? reasonId : undefined}
-                  onClick={() => {
-                    if (!unavailable && option.available)
-                      onMove(option.body, label);
-                  }}
-                >
-                  <Icon />
-                  {reason && (
-                    <span id={reasonId} className="sr-only">
-                      {reason}
-                    </span>
-                  )}
-                </Button>
-              );
-            })}
-          </div>
-
-          <div
-            className="flex items-center gap-0.5"
-            onKeyDown={(event) => {
-              if (confirming && event.key === "Escape") {
-                returnFocus.current = true;
-                setConfirming(false);
-              }
-            }}
-          >
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 gap-1 px-2 text-xs [@media(pointer:coarse)]:h-11"
-              aria-label={`Nearby places for ${stop.place.name}`}
-              disabled={busy}
-              onClick={onNearby}
-            >
-              <MapPin />
-              Nearby
-            </Button>
-            {confirming ? (
-              <>
-                <Button
-                  autoFocus
-                  variant="outline"
-                  size="sm"
-                  className="h-7 px-2 text-xs [@media(pointer:coarse)]:h-11"
-                  aria-label={`Cancel remove ${stop.place.name}`}
-                  onClick={() => {
-                    returnFocus.current = true;
-                    setConfirming(false);
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  className="h-7 px-2 text-xs [@media(pointer:coarse)]:h-11"
-                  aria-label={`Confirm remove ${stop.place.name}`}
-                  disabled={busy}
-                  onClick={() => {
-                    returnFocus.current = true;
-                    setConfirming(false);
-                    onRemove();
-                  }}
-                >
-                  Remove
-                </Button>
-              </>
-            ) : (
-              <Button
-                id={removeId}
-                variant="ghost"
-                size="sm"
-                className="h-7 w-7 px-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
-                aria-label={`Remove ${stop.place.name}`}
-                title="Remove"
-                disabled={busy}
-                onClick={() => setConfirming(true)}
-              >
-                <Trash2 />
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-interface TimeFieldProps {
-  id: string;
-  value: string;
-  changed: boolean;
-  disabled: boolean;
-  onChange: (value: string) => void;
-  onSave: () => void;
-}
-
-function TimeField({
-  id,
-  value,
-  changed,
-  disabled,
-  onChange,
-  onSave,
-}: TimeFieldProps) {
-  return (
-    <Input
-      id={id}
-      type="time"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      onBlur={() => {
-        if (changed) onSave();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          if (changed) onSave();
-        }
-      }}
-      readOnly={disabled}
-      aria-busy={disabled}
-      title="Visit time"
-      className="h-8 w-full px-2 text-sm"
-    />
   );
 }

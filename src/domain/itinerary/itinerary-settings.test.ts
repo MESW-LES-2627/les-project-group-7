@@ -11,6 +11,7 @@ import { VISIT_TIME_ERROR } from "./visit-time";
 
 const empty = { budgetLevel: null, dayStart: null, dayEnd: null };
 
+// @covers US-E4-01 AC9 AC10
 describe("isBudgetLevel", () => {
   it("accepts €, €€ and €€€", () => {
     expect(isBudgetLevel("€")).toBe(true);

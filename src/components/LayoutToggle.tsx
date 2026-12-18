@@ -1,0 +1,61 @@
+"use client";
+
+import { Columns2, Map, Rows2 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
+export type PlannerLayout = "side-by-side" | "map-below" | "map-only";
+
+const OPTIONS: { layout: PlannerLayout; label: string; Icon: LucideIcon }[] = [
+  {
+    layout: "side-by-side",
+    label: "Plan and map side by side",
+    Icon: Columns2,
+  },
+  { layout: "map-below", label: "Map below the plan", Icon: Rows2 },
+  { layout: "map-only", label: "Map only", Icon: Map },
+];
+
+interface LayoutToggleProps {
+  value: PlannerLayout;
+  onChange(layout: PlannerLayout): void;
+}
+
+/** Three buttons, as in VS Code, to choose how the planner shows the plan and the map, or the map alone. */
+export function LayoutToggle({ value, onChange }: LayoutToggleProps) {
+  return (
+    <TooltipProvider delayDuration={300}>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        aria-label="Layout of the planner"
+        value={value}
+        // Radix reports "" when the pressed button is clicked again: a layout is always chosen.
+        onValueChange={(next) => next && onChange(next as PlannerLayout)}
+        className="gap-0 max-lg:hidden"
+      >
+        {OPTIONS.map(({ layout, label, Icon }) => (
+          <Tooltip key={layout}>
+            <TooltipTrigger asChild>
+              <ToggleGroupItem
+                value={layout}
+                aria-label={label}
+                className="rounded-none first:rounded-l-lg last:rounded-r-lg"
+              >
+                <Icon aria-hidden />
+              </ToggleGroupItem>
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>
+        ))}
+      </ToggleGroup>
+    </TooltipProvider>
+  );
+}

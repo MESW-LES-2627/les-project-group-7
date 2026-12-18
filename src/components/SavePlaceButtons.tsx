@@ -6,8 +6,14 @@
  * login page instead.
  */
 
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { Bookmark, Heart, type LucideIcon } from "lucide-react";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import {
   SAVED_PLACE_LABELS,
@@ -15,6 +21,8 @@ import {
   type SavedPlaceType,
 } from "@/domain/saved-places/saved-places";
 import { useSavedPlaces } from "./SavedPlacesProvider";
+import { useSavedLists } from "./SavedListsProvider";
+import AddToListMenu from "./AddToListMenu";
 
 const ICONS: Record<SavedPlaceType, LucideIcon> = {
   WISHLIST: Heart,
@@ -42,6 +50,9 @@ export default function SavePlaceButtons({
   className,
 }: SavePlaceButtonsProps) {
   const savedPlaces = useSavedPlaces();
+  const lists = useSavedLists();
+  const [listPickerOpen, setListPickerOpen] = useState(false);
+  const bookmarkButton = useRef<HTMLButtonElement>(null);
 
   if (!savedPlaces || place.isDiscovered) {
     return null;
@@ -83,9 +94,12 @@ export default function SavePlaceButtons({
         const action = saved ? labels.remove : labels.add;
         const unavailable = savedPlaces.status !== "ready";
 
-        return (
+        const offerLists = type === "BOOKMARK" && lists !== null;
+
+        const button = (
           <button
             key={type}
+            ref={type === "BOOKMARK" ? bookmarkButton : undefined}
             type="button"
             aria-pressed={saved}
             aria-label={compact ? `${action}: ${place.name}` : undefined}
@@ -94,8 +108,15 @@ export default function SavePlaceButtons({
             // aria-disabled, not disabled, while the request runs: a disabled button loses the focus and a
             // keyboard user would have to tab from the top of the page again.
             aria-disabled={pending || undefined}
-            onClick={() => {
-              if (!pending) void savedPlaces.toggle(place, type);
+            onClick={async () => {
+              if (pending) return;
+              if (offerLists && !saved) {
+                setListPickerOpen(true);
+                const bookmarked = await savedPlaces.toggle(place, type);
+                if (!bookmarked) setListPickerOpen(false);
+                return;
+              }
+              void savedPlaces.toggle(place, type);
             }}
             className={cn(
               base,
@@ -110,6 +131,34 @@ export default function SavePlaceButtons({
             />
             {!compact && (saved ? labels.saved : labels.add)}
           </button>
+        );
+
+        if (!offerLists) return button;
+
+        return (
+          <Popover
+            key={type}
+            open={listPickerOpen}
+            onOpenChange={setListPickerOpen}
+          >
+            <PopoverAnchor asChild>{button}</PopoverAnchor>
+            <PopoverContent
+              aria-label={`Add ${place.name} to a list`}
+              className="z-[1000] w-72"
+              align="start"
+              // The button is the anchor and not the trigger, so Radix has nowhere to return the focus to
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                bookmarkButton.current?.focus();
+              }}
+            >
+              <AddToListMenu
+                place={place}
+                open={listPickerOpen}
+                heading="Bookmarked. Add it to a list?"
+              />
+            </PopoverContent>
+          </Popover>
         );
       })}
     </div>

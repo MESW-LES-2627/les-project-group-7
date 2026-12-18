@@ -41,6 +41,8 @@ function makeRequest(body: unknown, method = "POST"): Request {
   });
 }
 
+// @covers US-D1-01 AC1 AC2 AC3 AC4 AC6
+// @covers US-D2-02 AC3
 describe("POST /api/saved-places", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -232,7 +234,7 @@ describe("DELETE /api/saved-places", () => {
     });
   });
 
-  it("removes a place from bookmarks (AC3)", async () => {
+  it("removes a place from bookmarks and cascades across all of the user's lists (US-D1-01 AC3, US-D2-02 AC3)", async () => {
     const response = await DELETE(
       makeRequest({ placeId: "place-1", type: "BOOKMARK" }, "DELETE")
     );

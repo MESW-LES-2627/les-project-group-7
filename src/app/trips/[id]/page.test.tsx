@@ -64,6 +64,7 @@ function mockStop(id: string, dayId: string, position: number, name: string) {
     placeId: `p-${id}`,
     position,
     visitTime: position === 1 ? "10:00" : null,
+    durationMinutes: null,
     place: {
       id: `p-${id}`,
       name,
@@ -83,6 +84,7 @@ beforeEach(() => {
   getSession.mockResolvedValue({ user: { id: "u1" } });
 });
 
+// @covers US-E1-01 AC2
 describe("TripPage", () => {
   it("shows Day 1, Day 2 and Day 3 with their dates, in order (AC2)", async () => {
     findFirst.mockResolvedValue(mockTrip());
@@ -96,10 +98,15 @@ describe("TripPage", () => {
     expect(html).toContain("3 days");
     expect(html).toContain("Delete trip");
     expect(html).toContain("Edit trip");
-    const tabs = [
-      ...html.matchAll(/role="tab"[^>]*aria-label="(Day \d+), 0 places"/g),
+    // the header of each day in the timetable is a button that chooses the day
+    const headers = [
+      ...html.matchAll(/<button[^>]*aria-label="(Day \d+), 0 places"/g),
     ];
-    expect(tabs.map((match) => match[1])).toEqual(["Day 1", "Day 2", "Day 3"]);
+    expect(headers.map((match) => match[1])).toEqual([
+      "Day 1",
+      "Day 2",
+      "Day 3",
+    ]);
     expect(html).toContain("Nothing planned for Tue 1 Dec 2026 yet.");
   });
 
@@ -115,8 +122,8 @@ describe("TripPage", () => {
     expect(html.indexOf("Serralves")).toBeLessThan(
       html.indexOf("Casa da Música")
     );
-    expect(html).toContain('value="10:00"');
-    expect(html).toContain("Remove Serralves");
+    // The time is in the server HTML, in 24 hours, in the block of the stop (its fields are in its popover)
+    expect(html).toMatch(/aria-label="Serralves, 10:00 to \d\d:\d\d"/);
     expect(html).toContain("Done");
     expect(html).toMatch(
       /href="\/trips"[^>]*>(<svg.*?<\/svg>)?Back to My trips/

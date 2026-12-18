@@ -116,7 +116,7 @@ When we do not know a value, such as a price level or opening hours, we leave it
 | Problem                                                                                                                                                                                                                                                                                                                                           | How we found it                                                                                                         | Fix                                                                                                                                                                                                                                                    |
 | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The Stops API ran every change in a serializable transaction. Two parallel moves deadlocked and the person got a 500, and in a rare case a change that was not saved. When several changes arrived together, all but one failed with "try again".                                                                                                 | Calling the API with parallel requests against a real PostgreSQL, while reviewing #157. The unit tests did not show it. | Every writer locks the itinerary first (`FOR NO KEY UPDATE`), the transaction is read committed, and a deadlock that still happens is answered 409 and not 500 ([#161](https://github.com/MESW-LES-2627/les-project-group-7/pull/161)). Convention 12. |
-| The planner of #61 was merged working, but it was a form above columns that scrolled sideways, with no map to choose from, and a stop said nothing about its place. A review by a tool had not said anything about it: on #158 the only review was a Copilot comment that said it could not review because of quota, and no teammate approved it. | Using the page on 19 Nov, after the merge.                                                                              | A usability review of the whole demo scenario in Iteration 3, a redesign of the planner ([#174](https://github.com/MESW-LES-2627/les-project-group-7/pull/174)), and convention 11.                                                                    |
+| The planner of #61 was merged working, but it was a form above columns that scrolled sideways, with no map to choose from, and a stop said nothing about its place. A review by a tool had not said anything about it. On #158 the only review was a Copilot comment that said it could not review because of quota, and no teammate approved it. | Using the page on 19 Nov, after the merge.                                                                              | A usability review of the whole demo scenario in Iteration 3, a redesign of the planner ([#174](https://github.com/MESW-LES-2627/les-project-group-7/pull/174)), and convention 11.                                                                    |
 | The header of the logged-in pages was 411 px wide with the link "My places", and 467 px with the link of #166, so every page scrolled sideways on a phone. The two pull requests also conflicted in the same file.                                                                                                                                | The review of #160 and #166, with a real browser at 390 px.                                                             | The username is only for screen readers below `sm`, and the two links were solved together.                                                                                                                                                            |
 
 ### How we checked the work
@@ -141,7 +141,7 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 
 ### What the team used it for
 
-- GalaxyXYZ888: I used Claude Code to review the pull requests ([#194](https://github.com/MESW-LES-2627/les-project-group-7/pull/194), [#195](https://github.com/MESW-LES-2627/les-project-group-7/pull/195), [#196](https://github.com/MESW-LES-2627/les-project-group-7/pull/196), [#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198) and [#199](https://github.com/MESW-LES-2627/les-project-group-7/pull/199)). It built the merged tree of `dev` and the pull request, ran the type check, the tests and the format check, and tested the pages in a real browser with a real database before I wrote anything on GitHub. After that i did manual testing for every pull request reviewed in my local branch. I used it for the fix of the city of a place found on the map and then reviewed ([#197](https://github.com/MESW-LES-2627/les-project-group-7/pull/197)), and for the fixes, the tests and the documentation of the pipeline ([#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152)). I also used it to write the drafts of the claim and the stories of this iteration ([#200](https://github.com/MESW-LES-2627/les-project-group-7/pull/200)), and to bring the glossary, the user stories, the deployment guide and the README up to date.
+- GalaxyXYZ888: I used Claude Code to review the pull requests ([#194](https://github.com/MESW-LES-2627/les-project-group-7/pull/194), [#195](https://github.com/MESW-LES-2627/les-project-group-7/pull/195), [#196](https://github.com/MESW-LES-2627/les-project-group-7/pull/196), [#198](https://github.com/MESW-LES-2627/les-project-group-7/pull/198) and [#199](https://github.com/MESW-LES-2627/les-project-group-7/pull/199)). It built the merged tree of `dev` and the pull request, ran the type check, the tests and the format check, and tested the pages in a real browser with a real database before I wrote anything on GitHub. After that I did manual testing for every pull request reviewed in my local branch. I used it for the fix of the city of a place found on the map and then reviewed ([#197](https://github.com/MESW-LES-2627/les-project-group-7/pull/197)), and for the fixes, the tests and the documentation of the pipeline ([#152](https://github.com/MESW-LES-2627/les-project-group-7/pull/152)). I also used it to write the drafts of the claim and the stories of this iteration ([#200](https://github.com/MESW-LES-2627/les-project-group-7/pull/200)), and to bring the glossary, the user stories, the deployment guide and the README up to date.
 - joaopachecowork1: I used Claude Code for the opening-hours check
   ([#181](https://github.com/MESW-LES-2627/les-project-group-7/pull/181)), the nearby ranking
   ([#183](https://github.com/MESW-LES-2627/les-project-group-7/pull/183)) and the suggestions panel on a stop
@@ -192,5 +192,106 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 ### Tools
 
 - Claude Code (Anthropic)
-- Chat GPT (OpenAI)
+- ChatGPT (OpenAI)
 - Gemini (Google)
+
+## Iteration 4 (4 to 18 Dec 2026)
+
+### What the team used it for
+
+- JorgeCaldas78: I used ChatGPT to help implement and test the helpful votes backend
+  ([#235](https://github.com/MESW-LES-2627/les-project-group-7/pull/235)) and frontend
+  ([#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238)).
+  During the frontend review, we found that vote counts and voting states could become
+  inconsistent between the review modal and the place page. I used ChatGPT to help analyse
+  and fix the synchronisation, including cases where stale server responses could overwrite
+  a confirmed vote. I checked the changes by reviewing the code, running targeted unit
+  tests and running the full test suite. I also used ChatGPT to update the release
+  documentation ([#245](https://github.com/MESW-LES-2627/les-project-group-7/pull/245))
+  and address documentation validation issues caused by differences between Windows
+  and Linux. I verified the changes using Prettier, documentation validation and the CI
+  results. For #207, I used ChatGPT to help organise the demo scenarios, prepare the
+  usability test tasks and document the results. I performed the functional tests
+  manually in DEV and collected feedback from a teammate.
+- joaopachecowork1: I used Claude Code for the planner usability pass (#236): the stored stop duration and its
+  migration, the Undo rules and the `useItineraryStops` hook, the timetable, dragging, resizing and keyboard moves of
+  stops, the resizable panes, ADR-013 and the diagrams
+  ([#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237)). I used it for the tests that raised the
+  coverage and its thresholds (#223, same pull request), and to review the frontend of the helpful votes
+  ([#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238)) before approving it.
+- GalaxyXYZ888: I used Claude Code for the input of the generator and the Generate button with its replace confirmation
+  ([#213](https://github.com/MESW-LES-2627/les-project-group-7/pull/213),
+  [#216](https://github.com/MESW-LES-2627/les-project-group-7/pull/216)), the OpenStreetMap charge tag
+  ([#214](https://github.com/MESW-LES-2627/les-project-group-7/pull/214)), the ticket price on the place page
+  ([#241](https://github.com/MESW-LES-2627/les-project-group-7/pull/241)) and the retry of the migration step in the
+  deploy ([#227](https://github.com/MESW-LES-2627/les-project-group-7/pull/227)). I used it to review teammates' pull
+  requests, among them [#211](https://github.com/MESW-LES-2627/les-project-group-7/pull/211),
+  [#222](https://github.com/MESW-LES-2627/les-project-group-7/pull/222),
+  [#229](https://github.com/MESW-LES-2627/les-project-group-7/pull/229),
+  [#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231),
+  [#233](https://github.com/MESW-LES-2627/les-project-group-7/pull/233),
+  [#235](https://github.com/MESW-LES-2627/les-project-group-7/pull/235),
+  [#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237) and
+  [#244](https://github.com/MESW-LES-2627/les-project-group-7/pull/244), and to write fixes into
+  [#229](https://github.com/MESW-LES-2627/les-project-group-7/pull/229),
+  [#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231),
+  [#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237) and
+  [#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238). For every pull request that Claude Code helped
+  me review, I also reviewed it myself and tested it locally on my own machine.
+- mclcavalcante: I used Claude Code for the Lists block of the Saved page
+  ([#239](https://github.com/MESW-LES-2627/les-project-group-7/pull/239)) and the Add to list menu on Saved, the place
+  page and the Bookmark button ([#240](https://github.com/MESW-LES-2627/les-project-group-7/pull/240)), with their
+  tests. I reviewed what it wrote myself, especially the tests, to make sure the code did what I asked and was good
+  code. It wrote code comments that our rules do not want; I found them by reading the diff before the review and
+  removed them in their own commit. I checked the result with tsc, lint, prettier, knip, the unit tests and the
+  coverage, and by going through the acceptance criteria on the Saved page and the place page with the seeded demo
+  user.
+- alamindawancmt: I used Antigravity to write the main code and the unit tests of the Lists API (#48) and of the List
+  entries API and bookmark cascade (#51,
+  [#234](https://github.com/MESW-LES-2627/les-project-group-7/pull/234)). After that I reviewed the code myself to make
+  sure it matched our project rules and requirements: the check of the login and of the owner, so that one user cannot
+  reach the lists of another, the validation kept clean, and the right error messages. I did the branch cleanup by hand
+  (removing duplicate code and updating the criteria table) and ran the type check, the formatting and the tests on my
+  own machine to confirm that everything worked.
+
+### Problems we found in code written with AI
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| The tests of the itinerary editor render the whole editor, so with the suite running in parallel 2 of 4 runs went past the default 5 s of a test. | Running `npm run test:coverage` four times in a row before the pull request. | A timeout of 20 s for those tests, and a check that the CI runs them in time. |
+| The `.puml` files of the diagrams were updated, but their PNG files were not: there was no PlantUML on the computer of the author. | Comparing the diagram files with the list of changed files before the pull request. | The `.puml` files are the source. The PNG files of `component-diagram`, `pattern-flyweight-pins` and `pattern-virtual-proxy-map` were generated again with PlantUML and match them. |
+| The Generate panel said wishlist places are always included, but the ones that fit no day were dropped without a word ([#216](https://github.com/MESW-LES-2627/les-project-group-7/pull/216)). | A teammate's review. | The left-out places are listed and the panel text says so. |
+| A place with a ticket price still showed "Price unknown" next to it ([#241](https://github.com/MESW-LES-2627/les-project-group-7/pull/241)). | Opening the page before the pull request. | The label is not shown when there is a ticket price. |
+
+### Problems found in pull requests by reviewing them with AI
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| In the helpful vote button the count and "already voted" were copied from the props once, so after a vote the other buttons kept old counts and the "Most helpful" order stopped matching the numbers ([#238](https://github.com/MESW-LES-2627/les-project-group-7/pull/238)). | Reading the component with Claude Code and following what `router.refresh()` changes. | The state comes from the props, and only the vote in progress is kept in the component. |
+| The generator was never given the opening hours, so a plan for Porto visited Casa da Música at 09:00, before it opens at 09:30 ([#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231)). | Running the generator on the local Porto data. | The hours are passed to the generator, with a test. |
+| The generator ranked places by the plain average, so one 5-star review beat 4.7 stars from 20 ([#211](https://github.com/MESW-LES-2627/les-project-group-7/pull/211)). | Running the generator on the local Porto data. | Places are ranked by the weighted rating of ADR-008. |
+| Ctrl+Z pressed before a second move was saved took back the first move ([#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237)). | Trying the planner with 2 s added to each save. | Fixed in the same pull request before the merge. |
+
+### Problems with the AI tool itself
+
+| Problem | How we found it | Fix |
+| :------ | :-------------- | :-- |
+| A "request changes" review was posted on [#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231) when [#233](https://github.com/MESW-LES-2627/les-project-group-7/pull/233) was meant. The tool did not notice that [#231](https://github.com/MESW-LES-2627/les-project-group-7/pull/231) had conflicts and that no review had been asked for. | The review showed on the wrong pull request. | It was dismissed. The number and title of the pull request are now confirmed before a review is posted. |
+
+### How we checked the work
+
+- The checks of each pull request were run on a computer before the push: format, `lint:docs`, `tsc`, lint, knip,
+  `test:coverage` (1933 tests), `test:integration` and the build.
+- The coverage on `dev` is 98.10 / 96.07 / 95.17 / 98.10, with the thresholds at 97 / 95 / 94 / 97. Only
+  `src/app/api/auth/**` is left out.
+- The planner was used with the keyboard and with simulated events. Dragging with the mouse between days, the divider
+  of the panes, the light theme and a narrow window were not checked by hand (see #237).
+- Pull requests with code were reviewed on a local merge with `dev`, with the type check and the tests, and the pages
+  were tried in a browser with a local database.
+- The custom lists were tried again on the DEV site after the merges.
+
+### Tools
+
+- Claude Sonnet (Anthropic)
+- Claude Code (Anthropic)
+- Antigravity (Google)

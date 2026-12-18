@@ -18,6 +18,7 @@ function errorsOf(body: unknown) {
   return result.errors;
 }
 
+// @covers US-E1-01 AC1 AC3 AC4 AC5 AC7
 describe("validateTripInput: a good trip (AC1)", () => {
   it("accepts a name, a city and dates, and nothing else is needed", () => {
     expect(validateTripInput(valid, TODAY)).toEqual({

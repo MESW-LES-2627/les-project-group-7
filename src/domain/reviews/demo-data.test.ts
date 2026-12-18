@@ -42,6 +42,7 @@ const users =
     "demo-users.json"
   );
 
+// @covers US-B2-01 AC3
 describe("demo users", () => {
   it("have unique ids, usernames and e-mails", () => {
     for (const key of ["id", "username", "email"] as const) {

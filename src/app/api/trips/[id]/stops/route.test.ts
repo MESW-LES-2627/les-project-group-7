@@ -37,11 +37,40 @@ function call(body: unknown, tripId = "t1") {
   );
 }
 
+// @covers US-E4-01 AC1 AC3 AC5 AC6 AC7 AC8 AC16 AC20
 describe("POST /api/trips/[id]/stops", () => {
   beforeEach(() => {
     data = sampleData();
     state.prisma = fakePrisma(data);
     requireUser.mockResolvedValue({ ok: true, user: { id: "u1" } });
+  });
+
+  it("saves the duration of the new stop, and refuses a wrong one", async () => {
+    const saved = await call({
+      dayId: "d1",
+      placeId: "p1",
+      durationMinutes: 90,
+    });
+
+    expect(saved.status).toBe(201);
+    expect((await saved.json()).stop.durationMinutes).toBe(90);
+    expect(data.stops[0].durationMinutes).toBe(90);
+
+    const refused = await call({
+      dayId: "d1",
+      placeId: "p2",
+      durationMinutes: 20,
+    });
+
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).errors.durationMinutes).toBeDefined();
+    expect(data.stops).toHaveLength(1);
+  });
+
+  it("leaves the duration empty when none is sent", async () => {
+    const response = await call({ dayId: "d1", placeId: "p1" });
+
+    expect((await response.json()).stop.durationMinutes).toBeNull();
   });
 
   it("adds a place as the last stop of the day and answers 201 (AC1)", async () => {
@@ -287,6 +316,24 @@ describe("POST /api/trips/[id]/stops: a place of the map that is not in the cata
     expect(paid).toMatchObject({ priceLevel: "€€", osmPriceLevel: null });
   });
 
+  it("saves the charge tag of a place found on the map, and none for a place without one (US-S11-01)", async () => {
+    await call({
+      dayId: "d1",
+      placeId: "osm-node-5003",
+      place: { ...MAP_PLACE, osmCharge: " 4 EUR;2 EUR @ students " },
+    });
+    await call({
+      dayId: "d1",
+      placeId: "osm-node-5004",
+      place: MAP_PLACE,
+    });
+
+    const charged = data.places.find((item) => item.id === "osm-node-5003");
+    const free = data.places.find((item) => item.id === "osm-node-5004");
+    expect(charged?.osmCharge).toBe("4 EUR;2 EUR @ students");
+    expect(free?.osmCharge).toBeNull();
+  });
+
   it("uses the place of the catalog that has the same OpenStreetMap id, instead of a second copy", async () => {
     data.places[0].osmId = "node/4242";
     const placesBefore = data.places.length;
@@ -406,12 +453,12 @@ describe("POST /api/trips/[id]/stops: a place of the map that is not in the cata
     expect(body.stop.place.name).toBe("Place p2");
   });
 
-  it("answers 409 and saves nothing when two people add the same new place at the same moment", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    // The database refuses the second save of the same place (unique id): the whole change is undone.
+  it("adds the stop with the one saved place when two people add the same new place at the same moment (AC5 of #171)", async () => {
+    // The other request saved the place after this one looked for it: the insert skips it and the
+    // stop gets that place.
     data.places.push({
       id: "osm-node-4242",
-      osmId: null,
+      osmId: "node/4242",
       name: "x",
       category: "OTHER",
       address: "x",
@@ -428,7 +475,32 @@ describe("POST /api/trips/[id]/stops: a place of the map that is not in the cata
       place: MAP_PLACE,
     });
 
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(201);
+    expect(data.stops).toHaveLength(1);
+    expect(data.places.filter((p) => p.osmId === "node/4242")).toHaveLength(1);
+  });
+
+  it("refuses the stop when the place that won the race is in another city (AC6)", async () => {
+    data.places.push({
+      id: "osm-node-4243",
+      osmId: "node/4243",
+      name: "x",
+      category: "OTHER",
+      address: "x",
+      latitude: 0,
+      longitude: 0,
+      priceLevel: null,
+      cityId: "city-paris",
+    });
+    state.prisma = fakePrisma(data, { placesLookupMisses: true });
+
+    const response = await call({
+      dayId: "d1",
+      placeId: "osm-node-4243",
+      place: { ...MAP_PLACE, osmId: "node/4243" },
+    });
+
+    expect(response.status).toBe(400);
     expect(data.stops).toHaveLength(0);
   });
 });
@@ -466,6 +538,7 @@ describe("GET /api/trips/[id]/stops", () => {
       placeId: "p2",
       position: 2,
       visitTime: "10:00",
+      durationMinutes: null,
       place: {
         id: "p2",
         name: "Place p2",

@@ -1,5 +1,5 @@
 @startuml pattern-observer-saved-places
-title Observer: every save button of a page follows one list of saved places
+title Observer: every save button of a page follows one list of saved places, and the lists follow the bookmarks
 skinparam shadowing false
 skinparam classAttributeIconSize 0
 skinparam ArrowColor #555555
@@ -12,7 +12,7 @@ hide empty members
 
 class SavedPlacesProvider <<Subject>> {
   -state: SavedPlacesState (status, saved, pending, message)
-  +toggle(place, type)
+  +toggle(place, type): Promise<boolean>
   +reload()
   +isSaved(placeId, type)
   +isPending(placeId, type)
@@ -28,11 +28,35 @@ class "lib/saved-places" as Api {
   +removeSavedPlace(placeId, type)
 }
 
+class SavedListsProvider <<Subject>> {
+  -state: SavedListsState (lists, entries, pending)
+  +create(name), rename(id, name), remove(id)
+  +addPlace(listId, place)
+  +removePlace(listId, placeId)
+  +loadEntries(listId, force)
+}
+
+class savedListsReducer <<domain, pure>> {
+  +(state, action): SavedListsState
+}
+
+class "lib/saved-lists" as ListsApi {
+  +fetchLists(), createList(name)
+  +renameList(id, name), deleteList(id)
+  +fetchListEntries(listId)
+  +addListEntry(listId, placeId)
+  +removeListEntry(listId, placeId)
+}
+
 interface useSavedPlaces <<attach / getState>>
+interface useSavedLists <<attach / getState>>
 
 class SavePlaceButtons <<ConcreteObserver>>
 class MyPlacesView <<ConcreteObserver>>
 class PlannerSavedPlaces <<ConcreteObserver>>
+class SavedListsPanel <<ConcreteObserver>>
+class AddToListButton <<ConcreteObserver>>
+class AddToListMenu <<ConcreteObserver>>
 
 SavedPlacesProvider --> savedPlacesReducer : every change goes through
 SavedPlacesProvider ..> Api : HTTP
@@ -40,6 +64,15 @@ SavedPlacesProvider ..> useSavedPlaces : publishes its value
 SavePlaceButtons ..> useSavedPlaces
 MyPlacesView ..> useSavedPlaces
 PlannerSavedPlaces ..> useSavedPlaces
+SavedListsProvider --> savedListsReducer : every change goes through
+SavedListsProvider ..> ListsApi : HTTP
+SavedListsProvider ..> useSavedPlaces : observes the bookmarks
+SavedListsProvider ..> useSavedLists : publishes its value
+SavePlaceButtons ..> useSavedLists
+SavedListsPanel ..> useSavedLists
+AddToListButton ..> useSavedLists
+AddToListMenu ..> useSavedLists
+AddToListMenu ..> useSavedPlaces
 
 note right of SavePlaceButtons
   One per table row, card, map popup

@@ -35,6 +35,7 @@ function stop(
     placeId: `p-${id}`,
     position,
     visitTime,
+    durationMinutes: null,
     place: {
       id: `p-${id}`,
       name: `Place ${id}`,
@@ -48,6 +49,8 @@ function stop(
   };
 }
 
+// @covers US-E4-01 AC12 AC13
+// @covers US-E7-01 AC1 AC2 AC3 AC4
 describe("stopsByDay", () => {
   it("gives every day its stops in the order of their positions, and empty days too", () => {
     const stops = [stop("b", "d1", 2), stop("c", "d2", 1), stop("a", "d1", 1)];
@@ -229,6 +232,25 @@ describe("addStopBody", () => {
         category: "CAFE",
       },
     });
+  });
+
+  it("sends the charge tag of a place found in OpenStreetMap, and only when it has one (US-S11-01)", () => {
+    const found = {
+      id: "osm-node-9",
+      name: "Torre",
+      latitude: 41.1,
+      longitude: -8.6,
+    };
+
+    expect(
+      addStopBody("d2", { ...found, osmCharge: "5 EUR" }, null).place
+    ).toMatchObject({ osmCharge: "5 EUR" });
+    expect(
+      addStopBody("d2", { ...found, osmCharge: null }, null).place
+    ).not.toHaveProperty("osmCharge");
+    expect(addStopBody("d2", found, null).place).not.toHaveProperty(
+      "osmCharge"
+    );
   });
 });
 

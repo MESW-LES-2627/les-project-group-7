@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { clusterKeeping, clusterPlaces } from "./clustering";
 import type { MapPlace } from "@/components/MapComponent";
 
+// @covers US-B5-01 AC2
 describe("clusterPlaces", () => {
   const dummyPlaces: MapPlace[] = [
     {

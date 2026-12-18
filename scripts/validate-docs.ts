@@ -14,7 +14,7 @@ function sluggify(heading: string): string {
 
 function extractHeadings(content: string): Set<string> {
   const headings = new Set<string>();
-  const lines = content.split("\n");
+  const lines = content.split(/\r?\n/);
   for (const line of lines) {
     const match = line.match(/^#{1,6}\s+(.+)$/);
     if (match) {

@@ -80,6 +80,7 @@ function addWithTime(
   return { position: result.position, ids: order(withNew, dayId) };
 }
 
+// @covers US-E4-01 AC11 AC12 AC13
 describe("placeNewStop with a visit time", () => {
   it("puts a stop without a time at the end, even after the stops with a time", () => {
     const stops = day("d1", "a@10:00", "b", "c@14:00");
