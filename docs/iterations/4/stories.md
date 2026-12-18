@@ -17,10 +17,10 @@ pull requests that deliver them. A story counts as done only when all its issues
 | US-S11-01 See ticket prices from OpenStreetMap (#96)             | #201 Charge parser, #202 Save the charge tag, #203 Price on the place page (#190 closed as superseded)                                                     | #241, #214             |
 | US-S9-01 Mark reviews as helpful (#94)                           | #208 Helpful votes API, #209 Helpful button and sort                                                                                                       | #235, #238             |
 | US-S19-01 Discover places that are not yet in the catalog (#104) | #171 One function saves a place found on the map                                                                                                           | #229                   |
+| US-S7-01 Reorder stops by dragging (#92)                         | #236 Planner usability pass (stops are dragged, resized and moved with the keyboard)                                                                       | #237                   |
+| US-S18-01 Search for a place outside the catalog (#103)          | Built before the iteration, see [ADR-004](../../design.md)                                                                                                 | -                      |
 
-E8 and D2 are the last MVP features. S9, S11 and S19 are Stretch stories that came in whole.
-
-Two more Stretch stories are built and were not in the plan: S7 (reorder by dragging) came with the planner usability pass (#236), and S18 (search outside the catalog) was built earlier, see ADR-004.
+E8 and D2 are the last MVP features. S9, S11 and S19 are Stretch stories that came in whole. S7 and S18 are Stretch stories that were not in the plan: S7 came with the planner usability pass (#236), and S18 was built earlier.
 
 ## Other work in the iteration
 
