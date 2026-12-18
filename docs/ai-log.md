@@ -232,6 +232,13 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
   removed them in their own commit. I checked the result with tsc, lint, prettier, knip, the unit tests and the
   coverage, and by going through the acceptance criteria on the Saved page and the place page with the seeded demo
   user.
+- alamindawancmt: I used Antigravity to write the main code and the unit tests of the Lists API (#48) and of the List
+  entries API and bookmark cascade (#51,
+  [#234](https://github.com/MESW-LES-2627/les-project-group-7/pull/234)). After that I reviewed the code myself to make
+  sure it matched our project rules and requirements: the check of the login and of the owner, so that one user cannot
+  reach the lists of another, the validation kept clean, and the right error messages. I did the branch cleanup by hand
+  (removing duplicate code and updating the criteria table) and ran the type check, the formatting and the tests on my
+  own machine to confirm that everything worked.
 
 ### Problems we found in code written with AI
 
@@ -273,3 +280,4 @@ Two conventions, 11 and 12 above. The team agrees on them at the retrospective.
 
 - Claude Sonnet (Anthropic)
 - Claude Code (Anthropic)
+- Antigravity (Google)
