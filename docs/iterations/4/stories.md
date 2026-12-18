@@ -20,9 +20,11 @@ pull requests that deliver them. A story counts as done only when all its issues
 
 E8 and D2 are the last MVP features. S9, S11 and S19 are Stretch stories that came in whole.
 
+Two more Stretch stories are built and were not in the plan: S7 (reorder by dragging) came with the planner usability pass (#236), and S18 (search outside the catalog) was built earlier, see ADR-004.
+
 ## Other work in the iteration
 
-- Planner usability (#236): the stop duration is stored, the timetable shows the day, stops are dragged, resized and moved
+- Planner usability (#236, also delivers the Stretch story US-S7-01): the stop duration is stored, the timetable shows the day, stops are dragged, resized and moved
   with the keyboard, the panes are resizable, Undo and Ctrl+Z take back the last change, and saves are faster
   ([#237](https://github.com/MESW-LES-2627/les-project-group-7/pull/237), [ADR-013](../../design.md)).
 - Time fields in 24 hours in every browser, with a `TimePicker` (#230, [#232](https://github.com/MESW-LES-2627/les-project-group-7/pull/232)).
@@ -42,4 +44,4 @@ E8 and D2 are the last MVP features. S9, S11 and S19 are Stretch stories that ca
 - #228 Refactor the code smells of the design report (epic): not started as an iteration task, it stays in the backlog
   with the smells written in section 6 of the design report.
 - #207 The demo scenario on `prod` and the usability pass: runs after the merge of `dev` into `main`.
-- The Stretch stories S1 to S8, S10 and S12 to S18 stay in the backlog, as the plan says.
+- The Stretch stories S1 to S6, S8, S10 and S12 to S17 stay in the backlog. S7 and S18 are already built (see above).

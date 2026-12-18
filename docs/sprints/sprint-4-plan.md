@@ -76,7 +76,7 @@ A skeleton is the screen on fake data, with the API contract written in the issu
 
 ## Outside Iteration 4
 
-- The Stretch stories S1 to S8, S10 and S12 to S18 stay in the backlog.
+- The Stretch stories S1 to S6, S8, S10 and S12 to S17 stay in the backlog. S7 and S18 are not planned: S7 comes with the planner usability pass (#236) and S18 was already built (ADR-004).
 
 ## Risk and cut line
 
