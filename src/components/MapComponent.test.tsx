@@ -230,6 +230,34 @@ describe("MapComponent: the popup of a pin", () => {
     expect(pin.getByRole("button", { name: "Be first to rate" })).toBeTruthy();
   });
 
+  it("shows the ticket price instead of the price level, and the level when there is no ticket price (US-S11-01)", async () => {
+    render(
+      <MapComponent
+        places={[{ ...place("A"), priceLevel: "€€", osmCharge: "8 EUR" }]}
+        zoom={15}
+        onSelectPlace={() => {}}
+      />
+    );
+
+    const pin = await popup("A");
+    expect(pin.getByText("Ticket price: 8 EUR")).toBeTruthy();
+    expect(pin.queryByText("€€")).toBeNull();
+  });
+
+  it("keeps the price level when the place has no readable ticket price (US-S11-01)", async () => {
+    render(
+      <MapComponent
+        places={[{ ...place("A"), priceLevel: "€€", osmCharge: "yes" }]}
+        zoom={15}
+        onSelectPlace={() => {}}
+      />
+    );
+
+    const pin = await popup("A");
+    expect(pin.getByText("€€")).toBeTruthy();
+    expect(pin.queryByText(/Ticket price/)).toBeNull();
+  });
+
   it("shows the action of the page, as given, and a pin without a rating shows a dash", async () => {
     const onAdd = vi.fn();
     render(

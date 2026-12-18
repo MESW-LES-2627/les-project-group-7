@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { Star, MapPin, Clock, Ticket } from "lucide-react";
+import { Star, MapPin, Clock } from "lucide-react";
+import TicketPrice from "@/components/TicketPrice";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { getCategoryConfig } from "@/domain/catalog/categories";
@@ -272,12 +273,7 @@ export default async function PlacePage({
               )}
             </div>
 
-            {ticketPrices && (
-              <div className="flex items-start gap-1.5 text-sm text-slate-600">
-                <Ticket className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
-                <span>Ticket price: {ticketPrices.join(" · ")}</span>
-              </div>
-            )}
+            <TicketPrice charge={place.osmCharge} />
 
             <SavedPlacesProvider loggedIn={session !== null}>
               <SavedListsProvider>

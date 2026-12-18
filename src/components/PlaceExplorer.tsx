@@ -343,6 +343,7 @@ export default function PlaceExplorer({
         name: focusedPlace.name,
         category: focusedPlace.category,
         priceLevel: focusedPlace.priceLevel ?? null,
+        osmCharge: focusedPlace.osmCharge,
         rating: focusedPlace.averageRating,
         latitude: focusedPlace.latitude,
         longitude: focusedPlace.longitude,

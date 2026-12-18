@@ -31,6 +31,8 @@ import {
 import MapClusterMarker from "./MapClusterMarker";
 import SavePlaceButtons from "./SavePlaceButtons";
 import PriceText from "@/components/PriceText";
+import TicketPrice from "@/components/TicketPrice";
+import { parseCharge } from "@/domain/osm/osm";
 import { cn } from "@/lib/utils";
 import { getCategoryIcon, getNumberedIcon } from "./map-pins";
 import MapResizeController from "./MapResizeController";
@@ -42,6 +44,8 @@ export interface MapPlace {
   name: string;
   category: string;
   priceLevel: string | null;
+  /** The OpenStreetMap charge tag: the popup shows it as the ticket price (US-S11-01). */
+  osmCharge?: string | null;
   rating: number | null;
   latitude: number;
   longitude: number;
@@ -208,6 +212,7 @@ const PlacePin = memo(function PlacePin({
   /** Told when this pin's popup closes, so the map lets it go back into the clusters (#187). */
   onClosed?: (placeId: string) => void;
 }) {
+  const hasTicketPrice = parseCharge(place.osmCharge) !== null;
   const markerRef = useRef<L.Marker | null>(null);
   const events = useMemo(
     () => ({
@@ -262,11 +267,15 @@ const PlacePin = memo(function PlacePin({
               {place.rating ? place.rating.toFixed(1) : "—"}
             </span>
 
-            <span>•</span>
+            {!hasTicketPrice && (
+              <>
+                <span>•</span>
 
-            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">
-              <PriceText level={place.priceLevel} />
-            </span>
+                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px]">
+                  <PriceText level={place.priceLevel} />
+                </span>
+              </>
+            )}
 
             <span>•</span>
 
@@ -274,6 +283,8 @@ const PlacePin = memo(function PlacePin({
               {getCategoryConfig(place.category).label}
             </span>
           </div>
+
+          <TicketPrice charge={place.osmCharge} className="mt-1.5 text-xs" />
 
           {addAction && (
             <Button
