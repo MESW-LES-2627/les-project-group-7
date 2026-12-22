@@ -23,7 +23,7 @@ Docker (and the dev container, once it exists) are only for working locally. Dep
 
 ## One-time setup
 
-Status: the dev path was tested on 21 Oct 2026, first with a hello-world app (both sites opened with no login) and then with the real skeleton, including the Prisma migration step on the dev database. The `main` path (prod) ran on 22 Oct 2026: migrations applied, deploy succeeded, site answers (the prod database is still empty on purpose). A deploy of a commit pushed by a teammate has not been tested yet (see "Known problems" below).
+Status: the dev path was tested on 21 Oct 2026, first with a hello-world app (both sites opened with no login) and then with the real skeleton, including the Prisma migration step on the dev database. The `main` path (prod) ran on 22 Oct 2026: migrations applied, deploy succeeded, site answers. Since then every iteration was released this way, the last one on 18 Dec 2026, and commits written by teammates deploy too (see "Known problems" below).
 
 ### 1. Neon (two databases)
 
@@ -82,8 +82,9 @@ The Action applies the pending migrations and then runs `backfill:osm-charge --i
 prices of a database that has none. That step never fails the deploy, so open its log after the first release that
 carries it, and if OpenStreetMap did not answer, run the Action again or run the command by hand.
 
-**Release of Iteration 4.** It takes four migrations to prod: the OpenStreetMap `charge` column, the unique
+**Release of Iteration 4 (18 Dec 2026).** It took four migrations to prod: the OpenStreetMap `charge` column, the unique
 list name per user (it renames the lists that have a repeated name), the helpful votes and the duration of a stop.
+Prod has the 14 migrations, and the ticket price backfill found 46 places that already had a charge.
 
 ## Test a migration on a copy of the dev database
 
@@ -165,8 +166,8 @@ COMMIT;
 
 Check before and after: `SELECT coalesce("priceLevel", 'unknown'), count(*) FROM "Place" GROUP BY 1;`
 
-Status: run on dev on 5 Nov 2026, followed by the seed (625 places, 20 demo users). Not run on prod yet, because it
-waits for the merge of `dev` into `main`.
+Status: run on dev on 5 Nov 2026, followed by the seed (625 places, 20 demo users), and on prod with the release of
+Iteration 1 (6 Nov 2026).
 
 **Hand-written places of the prototype seed (US-B2-01, #20).** The old seed created 18 places by
 hand: 10 in Porto (ids `porto/...`) and 8 in Paris and Berlin (invented OpenStreetMap ids), with 78
@@ -191,7 +192,7 @@ COMMIT;
 
 Check before and after: `SELECT c.name, count(p.id) FROM "City" c LEFT JOIN "Place" p ON p."cityId" = c.id GROUP BY c.name;`
 
-Status: tried on a copy of dev on 5 Nov 2026. Not run on dev or prod yet.
+Status: tried on a copy of dev on 5 Nov 2026, then run on dev and on prod with the release of Iteration 1 (6 Nov 2026).
 
 **Old Porto places that are not in the snapshot (US-B2-01, #20).** Porto used to be imported from a box
 four times as big and with another set of queries, so the database holds old imported places that the
@@ -233,7 +234,8 @@ SQL
 ```
 
 Status: tried on a copy of dev on 5 Nov 2026, after the cleanup above and the seed (2,896 places, 6,549 reviews
-and 30 demo users afterwards; every city has 30% of its places reviewed). Not run on dev or prod yet.
+and 30 demo users afterwards; every city has 30% of its places reviewed), then run on dev and on prod with the
+release of Iteration 1 (6 Nov 2026).
 
 **Lisbon, Madrid, Rome and London (US-B2-01, #21).** The prototype seed created these four cities
 with four landmarks each. The MVP cities are Porto, Paris and Berlin, so the seed no longer creates
@@ -249,7 +251,7 @@ COMMIT;
 
 Check before and after: `SELECT c.name, count(p.id) FROM "City" c LEFT JOIN "Place" p ON p."cityId" = c.id GROUP BY c.name;`
 
-Status: run on dev on 5 Nov 2026. Not run on prod yet.
+Status: run on dev on 5 Nov 2026, and on prod with the release of Iteration 1 (6 Nov 2026).
 
 ## CI on pull requests
 
@@ -315,9 +317,10 @@ pull request on that computer, so read a pull request before letting its checks 
   target every page that reads the database fails with "could not locate the Query Engine".
 - **Hobby plan and commit authors.** Vercel Hobby only deploys commits authored by the
   account owner and blocks the others. The workflow hides `.git` while it uploads so that
-  the upload has no author. This is proven for the owner's commits only. When a teammate
-  pushes to `dev` for the first time, check that the deploy succeeds. If it stays blocked,
-  the options are to let the owner deploy or to move to a paid plan.
+  the upload has no author. It works for the teammates' commits too: in December the merges
+  of pull requests written and merged by other members deployed to `dev` and `main`. If a
+  deploy is ever blocked for this reason, the options are to let the owner deploy or to move
+  to a paid plan.
 - **Logs.** Vercel Hobby keeps runtime logs for 1 hour only. The failed GitHub Action runs
   are the longer history, and they show which commit each deploy came from.
 

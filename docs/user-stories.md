@@ -16,9 +16,10 @@ the issue is the source of truth and this file is only the overview.
 - **Story ID** is `US-<feature>-<nn>`. The feature is the ID in [mvp.md](mvp.md)
   (`A1`, `E4`, ...). Stretch features have IDs `S1` to `S19`, also in
   [mvp.md](mvp.md).
-- Nothing is built yet. The first prototype (the tracer bullet) does not count: every
-  story is open and its issues cover the whole story. Where the prototype has code worth
-  reusing, or a known problem to fix, the story's **Notes** say so.
+- At the final release (18 Dec 2026) every MVP story is built, and so are the Stretch
+  stories S7, S9, S11, S18 and S19. The other Stretch stories are not built. The iteration
+  that delivered each story is in `docs/iterations/<n>/stories.md`. Where a story has a
+  known problem or a design note, its **Notes** say so.
 - Acceptance criteria (**AC**) are numbered and every one can be checked by a person on
   the dev server. Issues refer to these numbers.
 - **Business rules** are the rules that need automated unit tests (Definition of Done).
@@ -1293,7 +1294,7 @@ at sprint planning, with the same template.
 
 **Business rules**
 
-- One vote per user and review. Migration needed.
+- One vote per user and review, kept by a unique index on the user and the review (migration `20261215202714_add_helpful_votes`).
 
 ## S10 Personal stats and visited map
 
@@ -1461,7 +1462,7 @@ at sprint planning, with the same template.
 
 **Notes**
 
-- The prototype has this (ADR-004): the search runs on submit only, with a limit of 1 request per second. Reuse it.
+- Built in the prototype and kept (ADR-004): the search runs on submit only, with a limit of 1 request per second.
 
 ## S19 Discover places on the map
 
