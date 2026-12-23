@@ -849,6 +849,7 @@ the issue is the source of truth and this file is only the overview.
 
 **Business rules**
 
+- The whole visit counts, from its start to its end (#252): `stopWarnings` passes the duration of the stop, or the default of its category, to `openingStatus(openingHours, date, time, durationMinutes)` and `isOutsideHourLimits(dayStart, dayEnd, time, durationMinutes)`. A visit that ends exactly at the closing time or at the limit does not warn.
 - `isOutsideOpeningHours(openingHours, date, time)`; unknown hours never warn. Unit tests with real OpenStreetMap `opening_hours` examples (weekdays, `24/7`, ranges that cross midnight, closed days).
 - `isOutsideHourLimits(dayStart, dayEnd, time)`; a limit that is not set never warns. Unit tested.
 - The hour limits are the optional settings of the itinerary (US-E4-01).

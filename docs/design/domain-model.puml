@@ -294,10 +294,11 @@ note right of ItineraryStop
   A place is a stop of a trip at most once. The stops
   with a visit time stay in the order of their times;
   a stop without a time can be anywhere.
-  /outsideOpeningHours: the visit time is outside the
-  place's opening hours. Only where the hours are known.
-  /outsideHourLimits: the visit time is before the start
-  or after the end of the day of the itinerary. A time
+  /outsideOpeningHours: a part of the visit, from its start
+  to its end, is outside the place's opening hours. Only
+  where the hours are known.
+  /outsideHourLimits: the visit starts before the start or
+  ends after the end of the day of the itinerary. A time
   right on a limit is inside; a limit not set never warns.
   /travelTimeFromPreviousStop: estimate in minutes on foot,
   from the straight-line distance with a street detour
