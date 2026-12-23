@@ -178,14 +178,19 @@ export type OpeningStatus = "inside" | "outside" | "unknown";
  * function does not understand them, or when the date or the time cannot be read: the caller can then
  * tell "open" from "we cannot say" (AC3).
  *
+ * With a duration, the place has to be open for the whole visit (#252): a visit that ends at the closing
+ * time is inside. The visit is cut at midnight, like its block in the timetable.
+ *
  * @param openingHours the OSM `opening_hours` of the place, `null` when unknown
  * @param date the date of the visit (Day.date, midnight UTC), its weekday decides the rule
  * @param time the visit time "HH:mm"
+ * @param durationMinutes how long the visit is; without it only the visit time counts
  */
 export function openingStatus(
   openingHours: string | null | undefined,
   date: Date,
-  time: string
+  time: string,
+  durationMinutes = 1
 ): OpeningStatus {
   const hours = openingHours?.trim();
   const match = TIME_OF_DAY.exec(time);
@@ -198,20 +203,22 @@ export function openingStatus(
 
   if (!week) return "unknown";
 
-  const minute = Number(match[1]) * 60 + Number(match[2]);
+  const start = Number(match[1]) * 60 + Number(match[2]);
+  const end = Math.min(start + durationMinutes, MINUTES_PER_DAY);
   // getUTCDay() counts from Sunday, the days of the week here from Monday.
   const today = (date.getUTCDay() + 6) % 7;
   const yesterday = (today + 6) % 7;
 
-  const openToday = week[today].some(
-    ([start, end]) => minute >= start && minute < end
-  );
-  // The part of last night's interval that is after midnight.
-  const openFromYesterday = week[yesterday].some(
-    ([, end]) => minute < end - MINUTES_PER_DAY
-  );
+  const isOpenAt = (minute: number) =>
+    week[today].some(([from, to]) => minute >= from && minute < to) ||
+    // The part of last night's interval that is after midnight.
+    week[yesterday].some(([, to]) => minute < to - MINUTES_PER_DAY);
 
-  return openToday || openFromYesterday ? "inside" : "outside";
+  for (let minute = start; minute < end; minute++) {
+    if (!isOpenAt(minute)) return "outside";
+  }
+
+  return "inside";
 }
 
 /** Whether a visit is outside the opening hours: only when it is sure, "unknown" never warns. */

@@ -1613,18 +1613,19 @@ describe("ItineraryEditor: stop warnings (#67)", () => {
     expect(screen.queryByText(openingWarning)).toBeNull();
   });
 
-  it("does not warn when the visit is exactly at a personal time boundary", async () => {
+  it("does not warn when a visit starts or ends exactly at a personal time boundary", async () => {
     render(
       <ItineraryEditor
         {...base}
         initialStops={[
           scheduledStop("09:00"),
           {
-            ...scheduledStop("20:00"),
+            ...scheduledStop("19:00"),
+            durationMinutes: 60,
             id: "B",
             placeId: "p-B",
             position: 2,
-            place: { ...scheduledStop("20:00").place, name: "Place B" },
+            place: { ...scheduledStop("19:00").place, name: "Place B" },
           },
         ]}
         dayStart="09:00"
