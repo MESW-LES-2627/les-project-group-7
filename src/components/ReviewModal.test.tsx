@@ -114,6 +114,29 @@ describe("ReviewModal: the page of the place", () => {
   });
 });
 
+describe("ReviewModal: the ticket price of the place (US-S11-01)", () => {
+  it("shows the ticket price instead of the price level of the place", () => {
+    // The form still has its own "€€" button, which is the price of a review and not of the place
+    const withoutTicket = renderModal({
+      place: place({ priceLevel: "€€" }),
+    });
+    const levels = screen.getAllByText("€€").length;
+    withoutTicket.unmount();
+
+    renderModal({ place: place({ priceLevel: "€€", osmCharge: "8 EUR" }) });
+
+    expect(screen.getByText("Ticket price: 8 EUR")).toBeTruthy();
+    expect(screen.getAllByText("€€")).toHaveLength(levels - 1);
+  });
+
+  it("keeps the price level when the place has no readable ticket price", () => {
+    renderModal({ place: place({ priceLevel: "€€", osmCharge: null }) });
+
+    expect(screen.queryByText(/Ticket price/)).toBeNull();
+    expect(screen.getAllByText("€€").length).toBeGreaterThan(0);
+  });
+});
+
 describe("ReviewModal: the review of the logged-in user comes first", () => {
   const reviews = [
     review("1", "rui", "newer review"),

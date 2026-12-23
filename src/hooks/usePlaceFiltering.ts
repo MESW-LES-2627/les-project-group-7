@@ -93,6 +93,7 @@ export function usePlaceFiltering({
           name: p.name,
           category: p.category,
           priceLevel: p.priceLevel ?? null,
+          osmCharge: p.osmCharge,
           rating: p.averageRating,
           latitude: p.latitude,
           longitude: p.longitude,

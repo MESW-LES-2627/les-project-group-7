@@ -50,6 +50,8 @@ import {
 import { type PriceLevel } from "@/domain/reviews/rating";
 import { reviewFormErrors } from "@/domain/reviews/review-form";
 import PriceText from "@/components/PriceText";
+import TicketPrice from "@/components/TicketPrice";
+import { parseCharge } from "@/domain/osm/osm";
 
 export interface ReviewItem {
   id: string;
@@ -188,9 +190,11 @@ export default function ReviewModal({
               {categoryConfig.label}
             </span>
 
-            <Badge variant="outline" className="text-xs">
-              <PriceText level={place.priceLevel} />
-            </Badge>
+            {parseCharge(place.osmCharge) === null && (
+              <Badge variant="outline" className="text-xs">
+                <PriceText level={place.priceLevel} />
+              </Badge>
+            )}
 
             {place.isVisited && (
               <Badge
@@ -209,6 +213,8 @@ export default function ReviewModal({
               <DialogDescription className="mt-1 text-xs text-slate-500">
                 {place.address}
               </DialogDescription>
+
+              <TicketPrice charge={place.osmCharge} className="mt-1 text-xs" />
             </div>
 
             {/* A place that was only found on the map is not in the catalog yet, so it has no page */}
