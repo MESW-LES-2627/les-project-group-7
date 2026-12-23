@@ -17,7 +17,7 @@ This glossary defines the ubiquitous language for the place review and itinerary
   - `priceLevel`: places tagged `fee=no` in OpenStreetMap (parks, viewpoints, public landmarks) are `FREE` (0 cost points). `osmCharge` (the ticket price text) is shown on the place page but never sets `priceLevel`. Every place not tagged `fee=no` takes the most common (mode) price level given in its reviews. A `FREE` place stays `FREE` until at least 2 reviews give a paid price (`PAID_REVIEWS_TO_LEAVE_FREE`, one review is not enough). A place with neither is unknown.
   - `osmPriceLevel` is what OpenStreetMap says: `FREE` for a place tagged `fee=no`, empty for every other place. It is set by the import, the seed and when a place is saved from the map, and no review changes it. It is the starting point of `priceLevel`: every time a review is posted, edited or deleted, `priceLevel` is calculated again from `osmPriceLevel` and the reviews that exist then. So deleting the only review of a place tagged free gives `FREE` back, a place that OpenStreetMap does not tag free has no price when its last review is deleted, and a review that said `FREE` and is edited to `€€€` changes the place to `€€€`.
   - A place enters the catalog in one of three ways (see ADR-002): the _Import places_ command and the seed script (`source = IMPORTED`), on-the-fly saving when a user posts the first review for a place discovered live on the map, or adds it to a trip (Stretch, `source = LAZY_OSM`), or an approved suggestion (post-MVP, `source = SUGGESTED`). In the committed MVP only the first one is used.
-  - The place saved on the fly is created inside _Post review_ or inside _Edit itinerary_ (adding a stop). In _Post review_ it is assigned to the city whose area holds its position, and a place outside Porto, Paris and Berlin is refused (since #197; the nearest city of S19 is not built). In _Edit itinerary_ it is assigned to the city of the trip, and only if its position is inside the area of that city (see _ItineraryStop_); a place outside it is refused.
+  - The place saved on the fly is created inside _Post review_ or inside _Edit itinerary_ (adding a stop). In _Post review_ it is assigned to the city whose area holds its position, and a place outside Porto, Paris and Berlin is refused (since #197; the rule is `cityByArea`, ADR-011). "The nearest city", the first wording of S19, was dropped on 14 Dec 2026. In _Edit itinerary_ it is assigned to the city of the trip, and only if its position is inside the area of that city (see _ItineraryStop_); a place outside it is refused.
   - The map and the search call OpenStreetMap live (Stretch) to _discover_ places (see _Live Discovery_ in section 7). A discovered place is not in the catalog, and cannot be rated or planned, until it is saved.
 
 ### Import places
@@ -186,11 +186,11 @@ The trip's `budgetLevel` is a soft target for the average cost points of the who
 
 ### Spatial Grid Clustering
 
-- **Definition:** An $O(N)$ client-side aggregation algorithm that discretizes coordinates into a dynamic geographical grid based on map zoom levels ($<14$).
+- **Definition:** An $O(N)$ client-side aggregation algorithm that discretizes coordinates into a dynamic geographical grid based on map zoom levels ($<16$), in `src/domain/catalog/clustering.ts`.
 - **Behavior:**
-  - When `zoom < 14`, proximal places within the same grid cell are collapsed into a single `MapClusterMarker` showing the count of places and bounding center.
+  - When `zoom < 16`, proximal places within the same grid cell are collapsed into a single `MapClusterMarker` showing the count of places and bounding center.
   - Clicking a cluster zooms the map directly into its constituent coordinates.
-  - At `zoom >= 14`, clustering is disabled to allow individual inspection of places.
+  - At `zoom >= 16` (street level), clustering is disabled to allow individual inspection of places.
 
 ### Viewport Culling & Canvas Rendering
 

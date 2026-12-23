@@ -34,6 +34,8 @@ anyone goes through a pull request that a teammate approves.
 
 `GalaxyXYZ888` can also push changes of this Definition of Done straight to `dev`: the branch rules list that user as a bypass (always). GitHub cannot limit a bypass to some files, so it is an agreement of the team to use it only for this document, and any other change goes through a pull request.
 
+The branch rules are files in `.github/rulesets` ([deployment.md](deployment.md#branch-rules)). An admin has not imported them yet (#205 is open), so at the final release GitHub enforces none of them, and the rules above are kept by the team.
+
 ---
 
 ## 2. Iteration Done
@@ -68,5 +70,5 @@ The final MVP release (18 Dec 2026) is Done when all of this is true.
 
 ## 4. Changing this document
 
-The team can change it at any retrospective. All four members must agree, and the
+The team can change it at any retrospective. All five members must agree, and the
 change is made in git like any other.

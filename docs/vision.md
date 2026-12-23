@@ -51,7 +51,7 @@ in the [MVP](mvp.md). Each idea is tagged:
 
 - **Places** come from OpenStreetMap: name, type, coordinates and, where
   mapped, opening hours and ticket prices. They are loaded by scripts (see ADR-002 in [design.md](design.md));
-  discovering more places live on the map is Stretch. We show "© OpenStreetMap contributors".
+  discovering more places live on the map is Stretch (implemented). We show "© OpenStreetMap contributors".
 - **Ratings, reviews and price levels** are ours. OpenStreetMap has no ratings,
   and almost no price information, so the community fills that gap. Until real
   reviews arrive, demo users and sample reviews keep the rankings meaningful.
@@ -137,15 +137,15 @@ in the [MVP](mvp.md). Each idea is tagged:
 
 ### 6.6 Catalog and moderation
 
-| Idea                                                              | Tier                                         |
-| ----------------------------------------------------------------- | -------------------------------------------- |
-| Import places from OpenStreetMap                                  | MVP                                          |
-| Discover places live on the map and save them when first reviewed | Stretch (already built in the tracer bullet) |
-| Demo users and sample reviews so rankings work from day one       | MVP                                          |
-| Users suggest places, moderators approve or reject                | Dream                                        |
-| Duplicate detection and merging                                   | Dream                                        |
-| Business owners claim and edit their place                        | Dream                                        |
-| Community editing of place details                                | Dream                                        |
+| Idea                                                                                 | Tier                  |
+| ------------------------------------------------------------------------------------ | --------------------- |
+| Import places from OpenStreetMap                                                     | MVP                   |
+| Discover places live on the map and save them when first reviewed or added to a trip | Stretch (implemented) |
+| Demo users and sample reviews so rankings work from day one                          | MVP                   |
+| Users suggest places, moderators approve or reject                                   | Dream                 |
+| Duplicate detection and merging                                                      | Dream                 |
+| Business owners claim and edit their place                                           | Dream                 |
+| Community editing of place details                                                   | Dream                 |
 
 ### 6.7 Notifications
 
