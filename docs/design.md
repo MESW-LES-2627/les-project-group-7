@@ -499,9 +499,9 @@ board and in section 2.1.
 - **Context:** Tests and format checks of a pull request only ran when someone ran them by hand, and `deploy.yml` only runs on a push to `dev` or `main`. Before a merge, each pull request has to pass the quality checks, run integration tests against a real PostgreSQL (AC5), produce coverage and fail below a coverage threshold (AC4).
 - **Decision:**
   1. _CI apart from deployment:_ `.github/workflows/ci.yml` runs only on pull requests into `dev` and `main`, with the static checks and the tests in two parallel jobs. `deploy.yml` still only deploys, after a merge into `dev` or `main`.
-  2. _Lint:_ `eslint` and `eslint-config-next`, with the script `"lint": "next lint"` in `package.json`. CI runs it with `tsc --noEmit`, `knip` and `format:check`.
-  3. _A temporary database for the integration tests:_ a `postgres:16` service container on the GitHub Actions runner. CI runs `prisma migrate deploy` and `seed` against it, then tests the API routes end to end without mocking Prisma and without spending the Neon quota.
-  4. _Two test suites:_ `npm test` keeps the fast unit and domain tests, which run in about 2 seconds without a database. `npm run test:integration` runs the tests that need the database.
+  2. _Lint:_ `eslint` and `eslint-config-next`, with the script `"lint": "next lint"` in `package.json`. CI runs it with `tsc --noEmit`, `knip`, `format:check` and `lint:docs` (the links of the docs and the acceptance table, #220).
+  3. _A temporary database for the integration tests:_ a `postgres:16-alpine` service container on the GitHub Actions runner. CI runs `prisma migrate deploy` and `seed` against it, then tests the API routes end to end without mocking Prisma and without spending the Neon quota.
+  4. _Two test suites:_ `npm test` keeps the fast unit and domain tests, which run without a database (about 2 seconds when this was decided, about 12 seconds for 2,028 tests at the final release). CI runs them with coverage (`npm run test:coverage`). `npm run test:integration` runs the tests that need the database.
   5. _JSDOM only where needed:_ `node` stays the default test environment. A component test that needs a DOM sets JSDOM in its own file (`// @vitest-environment jsdom`) and uses `@testing-library/react`.
   6. _Coverage threshold:_ Vitest measures coverage with `@vitest/coverage-v8`, and `coverage.thresholds` in `vitest.config.ts` makes `npm run test:coverage` fail when statements, branches, functions or lines fall below the level of 2026-12-16, which #223 raised to about 1 point under what was measured (97 / 95 / 94 / 97). SonarCloud was dropped (#215) because its scan never ran, as the repository had no `SONAR_TOKEN` and no access to the course organisation.
 - **Consequences:**
@@ -1401,7 +1401,9 @@ of both routes (repeated box, older than 15 minutes, full cache); a unit test of
 ### 6.5. Primitive Obsession: the time of day is text in one place and minutes in another
 
 **Location and evidence.** A time of the day is a value with rules (two digits, up to 23:59, the order inside the day,
-opening hours that pass midnight), and the code treats it as a bare string or number in six places:
+opening hours that pass midnight), and the code treats it as a bare string or number in the files below. The last
+bullet came with the timetable of #237 (16 Dec), after the smell was first written, so the smell grew while it was
+documented:
 
 - [`src/domain/itinerary/visit-time.ts`](../src/domain/itinerary/visit-time.ts): `parseVisitTime` checks the form `HH:mm` of a stop.
 - [`src/domain/itinerary/hour-limits.ts`](../src/domain/itinerary/hour-limits.ts) and
@@ -1417,18 +1419,26 @@ opening hours that pass midnight), and the code treats it as a bare string or nu
 - [`src/domain/osm/opening-hours.ts`](../src/domain/osm/opening-hours.ts) (`toMinutes`) and
   [`opening-hours-rows.ts`](../src/domain/osm/opening-hours-rows.ts) (`afterMidnight`): a third and a fourth way of
   reading and shifting a time, for the opening hours.
+- [`src/domain/itinerary/timetable.ts`](../src/domain/itinerary/timetable.ts) (`timeToMinutes`, `minutesToTime`) and
+  [`src/components/Timetable.tsx`](../src/components/Timetable.tsx) (`clock`): the timetable of ADR-013 converts
+  again. `timeToMinutes` has the same body as `minutesOf` of `run-generator.ts`, and `clock` is a third copy of the
+  formatting.
 
-**Design consequences.** Every change of the rules of the time of day has to be found in six places, and the
+**Design consequences.** Every change of the rules of the time of day has to be found in each of these files, and the
 last story needed exactly that: the opening hours in the generator (#75, built on 15 Dec) compare the minutes of the generator with
 the text of the opening hours, and it added a conversion of its own (`hhmm`), because `toTime` is in `src/lib`, outside the domain. The conversions do not agree on the edges. `toTime` takes the hours modulo 24, so a
 time after midnight would be shown as an early morning time (today the end of the day cannot pass 23:59, so it does not
-happen), and the comparison of text works only because every other part writes two digits. A small defect in one of
+happen). At midnight the three formatters give three answers: `toTime` gives "00:00", `minutesToTime` keeps the time
+at "23:45" at most, and `clock` writes "24:00" for the end of a block that reaches midnight. The comparison of text
+works only because every other part writes two digits. A small defect in one of
 them is not caught by the tests of the others.
 
 **Possible refactoring.** _Replace Primitive with Object_, in small steps. A module `src/domain/time/time-of-day.ts`
 with `parseTimeOfDay(text)`, `formatTimeOfDay(minutes)`, `minutesOf(text)` and `isBefore(a, b)`, written first with
 unit tests for the edges (00:00, 23:59, 24:00 in opening hours, a bad string). Then _Move Function_ for the conversions of
-`run-generator.ts`, the comparison of the hour limits and the parsing of `visit-time.ts`, one file per step. The
+`run-generator.ts`, the comparison of the hour limits, the parsing of `visit-time.ts` and the conversions of the
+timetable, one file per step. The edge at midnight is decided once in the module (the end of a block may read 24:00, a
+visit time may not). The
 opening hours keep their own parser (their grammar is larger) but use the module for the minutes. The tests to keep are
 those of each file; none of them changes.
 
