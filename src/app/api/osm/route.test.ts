@@ -112,6 +112,8 @@ describe("GET /api/osm", () => {
         id: "db2",
         osmId: null,
         name: "café velho",
+        latitude: 41.1505,
+        longitude: -8.61,
         averageRating: 3,
         reviewCount: 2,
       },
@@ -133,6 +135,64 @@ describe("GET /api/osm", () => {
       isDiscovered: false,
     });
   });
+
+  it("keeps a place apart from a saved one with the same name in another street", async () => {
+    fetchMock.mockImplementation(async () => overpass([MUSEUM]));
+    placeFindMany.mockResolvedValue([
+      {
+        id: "db-far",
+        osmId: "node/900",
+        name: "Museu Teste",
+        latitude: 41.156,
+        longitude: -8.61,
+        averageRating: 4.5,
+        reviewCount: 7,
+      },
+    ]);
+    const get = await freshGet();
+
+    const [found] = await (await call(get)).json();
+
+    expect(found).toMatchObject({ reviewCount: 0, isDiscovered: true });
+    expect(found.id).not.toBe("db-far");
+  });
+
+  it("matches the nearest of the saved places with the same name", async () => {
+    fetchMock.mockImplementation(async () => overpass([MUSEUM]));
+    const saved = (id: string, latitude: number) => ({
+      id,
+      osmId: null,
+      name: "Museu Teste",
+      latitude,
+      longitude: -8.61,
+      averageRating: null,
+      reviewCount: 0,
+    });
+    placeFindMany.mockResolvedValue([
+      saved("near", 41.1501),
+      saved("less-near", 41.151),
+    ]);
+    const get = await freshGet();
+
+    expect((await (await call(get)).json())[0].id).toBe("near");
+  });
+
+  it.each([
+    ["Porto", 41.15, -8.61],
+    ["Paris", 48.8566, 2.3522],
+    ["Berlin", 52.52, 13.4],
+    ["", 38.72, -9.14],
+  ])(
+    "gives a place with no street the name of its own city (%s)",
+    async (city, lat, lon) => {
+      fetchMock.mockImplementation(async () =>
+        overpass([{ ...MUSEUM, lat, lon }])
+      );
+      const get = await freshGet();
+
+      expect((await (await call(get)).json())[0].address).toBe(city);
+    }
+  );
 
   it("serves a repeated box from the cache, without asking Overpass again", async () => {
     fetchMock.mockImplementation(async () => overpass([MUSEUM]));

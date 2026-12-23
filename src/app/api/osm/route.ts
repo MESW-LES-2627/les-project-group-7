@@ -12,6 +12,8 @@ import {
   getQuantizedKey,
   type OsmTags,
 } from "@/domain/osm/osm";
+import { cityContaining } from "@/domain/osm/city-areas";
+import { haversineDistanceKm } from "@/domain/catalog/geo";
 
 export interface OsmElement {
   type: string;
@@ -42,6 +44,9 @@ interface CacheEntry {
 
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes TTL
 const MAX_CACHE_ENTRIES = 200;
+
+/** The same name this near is the same place, mapped twice in OpenStreetMap (a node and an area). */
+const SAME_PLACE_KM = 0.2;
 const osmCache = new Map<string, CacheEntry>();
 
 // ── Overpass Mirror Failover Pool ────────────────────────────────────────────
@@ -175,7 +180,10 @@ export async function GET(request: Request) {
           }
 
           const name = tags.name;
-          const address = formatOsmAddress(tags, "Porto");
+          const address = formatOsmAddress(
+            tags,
+            cityContaining(element.lat, element.lon)?.area.name ?? ""
+          );
 
           places.push({
             id: discoveredPlaceId(osmId),
@@ -241,6 +249,8 @@ export async function GET(request: Request) {
         id: true,
         osmId: true,
         name: true,
+        latitude: true,
+        longitude: true,
         averageRating: true,
         reviewCount: true,
       },
@@ -248,19 +258,34 @@ export async function GET(request: Request) {
 
     // Single-pass O(N) map population with O(1) auxiliary overhead
     const dbByOsmId = new Map<string, (typeof dbPlaces)[number]>();
-    const dbByName = new Map<string, (typeof dbPlaces)[number]>();
+    const dbByName = new Map<string, typeof dbPlaces>();
 
     for (let i = 0; i < dbPlaces.length; i++) {
       const place = dbPlaces[i];
       if (place.osmId) {
         dbByOsmId.set(place.osmId, place);
       }
-      dbByName.set(place.name.toLowerCase().trim(), place);
+      const name = place.name.toLowerCase().trim();
+      dbByName.set(name, [...(dbByName.get(name) ?? []), place]);
     }
 
+    // Two places can share a name (a chain, a "Rosengarten" in each park), so only a near one is the same
+    const savedWithName = (poi: CachedPoi) =>
+      (dbByName.get(poi.name.toLowerCase().trim()) ?? [])
+        .map((place) => ({
+          place,
+          km: haversineDistanceKm(
+            poi.latitude,
+            poi.longitude,
+            place.latitude,
+            place.longitude
+          ),
+        }))
+        .filter(({ km }) => km <= SAME_PLACE_KM)
+        .sort((a, b) => a.km - b.km)[0]?.place;
+
     const enrichedPlaces = rawPlaces.map((poi) => {
-      const dbMatch =
-        dbByOsmId.get(poi.osmId) || dbByName.get(poi.name.toLowerCase().trim());
+      const dbMatch = dbByOsmId.get(poi.osmId) ?? savedWithName(poi);
 
       return {
         id: dbMatch ? dbMatch.id : poi.id,
