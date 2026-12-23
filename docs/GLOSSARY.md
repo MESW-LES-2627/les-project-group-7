@@ -219,6 +219,7 @@ The trip's `budgetLevel` is a soft target for the average cost points of the who
 
 - **Definition:** Showing OpenStreetMap places that are not in the catalog yet. When the map moves, the app asks the Overpass service for the places inside the visible area (small areas only, at most 40 places, cached for 15 minutes, with three mirrors as failover). If OpenStreetMap does not answer, the map shows the places already in PostgreSQL. Discovered places show the community rating when the place is already in the catalog.
 - **Behavior:** a discovered place is saved to the catalog (`source = LAZY_OSM`) when a user posts the first review for it (see ADR-002) or adds it to a trip as a stop.
+- **City and identity:** on the map and in the ranking a discovered place belongs to the city whose area holds it. It is the same as a catalog place when the OpenStreetMap id is the same, or when the name is the same and it is at most 200 m away.
 
 ### Search Outside the Catalog (built in the tracer bullet, outside the committed MVP)
 

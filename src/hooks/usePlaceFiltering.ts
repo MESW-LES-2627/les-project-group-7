@@ -7,6 +7,11 @@ import {
   type PlaceFilters,
 } from "@/domain/catalog/filters";
 import { placeMatchesSearch } from "@/domain/catalog/place-search";
+import { cityContaining } from "@/domain/osm/city-areas";
+
+/** The city of a place. One found on the map has none saved: it is in the city whose area holds it. */
+const cityIdOf = (place: PlaceItem) =>
+  place.cityId ?? cityContaining(place.latitude, place.longitude)?.cityId;
 
 interface UsePlaceFilteringProps {
   places: readonly PlaceItem[];
@@ -52,7 +57,7 @@ export function usePlaceFiltering({
   // 2. Filter by city, search query and domain filters
   const matchingPlaces = useMemo(() => {
     const cityAndSearchMatches = allPlaces.filter((place) => {
-      const matchesCity = !selectedCityId || place.cityId === selectedCityId;
+      const matchesCity = !selectedCityId || cityIdOf(place) === selectedCityId;
       if (!matchesCity) {
         return false;
       }

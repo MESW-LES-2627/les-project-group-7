@@ -65,6 +65,8 @@ const CAFE = {
   type: "cafe",
 };
 
+const PARIS_CENTER = { latitude: 48.8566, longitude: 2.3522 };
+
 const answer = (body: unknown, ok = true) => ({
   ok,
   json: async () => body,
@@ -181,5 +183,42 @@ describe("PlaceExplorer: a place found on OpenStreetMap", () => {
     expect(
       (screen.getByPlaceholderText(/Search places/) as HTMLInputElement).value
     ).toBe("Cafe Paris");
+  });
+
+  it("stays on the map and in the ranking when the map moves inside its city, and not in another city", async () => {
+    const found = {
+      ...CAFE,
+      id: "osm-node-43",
+      name: "Cafe Novo",
+      latitude: 41.15,
+      longitude: -8.61,
+      averageRating: null,
+      reviewCount: 0,
+      isDiscovered: true,
+    };
+    const inParis = { ...found, id: "osm-node-44", ...PARIS_CENTER };
+    fetchMock.mockImplementation(async (url: string) =>
+      url.startsWith("/api/osm?") ? answer([found, inParis]) : answer([])
+    );
+
+    // The move chooses Porto by itself
+    act(() =>
+      map.props!.onMapMove!({
+        south: 41.14,
+        west: -8.62,
+        north: 41.16,
+        east: -8.6,
+      })
+    );
+    await vi.waitFor(() =>
+      expect(map.props!.places!.map((p) => p.id)).toContain("osm-node-43")
+    );
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: /^Place ranking/ })
+        .textContent
+    ).toBe("Place ranking in Porto");
+    expect(map.props!.places!.map((p) => p.id)).not.toContain("osm-node-44");
+    expect(screen.getAllByText("Cafe Novo").length).toBeGreaterThan(0);
   });
 });
