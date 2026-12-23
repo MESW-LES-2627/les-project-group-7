@@ -20,8 +20,8 @@
  * - The nearest place is always taken next, and a wishlist place comes before any other: wishlist places
  *   far apart can give a day with long walks (accepted limit of AC3). "Top-rated" (AC1) is chosen by the
  *   caller (#76), which passes only the best places; here the distance decides and the rating breaks ties.
- * - Opening hours (#75, AC6): a visit starts only when the place is open and stays open for the next
- *   hour. Unknown hours, or hours `openingStatus` cannot read, never block a visit. Each pick takes the
+ * - Opening hours (#75, AC6): a visit starts only when the place is open and stays open until the visit
+ *   ends, and for 1 hour at least. Unknown hours, or hours `openingStatus` cannot read, never block a visit. Each pick takes the
  *   places that can start now; only when none can, the day waits (tried every quarter of the hour). It
  *   waits for the place that opens first, but for a wishlist place first unless another place fits wholly
  *   before it opens, so the day is not left empty and AC3 holds. Lunch is chosen the same way. In the
@@ -191,28 +191,37 @@ const MS_PER_DAY = MINUTES_PER_DAY * 60 * 1000;
 const hhmm = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
+/** A visit starts at least this long before the place closes, also when it is shorter (AC6). */
+const MIN_OPEN_MINUTES = 60;
+
 /**
- * Whether a visit can start at `startMinute` on `date` (AC6): the place is not closed then, nor 59
- * minutes later. The end of an opening interval is already closed, so a place that closes at 18:00
- * takes a visit at 17:00 and not at 17:01. A minute after midnight is read on the next day.
+ * Whether a visit can start at `startMinute` on `date` (AC6): the place is open until the visit ends, and
+ * for `MIN_OPEN_MINUTES` at least. The end of an opening interval is already closed, so a place that closes
+ * at 18:00 takes a visit of 1 hour at 17:00 and not at 17:01. A minute after midnight is read on the next day.
  */
-const openForAnHour = (
+const openForVisit = (
   place: PlaceCandidate,
   date: Date,
   startMinute: number
-) =>
-  // Every 15 minutes of the hour and its last minute, so a break in the middle of it is seen
-  [0, 15, 30, 45, 59]
-    .map((offset) => startMinute + offset)
-    .every((minute) => {
-      const nextDay = minute >= MINUTES_PER_DAY;
-      const status = openingStatus(
-        place.openingHours,
-        nextDay ? new Date(date.getTime() + MS_PER_DAY) : date,
-        hhmm(nextDay ? minute - MINUTES_PER_DAY : minute)
-      );
-      return status !== "outside";
-    });
+) => {
+  const isOpenAt = (minute: number) => {
+    const nextDay = minute >= MINUTES_PER_DAY;
+    const status = openingStatus(
+      place.openingHours,
+      nextDay ? new Date(date.getTime() + MS_PER_DAY) : date,
+      hhmm(nextDay ? minute - MINUTES_PER_DAY : minute)
+    );
+    return status !== "outside";
+  };
+
+  const end = startMinute + Math.max(visitMinutes(place), MIN_OPEN_MINUTES);
+
+  // Every 15 minutes of the visit and its last minute, so a break in the middle of it is seen
+  for (let minute = startMinute; minute < end; minute += 15) {
+    if (!isOpenAt(minute)) return false;
+  }
+  return isOpenAt(end - 1);
+};
 
 /**
  * Builds a day-by-day itinerary from candidate places. The same places give the same plan.
@@ -238,7 +247,7 @@ export function generateItinerary(
     const key = `${place.id}|${date.getTime()}|${startMinute}`;
     let open = openCache.get(key);
     if (open === undefined) {
-      open = openForAnHour(place, date, startMinute);
+      open = openForVisit(place, date, startMinute);
       openCache.set(key, open);
     }
     return open;

@@ -940,7 +940,7 @@ the issue is the source of truth and this file is only the overview.
 3. **Given** the trip has wishlist places in the city, **when** I generate, **then** all of them are included.
 4. **Given** the budget level I gave, **when** I generate, **then** the average price of the stops is at or near the level, and the plan shows the average (a warning if above).
 5. **Given** the city has too few cheap places, **when** I generate, **then** the days are still filled with the closest fit.
-6. **Given** a place with known opening hours, **when** I generate, **then** it is never given a visit time at which it is closed, and its visit starts at least 1 hour before it closes. A place with unknown hours, or with hours the check cannot read, can be given any time.
+6. **Given** a place with known opening hours, **when** I generate, **then** it is never given a visit time at which it is closed, and its visit starts at least 1 hour before it closes and ends by the time it closes. A place with unknown hours, or with hours the check cannot read, can be given any time.
 7. **Given** the hour limits I gave, **when** I generate, **then** every stop, with its visit and the walk to it, falls inside them.
 8. **Given** a generated itinerary, **when** I edit it, **then** it behaves like a manual one.
 9. **Given** a trip already has stops, **when** I generate again, **then** I am asked before they are replaced.
@@ -962,7 +962,7 @@ the issue is the source of truth and this file is only the overview.
 - A wishlist place that fits no day (a visit too long for the day, a restaurant beyond the one lunch and one dinner, a restaurant or bar that fits none of its times) is not placed. After the generation the person is told which ones, in a notice above the plan, so "all of them" in AC3 means all that can fit (#76).
 - "Top-rated" (AC1) is the job of the caller (#76), not of the generator. The caller passes only the wishlist and the best 75 places by weighted rating. Inside the generator the distance decides and the rating breaks ties.
 - A restaurant is only a lunch or a dinner, one of each at most per day. A bar starts at 17:00 at the earliest.
-- If a place is known to be closed at a time, the generator tries another time or another place. If hours are unknown it does not check. A visit starts at least 1 hour before the place closes; it does not have to end before closing. Opening hours the check cannot read count as unknown.
+- If a place is known to be closed at a time, the generator tries another time or another place. If hours are unknown it does not check. A visit starts at least 1 hour before the place closes and ends by then, so the plan has no visit that the planner warns about (US-E6-01, #252). A wishlist place that is never open long enough for its visit is left out, and the person is told. Opening hours the check cannot read count as unknown.
 - The same input gives the same result (deterministic). Unit tested.
 - The types are used only for that generation and are not saved. The budget level and the hour limits are saved as the settings of the itinerary. After a generation the itinerary is edited like a manual one and the generator is not involved any more.
 
