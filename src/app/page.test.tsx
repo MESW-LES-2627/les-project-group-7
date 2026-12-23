@@ -48,6 +48,7 @@ const PLACE = {
   latitude: 41.1,
   longitude: -8.6,
   priceLevel: null,
+  osmCharge: "4 EUR",
   averageRating: 4.5,
   reviewCount: 2,
   city: { id: "c1", name: "Porto", country: "Portugal" },

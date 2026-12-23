@@ -69,6 +69,7 @@ export default async function Home() {
     latitude: place.latitude,
     longitude: place.longitude,
     priceLevel: place.priceLevel,
+    osmCharge: place.osmCharge,
     averageRating: place.averageRating,
     reviewCount: place.reviewCount,
     city: place.city,
