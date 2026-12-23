@@ -659,6 +659,34 @@ describe("opening hours (#75, AC6)", () => {
     expect(stop.visitTime).toBe("09:00");
   });
 
+  it("gives a visit longer than 1 hour only when the place is open until it ends", () => {
+    const longVisit = (openingHours: string) =>
+      generateItinerary(constraints({ dayDates: MONDAY }), [
+        clerigos({ openingHours, visitDurationMinutes: 90 }),
+      ]);
+
+    // The visit takes 90 minutes: at 09:00 this place is open for the next hour, and not until 10:30
+    const tooShort = longVisit("Mo-Su 08:00-10:15");
+    expect(tooShort.days[0].stops).toEqual([]);
+    expect(tooShort.excludedPlaces.map((p) => p.id)).toEqual(["clerigos"]);
+
+    // It may end exactly when the place closes
+    expect(longVisit("Mo-Su 08:00-10:30").days[0].stops[0].visitTime).toBe(
+      "09:00"
+    );
+  });
+
+  it("does not put a break in the second hour of a visit: it waits for the place to open again", () => {
+    const [stop] = generateItinerary(constraints({ dayDates: MONDAY }), [
+      clerigos({
+        visitDurationMinutes: 90,
+        openingHours: "Mo-Su 08:00-10:10,10:40-18:00",
+      }),
+    ]).days[0].stops;
+
+    expect(stop.visitTime).toBe("10:45");
+  });
+
   it("waits for the place that opens first, not for the one that ranks best", () => {
     const plan = generateItinerary(constraints({ dayDates: MONDAY }), [
       clerigos({ isWishlist: true, openingHours: "Mo-Su 17:00-20:00" }),

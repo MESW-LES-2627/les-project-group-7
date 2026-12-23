@@ -177,7 +177,7 @@ The trip's `budgetLevel` is a soft target for the average cost points of the who
 1. **Wishlist Priority:** Wishlist places come first (one that fits no day is listed to the person after the generation), count toward the trip's average, and the remaining stops adapt around them.
 2. **Compensation:** Free places (0 cost points) pull the trip's average down, allowing higher-rated `€€` or `€€€` stops (e.g. a nice dinner) while keeping the average near the budget level.
 3. **Soft Degradation / Fallback:** If the trip cannot meet the target because the city lacks cheaper options, the generator selects the closest fit rather than leaving an empty slot, and the plan shows the average as a warning.
-4. **Hour Limits and Opening Hours:** Every generated stop gets a visit time inside the hour limits given for the generation (`dayStart` and `dayEnd`, 09:00 to 22:00 suggested). A place whose `openingHours` are known is never given a time when it is closed, and its visit starts at least 1 hour before it closes; a place with unknown hours, or with hours the check cannot read, can be given any time.
+4. **Hour Limits and Opening Hours:** Every generated stop gets a visit time inside the hour limits given for the generation (`dayStart` and `dayEnd`, 09:00 to 22:00 suggested). A place whose `openingHours` are known is never given a time when it is closed, and its visit starts at least 1 hour before it closes and ends by the time it closes; a place with unknown hours, or with hours the check cannot read, can be given any time.
 5. **Meals and Bars:** A restaurant is only a lunch (starting between 12:00 and 14:30) or a dinner (starting between 19:00 and 21:00), one of each at most per day, and never an extra stop. A bar starts at 17:00 at the earliest.
 
 ---
